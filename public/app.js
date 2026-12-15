@@ -51,6 +51,9 @@ async function homeInner(){
   const overdue=s.records.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
   const pending=s.records.filter(r=>r.status==='待確認歸還');
   const out=s.records.filter(r=>r.status==='借出中');
+  const expiring=s.properties.filter(p=>p.commissionEnd&&p.status==='委託中'&&new Date(p.commissionEnd)-now<14*86400e3&&new Date(p.commissionEnd)>now);
+  const expired=s.properties.filter(p=>p.commissionEnd&&new Date(p.commissionEnd)<now&&p.status==='委託中');
+  window._contacts=s.contacts||[];
   app.innerHTML=`
   <div class="stats">
     <div class="card stat"><b>${s.properties.length}</b>物件</div>
@@ -58,6 +61,12 @@ async function homeInner(){
     <div class="card stat"><b>${pending.length}</b>待確認歸還</div>
     <div class="card stat"><b>${overdue.length}</b>逾時未還</div>
   </div>
+  ${(overdue.length||pending.length||expiring.length||expired.length)?`<div class="card"><h3>提醒</h3>
+  ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
+  ${pending.map(r=>`<p><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
+  ${expiring.map(p=>`<p><span class="badge out">委託將到期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join('')}
+  ${expired.map(p=>`<p><span class="badge over">委託已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）</p>`).join('')}
+  </div>`:''}
   <div class="tabs no-print">
     <button onclick="showTab('cabinet')">鑰匙櫃</button>
     <button onclick="showTab('records')">借還紀錄</button>
@@ -73,19 +82,29 @@ function recBadge(r){if(!r)return '<span class="badge ok">在店內</span>';
 function showTab(t){
   const s=window._state,el=document.getElementById('tab');
   if(t==='cabinet'){
-    el.innerHTML=`<input id="q" placeholder="搜尋編號/地址/承辦人" oninput="filterCabinet()">
-    <div class="grid" id="cabinetGrid">${s.properties.map(p=>cabinetCard(p)).join('')||'<div class="card">尚無物件，請到物件管理匯入或新增。</div>'}</div>`;
+    el.innerHTML=`<input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()">
+    <div class="tabs">
+    <button class="ghost" onclick="setFilter('all')">全部</button>
+    <button class="ghost" onclick="setFilter('in')">在店內</button>
+    <button class="ghost" onclick="setFilter('out')">借出中</button>
+    <button class="ghost" onclick="setFilter('pending')">待確認</button>
+    <button class="ghost" onclick="setFilter('expiring')">委託將到期</button>
+    ${role==='admin'?'<button onclick="toggleAdd()">＋ 新增物件</button>':''}
+    </div>
+    <div id="addBox"></div>
+    <div class="grid" id="cabinetGrid">${s.properties.map(p=>cabinetCard(p)).join('')||'<div class="card">尚無物件，點上方「新增物件」開始。</div>'}</div>`;
   }
   if(t==='records'){
-    el.innerHTML=`<div class="card"><button onclick="exportCsv()">匯出 CSV</button>
+    el.innerHTML=`<div class="card"><input id="rq" placeholder="搜尋物件 / 借用人 / 電話" oninput="filterRecords()"><button onclick="exportCsv()">匯出 CSV</button>
     <table><tr><th>物件</th><th>項目</th><th>借用人</th><th>狀態</th><th>借出</th><th>歸還</th><th>確認人</th></tr>
-    ${s.records.map(r=>`<tr><td>${esc(r.code)}</td><td>${r.itemType==='doc'?'產調':'鑰匙'}</td><td>${esc(r.name)}（${esc(r.store)}）<br>${esc(r.phone)}</td>
+    ${s.records.map(r=>`<tr class="rec-row" data-text="${esc(r.code+r.name+r.phone+r.store)}"><td>${esc(r.code)}</td><td>${r.itemType==='doc'?'產調':'鑰匙'}</td><td>${esc(r.name)}（${esc(r.store)}）<br>${esc(r.phone)}</td>
     <td>${esc(r.status)}</td><td>${new Date(r.borrowedAt).toLocaleString('zh-TW')}</td><td>${r.returnedAt?new Date(r.returnedAt).toLocaleString('zh-TW'):''}</td><td>${esc(r.confirmedBy||'')}</td></tr>`).join('')}</table></div>`;
   }
   if(t==='manage'){
     el.innerHTML=`<div class="card"><h3>新增/編輯物件</h3>
     <label>物件編號</label><input id="m_code"><label>地址</label><input id="m_address">
-    <label>承辦人</label><input id="m_agent"><label>承辦人 LINE 推播 ID</label><input id="m_agentLineId">
+    <label>承辦人（輸入已綁定姓名會自動連結 LINE）</label><input id="m_agent" list="agentNames" oninput="autoLinkAgent()"><datalist id="agentNames">${(window._contacts||[]).filter(c=>c.name).map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>
+    <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>已成交</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
@@ -113,18 +132,56 @@ function showTab(t){
 }
 function cabinetCard(p){
   const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
-  return `<div class="card prop-card" data-text="${esc(p.code+p.address+p.agent)}">
+  const st=p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+  return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}</p>
   <p>鑰匙 ${recBadge(p.keyRecord)}</p><p>產調 ${recBadge(p.docRecord)}</p>
   ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.keyRecord.id}" placeholder="填確認人姓名"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.docRecord.id}" placeholder="填確認人姓名"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
-  ${role==='admin'?`<button class="ghost" onclick="editProperty('${esc(p.code)}')">編輯</button>
-  <button class="danger" onclick="deleteProperty('${esc(p.code)}')">刪除</button>`:''}</div>`;
+  <button class="ghost" onclick="showQr('${esc(p.code)}')">QR 標籤</button>
+  ${role==='admin'?`<button class="ghost" onclick="toggleEdit('${esc(p.code)}')">編輯</button>
+  <button class="danger" onclick="deleteProperty('${esc(p.code)}')">刪除</button>`:''}
+  <div id="qrbox_${esc(p.code)}"></div><div id="editbox_${esc(p.code)}"></div></div>`;
 }
+let _filter='all';
+function setFilter(f){_filter=f;filterCabinet()}
 function filterCabinet(){const q=document.getElementById('q').value;
-  document.querySelectorAll('.prop-card').forEach(c=>c.style.display=c.dataset.text.includes(q)?'':'none')}
+  document.querySelectorAll('.prop-card').forEach(c=>{
+    const okQ=c.dataset.text.includes(q);
+    const okF=_filter==='all'||(_filter==='expiring'?c.dataset.exp==='1':c.dataset.state===_filter);
+    c.style.display=okQ&&okF?'':'none'})}
+function filterRecords(){const q=document.getElementById('rq').value;
+  document.querySelectorAll('.rec-row').forEach(r=>r.style.display=r.dataset.text.includes(q)?'':'none')}
+function agentOptions(sel){return (window._contacts||[]).filter(c=>c.name).map(c=>`<option value="${esc(c.name)}"${c.name===sel?' selected':''}>`).join('')}
+function autoLinkAgent(){const c=(window._contacts||[]).find(x=>x.name&&x.name===m_agent.value.trim());
+  if(c)m_agentLineId.value=c.id}
+function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_code" value="${esc(p?p.code:'')}">
+  <label>地址</label><input id="${pre}_address" value="${esc(p?p.address:'')}">
+  <label>承辦人（輸入已綁定姓名自動連結 LINE）</label><input id="${pre}_agent" list="${pre}_names" value="${esc(p?p.agent:'')}" oninput="autoLink('${pre}')">
+  <datalist id="${pre}_names">${agentOptions(p?p.agent:'')}</datalist>
+  <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
+  <label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
+  <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
+  <button onclick="saveInline('${pre}')">儲存</button>`}
+function autoLink(pre){const ag=document.getElementById(pre+'_agent'),li=document.getElementById(pre+'_line');
+  const c=(window._contacts||[]).find(x=>x.name&&x.name===ag.value.trim());if(c)li.value=c.id}
+async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
+  try{await post('/api/property',{code:g('code'),address:g('address'),agent:g('agent'),agentLineId:g('line'),commissionEnd:g('end'),status:g('status')});
+  alert('已儲存');home()}catch(e){alert(e.message)}}
+function toggleAdd(){const b=document.getElementById('addBox');
+  b.innerHTML=b.innerHTML?'':`<div class="card"><h3>新增物件</h3>${propForm(null,'add')}</div>`}
+function toggleEdit(code){const p=window._state.properties.find(x=>x.code===code);
+  const b=document.getElementById('editbox_'+code);
+  b.innerHTML=b.innerHTML?'':`<div style="margin-top:12px"><h3>編輯物件</h3>${propForm(p,'ed_'+code)}</div>`}
+function showQr(code){const p=window._state.properties.find(x=>x.code===code);
+  const b=document.getElementById('qrbox_'+code);
+  if(b.innerHTML){b.innerHTML='';return}
+  b.innerHTML=`<div class="label-card" style="margin:12px auto"><div id="qr_${esc(code)}"></div><b>${esc(p.code)}</b>
+  <div class="addr">${esc(p.address)}</div><div>承辦人：${esc(p.agent)}</div></div>
+  <button class="ghost" onclick="window.print()">列印此頁</button>`;
+  new QRCode(document.getElementById('qr_'+code),{text:location.origin+'/borrow/'+encodeURIComponent(code),width:180,height:180})}
 async function confirmReturn(id){const el=document.getElementById('cf_'+id);const by=el?el.value.trim():'';
   if(!by){alert('請先填確認人姓名');return}
   try{await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
