@@ -16,8 +16,8 @@ async function borrowPage(code){
   ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?'<p>此物件委託已過期，請洽承辦人。</p>':`
   <label>姓名</label><input id="name"><label>電話</label><input id="phone" inputmode="tel">
   <label>店名</label><input id="store">
-  <label style="color:#fff"><input type="checkbox" id="borrowKey" checked style="width:auto" ${p.keyBorrowed?'disabled':''}> 借鑰匙</label><br>
-  <label style="color:#fff"><input type="checkbox" id="borrowDoc" style="width:auto" ${p.docBorrowed?'disabled':''}> 同時借產調（也可只借產調）</label><br>
+  <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowKey" checked style="width:auto" ${p.keyBorrowed?'disabled':''}> 借鑰匙</label><br>
+  <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowDoc" style="width:auto" ${p.docBorrowed?'disabled':''}> 同時借產調（也可只借產調）</label><br>
   <button id="borrowBtn">確認借出</button>
   ${(p.keyBorrowed||p.docBorrowed)?'<button class="ghost" id="returnBtn">申請歸還</button>':''}
   <p id="msg"></p>`}</div>`;
