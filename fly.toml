@@ -1,23 +1,27 @@
-app = "hongtian-key-system"
-primary_region = "nrt"
+# fly.toml app configuration file generated for hongtian-key-system on 2026-12-15T13:02:03Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'hongtian-key-system'
+primary_region = 'nrt'
 
 [build]
-
 [env]
-  PORT = "8080"
-  DATA_FILE = "/data/data.json"
+  DATA_FILE = '/data/data.json'
+  PORT = '8080'
+
+[[mounts]]
+  source = 'hongtian_data'
+  destination = '/data'
 
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = false
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
-[[mounts]]
-  source = "hongtian_data"
-  destination = "/data"
-
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "256mb"
+  size = 'shared-cpu-1x'
+  memory = '256mb'
