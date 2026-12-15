@@ -125,6 +125,9 @@ const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=b.confirmedBy||'';save();
 const prop=db.properties.find(x=>x.code===r.code);if(prop)notify('return_ok',prop,r);
 return send(res,200,{ok:true});}
+if(p==='/api/return-reject'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
+const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
+r.status='借出中';save();return send(res,200,{ok:true});}
 if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
 const i=db.properties.findIndex(x=>x.code===b.code);
