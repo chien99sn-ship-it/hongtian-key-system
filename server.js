@@ -147,6 +147,9 @@ if(b.overdueHours)db.settings.overdueHours=Number(b.overdueHours);
 save();return send(res,200,{ok:true});}
 if(p==='/api/line-contacts'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
 return send(res,200,{contacts:db.lineContacts||[],webhookUrl:'/line/webhook',secretSet:!!db.settings.lineSecret});}
+if(p==='/api/line-contact-name'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此 ID'});
+c.name=String(b.name||'').slice(0,30);save();return send(res,200,{ok:true});}
 if(p==='/api/line-test'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
 if(!db.settings.lineToken)return send(res,400,{error:'尚未填入 LINE Channel access token'});
 await linePush('LINE 通知測試成功',null);
