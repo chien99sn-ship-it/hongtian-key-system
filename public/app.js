@@ -58,17 +58,18 @@ async function homeInner(){
   <div class="stats">
     <div class="card stat"><b>${s.properties.length}</b>物件</div>
     <div class="card stat"><b>${out.length}</b>借出中</div>
-    <div class="card stat"><b>${pending.length}</b>待確認歸還</div>
+    <div class="card stat" style="cursor:pointer" onclick="showTab('pending')"><b>${pending.length}</b>待確認歸還（點此確認）</div>
     <div class="card stat"><b>${overdue.length}</b>逾時未還</div>
   </div>
   ${(overdue.length||pending.length||expiring.length||expired.length)?`<div class="card"><h3>提醒</h3>
   ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
-  ${pending.map(r=>`<p><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
+  ${pending.map(r=>`<p style="cursor:pointer" onclick="showTab('pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}（點此去確認）</p>`).join('')}
   ${expiring.map(p=>`<p><span class="badge out">委託將到期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join('')}
   ${expired.map(p=>`<p><span class="badge over">委託已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）</p>`).join('')}
   </div>`:''}
   <div class="tabs no-print">
     <button onclick="showTab('cabinet')">鑰匙櫃</button>
+    <button onclick="showTab('pending')">待確認歸還</button>
     <button onclick="showTab('records')">借還紀錄</button>
     ${role==='admin'?'<button onclick="showTab(\'manage\')">物件管理/匯入</button><button onclick="showTab(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" onclick="logout()">登出（${role==='admin'?'管理員':'店內人員'}）</button>
@@ -93,6 +94,16 @@ function showTab(t){
     </div>
     <div id="addBox"></div>
     <div class="grid" id="cabinetGrid">${s.properties.map(p=>cabinetCard(p)).join('')||'<div class="card">尚無物件，點上方「新增物件」開始。</div>'}</div>`;
+  }
+  if(t==='pending'){
+    const list=s.records.filter(r=>r.status==='待確認歸還');
+    el.innerHTML=list.length?list.map(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
+      return `<div class="card"><h3>${esc(r.code)} ${r.itemType==='doc'?'產調':'鑰匙'}</h3>
+      <p>${esc(p.address||'')}<br>承辦人：${esc(p.agent||'')}<br>借用人：${esc(r.name)}（${esc(r.store)}）${esc(r.phone)}<br>借出：${new Date(r.borrowedAt).toLocaleString('zh-TW')}</p>
+      <label>確認人姓名</label><input id="cf_${r.id}" placeholder="填確認人姓名">
+      <button onclick="confirmReturn('${r.id}')">已收到，確認歸還</button>
+      <button class="danger" onclick="rejectReturn('${r.id}')">還沒收到，退回借出中</button></div>`}).join('')
+      :'<div class="card">目前沒有待確認歸還的鑰匙或產調。</div>';
   }
   if(t==='records'){
     el.innerHTML=`<div class="card"><input id="rq" placeholder="搜尋物件 / 借用人 / 電話" oninput="filterRecords()"><button onclick="exportCsv()">匯出 CSV</button>
@@ -185,6 +196,8 @@ function showQr(code){const p=window._state.properties.find(x=>x.code===code);
 async function confirmReturn(id){const el=document.getElementById('cf_'+id);const by=el?el.value.trim():'';
   if(!by){alert('請先填確認人姓名');return}
   try{await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
+async function rejectReturn(id){if(!confirm('確定還沒收到？狀態會退回借出中。'))return;
+  try{await post('/api/return-reject',{recordId:id});alert('已退回借出中');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
   m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';
   m_end.value=p.commissionEnd||'';m_status.value=p.status;window.scrollTo(0,0)}
