@@ -118,7 +118,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc')}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken}});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type}))});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=b.confirmedBy||'';save();
@@ -128,6 +128,7 @@ if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))
 if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
 const i=db.properties.findIndex(x=>x.code===b.code);
 const prop={code:b.code,address:b.address,agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note||''};
+if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
 save();return send(res,200,{ok:true});}
 if(p==='/api/property-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
@@ -137,6 +138,7 @@ const rows=b.rows||[];let n=0;
 for(const r of rows){if(!r.code||!r.address)continue;
 const i=db.properties.findIndex(x=>x.code===String(r.code));
 const prop={code:String(r.code),address:r.address,agent:r.agent||'',agentLineId:r.agentLineId||'',commissionEnd:r.commissionEnd||'',status:r.status||'委託中',note:r.note||''};
+if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);n++}
 save();return send(res,200,{ok:true,imported:n});}
 if(p==='/api/settings'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
