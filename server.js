@@ -34,7 +34,7 @@ function notify(event,p,rec){
 const map={borrow:'鑰匙借出',return_req:'申請歸還',return_ok:'確認歸還',overdue:'逾時未還',expiring:'委託即將到期'};
 const item=rec?(rec.itemType==='doc'?'產調':'鑰匙'):'';
 const text=`${map[event]||event}\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}`+(rec?`\n${item}借用人：${rec.name}（${rec.store}）${rec.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}`:'')+(event==='expiring'?`\n委託期限：${p.commissionEnd}`:'');
-if(event==='return_req'){if(p.agentLineId)linePushAgentOnly(text,p.agentLineId)}else linePush(text,p.agentLineId);
+if(event!=='return_req')linePush(text,p.agentLineId);
 }
 // overdue + expiring check hourly
 setInterval(()=>{
