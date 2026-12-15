@@ -99,11 +99,16 @@ function showTab(t){
     el.innerHTML=`<div class="card"><h3>LINE 通知設定</h3>
     <p>目前狀態：${s.settings.lineConnected?'已填入 Token':'尚未連結'}</p>
     <label>Channel access token</label><input id="lineToken" type="password" placeholder="填入後儲存（不會顯示）">
+    <label>Channel secret（驗證 webhook 用）</label><input id="lineSecret" type="password" placeholder="填入後儲存（不會顯示）">
+    <p>Webhook URL（貼到 LINE Developers 的 Messaging API 設定並開啟 Use webhook）：<br><b>${location.origin}/line/webhook</b></p>
+    <p>秘書與承辦人加官方帳號好友後，傳一句「綁定」，ID 就會出現在下面，不用自己找。</p>
+    <div id="lineContacts">載入已綁定 ID…</div>
     <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button>
     <p>借出、申請歸還、確認歸還、逾時、委託到期會同時通知秘書與該物件承辦人（承辦人 ID 在物件編輯填）。</p></div>`;
+    loadLineContacts();
   }
 }
 function cabinetCard(p){
@@ -140,7 +145,9 @@ function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委�
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='物件匯入範本.csv';a.click()}
 async function exportCsv(){const r=await fetch('/api/export.csv',{headers:{Authorization:'Bearer '+token}});
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='借還紀錄.csv';a.click()}
-async function saveSettings(){await post('/api/settings',{lineToken:lineToken.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});alert('已儲存');home()}
+async function loadLineContacts(){try{const d=await api('/api/line-contacts');const el=document.getElementById('lineContacts');if(!el)return;
+el.innerHTML=d.contacts.length?d.contacts.map(c=>`<p>${c.type==='group'?'群組':c.type==='room'?'聊天室':'個人'} ID：<code>${esc(c.id)}</code><br><small>${new Date(c.lastSeenAt).toLocaleString('zh-TW')}</small> <button class="ghost" onclick="document.getElementById('secretaryId').value='${esc(c.id)}'">設為秘書</button> <button class="ghost" onclick="navigator.clipboard.writeText('${esc(c.id)}');alert('已複製，貼到承辦人 LINE ID')">複製</button></p>`).join(''):'尚無已綁定 ID。請秘書/承辦人加好友後傳「綁定」，再重新整理此頁。'}catch(e){}}
+async function saveSettings(){await post('/api/settings',{lineToken:lineToken.value,lineSecret:lineSecret.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});alert('已儲存');home()}
 async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
 
 // ---------- labels ----------
