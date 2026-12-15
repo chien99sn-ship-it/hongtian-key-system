@@ -2,13 +2,16 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const PORT=process.env.PORT||3000;
 const DB=path.join(__dirname,'data.json');
 let db;
-function load(){try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{db={properties:[],records:[],settings:{lineToken:'',secretaryId:'',adminPinHash:'',staffPinHash:'',overdueHours:10}}}}
+function load(){try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{db={properties:[],records:[],settings:{lineToken:'',lineSecret:'',secretaryId:'',adminPinHash:'',staffPinHash:'',overdueHours:10},lineContacts:[]}}}
 function save(){fs.writeFileSync(DB,JSON.stringify(db,null,2))}
-load();save();
+load();db.lineContacts=db.lineContacts||[];db.settings.lineSecret=db.settings.lineSecret||'';save();
 const sessions=new Map();
 const hash=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
 function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type});res.end(typeof body==='string'?body:JSON.stringify(body))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({raw:d})}})})}
+function rawBody(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d))})}
+async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
+try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text}]})})}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');return sessions.get(t)||null}
 function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
 function propStatus(p){ // derive overdue commission
@@ -58,6 +61,17 @@ return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'
 if(req.method==='GET'&&p==='/app.js')return send(res,200,fs.readFileSync(path.join(__dirname,'public','app.js'),'utf8'),'text/javascript; charset=utf-8');
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
 
+if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);
+if(db.settings.lineSecret){const sig=crypto.createHmac('sha256',db.settings.lineSecret).update(raw).digest('base64');
+if(sig!==req.headers['x-line-signature'])return send(res,401,{error:'invalid signature'});}
+let payload={};try{payload=JSON.parse(raw||'{}')}catch{}
+for(const ev of payload.events||[]){const src=ev.source||{};const id=src.groupId||src.roomId||src.userId;if(!id)continue;
+const type=src.groupId?'group':src.roomId?'room':'user';
+const old=db.lineContacts.find(c=>c.id===id);
+if(old){old.type=type;old.lastSeenAt=new Date().toISOString()}else db.lineContacts.unshift({id,type,firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()});
+const text=ev.message&&ev.message.text||'';
+if(/綁定|ID/i.test(text))await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
+db.lineContacts=db.lineContacts.slice(0,50);save();return send(res,200,{ok:true});}
 if(p==='/api/setup-status')return send(res,200,{needsSetup:!db.settings.adminPinHash});
 if(p==='/api/setup'&&req.method==='POST'){const b=await body(req);
 if(db.settings.adminPinHash)return send(res,400,{error:'已設定過 PIN'});
@@ -127,9 +141,12 @@ if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(p
 save();return send(res,200,{ok:true,imported:n});}
 if(p==='/api/settings'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 if(b.lineToken!==undefined&&b.lineToken!=='')db.settings.lineToken=b.lineToken;
+if(b.lineSecret!==undefined&&b.lineSecret!=='')db.settings.lineSecret=b.lineSecret;
 if(b.secretaryId!==undefined)db.settings.secretaryId=b.secretaryId;
 if(b.overdueHours)db.settings.overdueHours=Number(b.overdueHours);
 save();return send(res,200,{ok:true});}
+if(p==='/api/line-contacts'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
+return send(res,200,{contacts:db.lineContacts||[],webhookUrl:'/line/webhook',secretSet:!!db.settings.lineSecret});}
 if(p==='/api/line-test'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
 if(!db.settings.lineToken)return send(res,400,{error:'尚未填入 LINE Channel access token'});
 await linePush('LINE 通知測試成功',null);
