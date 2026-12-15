@@ -1,19 +1,40 @@
-*{box-sizing:border-box}body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;color:#1c2b33;min-height:100vh}
-.bg{position:fixed;inset:0;background:radial-gradient(900px 600px at 15% 0%,rgba(147,197,253,.55),transparent),radial-gradient(800px 550px at 90% 10%,rgba(196,181,253,.5),transparent),radial-gradient(900px 700px at 50% 110%,rgba(153,246,228,.55),transparent),linear-gradient(160deg,#eef6fb,#e8f0f7 55%,#f3f7fa);z-index:-1}
-header{text-align:center;padding:28px 16px 8px}header h1{margin:0;font-size:28px;letter-spacing:2px;color:#164e63}header p{color:#4b6472;margin:6px 0}
-main{max-width:960px;margin:0 auto;padding:16px}
-.card{background:rgba(255,255,255,.45);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.7);border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 12px 36px rgba(70,110,140,.18)}
-input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.55);backdrop-filter:blur(10px);color:#1c2b33;margin:6px 0 12px;font-size:16px}
-label{font-size:14px;color:#33617a;font-weight:600}
-button{background:linear-gradient(135deg,rgba(56,150,190,.85),rgba(94,180,215,.85));color:#fff;border:1px solid rgba(255,255,255,.6);padding:12px 20px;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer;margin:4px;box-shadow:0 6px 18px rgba(56,150,190,.3)}
-button.ghost{background:rgba(255,255,255,.45);color:#1c4b63;border:1px solid rgba(255,255,255,.8);box-shadow:none}
-button.danger{background:rgba(220,80,80,.85);color:#fff}
-.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:rgba(255,255,255,.55);border:1px solid rgba(120,170,200,.5);margin:2px}
-.badge.out{background:rgba(251,191,36,.4)}.badge.over{background:rgba(248,113,113,.45)}.badge.ok{background:rgba(110,231,183,.45)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{flex:1}
-.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:120px;text-align:center}.stat b{font-size:28px;color:#0e6e96;display:block}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid rgba(120,160,185,.25);text-align:left}
-.label-card{background:#fff;color:#111;border-radius:12px;padding:14px;text-align:center;width:220px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:#14313f;min-height:100vh;line-height:1.55}
+.bg{position:fixed;inset:0;z-index:-1;background:
+radial-gradient(700px 500px at 8% -5%,rgba(125,211,252,.75),transparent 60%),
+radial-gradient(650px 500px at 95% 8%,rgba(196,181,253,.7),transparent 60%),
+radial-gradient(800px 600px at 50% 115%,rgba(110,231,183,.65),transparent 60%),
+radial-gradient(400px 300px at 85% 70%,rgba(253,224,171,.55),transparent 60%),
+linear-gradient(160deg,#eaf4fb,#e6eef8 50%,#eef7f2)}
+header{text-align:center;padding:36px 16px 6px}
+header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:4px;background:linear-gradient(120deg,#0b5e7a,#1283a8 55%,#0e9b8a);-webkit-background-clip:text;background-clip:text;color:transparent}
+header p{color:#52707e;margin:8px 0 0;font-size:14px;letter-spacing:2px}
+main{max-width:960px;margin:0 auto;padding:18px 16px 40px}
+.card{background:linear-gradient(145deg,rgba(255,255,255,.62),rgba(255,255,255,.32));backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.75);border-radius:24px;padding:22px;margin:16px 0;box-shadow:0 18px 44px rgba(56,105,140,.18),inset 0 1px 0 rgba(255,255,255,.9)}
+.card h2{margin:0 0 14px;font-size:20px;letter-spacing:1px;color:#0d4a63}
+.card h3{margin:0 0 8px;font-size:17px;color:#0d4a63}
+input,select,textarea{width:100%;padding:13px 15px;border-radius:14px;border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.58);backdrop-filter:blur(12px);color:#14313f;margin:6px 0 14px;font-size:16px;box-shadow:inset 0 2px 6px rgba(56,105,140,.08);outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:rgba(18,131,168,.65);box-shadow:0 0 0 4px rgba(56,170,215,.18)}
+label{font-size:13.5px;color:#33617a;font-weight:700;letter-spacing:.5px}
+button{background:linear-gradient(135deg,#1293bd,#0ea5a4);color:#fff;border:1px solid rgba(255,255,255,.65);padding:12px 22px;border-radius:16px;font-size:15.5px;font-weight:700;letter-spacing:1px;cursor:pointer;margin:4px;box-shadow:0 10px 24px rgba(14,145,180,.35),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .15s,box-shadow .15s}
+button:active{transform:scale(.97)}
+button.ghost{background:rgba(255,255,255,.5);color:#0d5a7a;border:1px solid rgba(255,255,255,.9);box-shadow:0 6px 16px rgba(56,105,140,.14)}
+button.danger{background:linear-gradient(135deg,rgba(239,110,110,.92),rgba(220,70,80,.92));color:#fff}
+.badge{display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(255,255,255,.6);border:1px solid rgba(120,170,200,.55);margin:2px;backdrop-filter:blur(8px)}
+.badge.out{background:rgba(253,224,171,.65);border-color:rgba(217,164,65,.6)}
+.badge.over{background:rgba(254,202,202,.75);border-color:rgba(220,90,90,.6);color:#8f2626}
+.badge.ok{background:rgba(187,247,208,.7);border-color:rgba(52,180,120,.55);color:#0c5c3c}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.tabs button{flex:1;padding:12px 8px;font-size:15px}
+.stats{display:flex;gap:12px;flex-wrap:wrap}
+.stat{flex:1;min-width:125px;text-align:center;padding:18px 10px}
+.stat b{font-size:32px;font-weight:800;color:#0b6e96;display:block;line-height:1.15}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:9px 8px;border-bottom:1px solid rgba(120,160,185,.28);text-align:left}
+th{color:#33617a}
+code{background:rgba(255,255,255,.65);padding:2px 8px;border-radius:8px;font-size:13px;word-break:break-all}
+small{color:#5b7889}
+.label-card{background:#fff;color:#111;border-radius:14px;padding:16px;text-align:center;width:225px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .label-card .addr{font-size:14px;margin:8px 0;word-break:break-all}
-@media print{body{background:#fff}header,.no-print{display:none}.card{background:#fff;border:0;box-shadow:none}}
+@media print{body{background:#fff}.bg,header,.no-print{display:none}.card{background:#fff;border:0;box-shadow:none;backdrop-filter:none}}
