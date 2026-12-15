@@ -117,16 +117,17 @@ function cabinetCard(p){
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}</p>
   <p>鑰匙 ${recBadge(p.keyRecord)}</p><p>產調 ${recBadge(p.docRecord)}</p>
-  ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
-  ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
+  ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.keyRecord.id}" placeholder="填確認人姓名"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
+  ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.docRecord.id}" placeholder="填確認人姓名"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
   ${role==='admin'?`<button class="ghost" onclick="editProperty('${esc(p.code)}')">編輯</button>
   <button class="danger" onclick="deleteProperty('${esc(p.code)}')">刪除</button>`:''}</div>`;
 }
 function filterCabinet(){const q=document.getElementById('q').value;
   document.querySelectorAll('.prop-card').forEach(c=>c.style.display=c.dataset.text.includes(q)?'':'none')}
-async function confirmReturn(id){const by=prompt('確認人姓名');if(by===null)return;
-  await post('/api/return-confirm',{recordId:id,confirmedBy:by});home()}
+async function confirmReturn(id){const el=document.getElementById('cf_'+id);const by=el?el.value.trim():'';
+  if(!by){alert('請先填確認人姓名');return}
+  try{await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
   m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';
   m_end.value=p.commissionEnd||'';m_status.value=p.status;window.scrollTo(0,0)}
