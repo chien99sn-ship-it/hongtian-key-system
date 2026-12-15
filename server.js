@@ -1,0 +1,143 @@
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),url=require('url');
+const PORT=process.env.PORT||3000;
+const DB=path.join(__dirname,'data.json');
+let db;
+function load(){try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{db={properties:[],records:[],settings:{lineToken:'',secretaryId:'',adminPinHash:'',staffPinHash:'',overdueHours:10}}}}
+function save(){fs.writeFileSync(DB,JSON.stringify(db,null,2))}
+load();save();
+const sessions=new Map();
+const hash=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
+function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type});res.end(typeof body==='string'?body:JSON.stringify(body))}
+function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({raw:d})}})})}
+function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');return sessions.get(t)||null}
+function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
+function propStatus(p){ // derive overdue commission
+return p.status||'委託中';
+}
+function keyState(code,type='key'){
+const recs=db.records.filter(r=>r.code===code&&r.itemType===type&&r.status!=='已歸還');
+return recs[recs.length-1]||null;
+}
+async function linePush(text,agentId){
+const token=db.settings.lineToken; if(!token)return;
+const targets=[...new Set([db.settings.secretaryId,agentId].filter(Boolean))];
+for(const to of targets){
+try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'text',text}]})})}catch(e){console.error('LINE push failed',e.message)}
+}
+}
+function notify(event,p,rec){
+const map={borrow:'鑰匙借出',return_req:'申請歸還',return_ok:'確認歸還',overdue:'逾時未還',expiring:'委託即將到期'};
+const item=rec?(rec.itemType==='doc'?'產調':'鑰匙'):'';
+const text=`${map[event]||event}\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}`+(rec?`\n${item}借用人：${rec.name}（${rec.store}）${rec.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}`:'')+(event==='expiring'?`\n委託期限：${p.commissionEnd}`:'');
+linePush(text,p.agentLineId);
+}
+// overdue + expiring check hourly
+setInterval(()=>{
+const now=Date.now(),hrs=db.settings.overdueHours||10;
+for(const r of db.records){
+if(r.status==='借出中'&&!r.overdueNotified&&now-new Date(r.borrowedAt)>hrs*3600e3){
+r.overdueNotified=true;const p=db.properties.find(x=>x.code===r.code);if(p)notify('overdue',p,r);
+}
+}
+const in7=now+7*86400e3;
+for(const p of db.properties){
+if(p.commissionEnd&&p.status==='委託中'&&!p.expiryNotified){
+const t=new Date(p.commissionEnd).getTime();
+if(t>now&&t<in7){p.expiryNotified=true;notify('expiring',p,null)}
+}
+}
+save();
+},3600e3);
+
+const server=http.createServer(async(req,res)=>{
+const u=url.parse(req.url,true),p=u.pathname;
+// static
+if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels')){
+return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8'),'text/html; charset=utf-8');
+}
+if(req.method==='GET'&&p==='/app.js')return send(res,200,fs.readFileSync(path.join(__dirname,'public','app.js'),'utf8'),'text/javascript; charset=utf-8');
+if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
+
+if(p==='/api/setup-status')return send(res,200,{needsSetup:!db.settings.adminPinHash});
+if(p==='/api/setup'&&req.method==='POST'){const b=await body(req);
+if(db.settings.adminPinHash)return send(res,400,{error:'已設定過 PIN'});
+if(!b.adminPin||!b.staffPin)return send(res,400,{error:'請填管理員與店內人員 PIN'});
+db.settings.adminPinHash=hash(b.adminPin);db.settings.staffPinHash=hash(b.staffPin);save();return send(res,200,{ok:true});}
+if(p==='/api/login'&&req.method==='POST'){const b=await body(req);
+let role=null;
+if(hash(b.pin||'')===db.settings.adminPinHash)role='admin';
+else if(hash(b.pin||'')===db.settings.staffPinHash)role='staff';
+if(!role)return send(res,401,{error:'PIN 錯誤'});
+const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role});return send(res,200,{token,role});}
+
+// public borrow page data
+let m=p.match(/^\/api\/property\/([^/]+)$/);
+if(m&&req.method==='GET'){
+const prop=db.properties.find(x=>x.code===decodeURIComponent(m[1]));
+if(!prop)return send(res,404,{error:'找不到此物件'});
+const k=keyState(prop.code,'key'),d=keyState(prop.code,'doc');
+return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,commissionEnd:prop.commissionEnd,status:propStatus(prop),
+keyBorrowed:!!k,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還'});
+}
+if(p==='/api/borrow'&&req.method==='POST'){const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);
+if(!prop)return send(res,404,{error:'找不到此物件'});
+if(['屋主不賣','已成交'].includes(prop.status))return send(res,400,{error:'此物件已下架，請洽承辦人'});
+if(prop.status==='已過期')return send(res,400,{error:'此物件委託已過期，請洽承辦人'});
+if(!b.name||!b.phone||!b.store)return send(res,400,{error:'請填姓名、電話、店名'});
+const items=[]; if(b.borrowKey!==false)items.push('key'); if(b.borrowDoc)items.push('doc');
+if(!items.length)return send(res,400,{error:'請至少勾選鑰匙或產調'});
+for(const t of items)if(keyState(b.code,t))return send(res,400,{error:(t==='key'?'鑰匙':'產調')+'已借出中'});
+const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:b.code,itemType:t,name:b.name,phone:b.phone,store:b.store,status:'借出中',borrowedAt:new Date().toISOString()};db.records.push(r);return r});
+save();recs.forEach(r=>notify('borrow',prop,r));
+return send(res,200,{ok:true,records:recs});}
+if(p==='/api/return-request'&&req.method==='POST'){const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
+let done=0;
+for(const t of ['key','doc']){const r=keyState(b.code,t);if(r&&r.status==='借出中'&&(!b.itemType||b.itemType===t)){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString();notify('return_req',prop,r);done++}}
+if(!done)return send(res,400,{error:'沒有可申請歸還的借出紀錄'});
+save();return send(res,200,{ok:true});}
+if(p==='/api/borrower-lookup'){const phone=u.query.phone;const r=[...db.records].reverse().find(x=>x.phone===phone);
+return send(res,200,r?{name:r.name,store:r.store}:{});}
+
+// staff/admin
+if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
+const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc')}));
+return send(res,200,{properties:props,records:[...db.records].reverse(),
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken}});}
+if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
+const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
+r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=b.confirmedBy||'';save();
+const prop=db.properties.find(x=>x.code===r.code);if(prop)notify('return_ok',prop,r);
+return send(res,200,{ok:true});}
+if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
+const i=db.properties.findIndex(x=>x.code===b.code);
+const prop={code:b.code,address:b.address,agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note||''};
+if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
+save();return send(res,200,{ok:true});}
+if(p==='/api/property-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+db.properties=db.properties.filter(x=>x.code!==b.code);save();return send(res,200,{ok:true});}
+if(p==='/api/import'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+const rows=b.rows||[];let n=0;
+for(const r of rows){if(!r.code||!r.address)continue;
+const i=db.properties.findIndex(x=>x.code===String(r.code));
+const prop={code:String(r.code),address:r.address,agent:r.agent||'',agentLineId:r.agentLineId||'',commissionEnd:r.commissionEnd||'',status:r.status||'委託中',note:r.note||''};
+if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);n++}
+save();return send(res,200,{ok:true,imported:n});}
+if(p==='/api/settings'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+if(b.lineToken!==undefined&&b.lineToken!=='')db.settings.lineToken=b.lineToken;
+if(b.secretaryId!==undefined)db.settings.secretaryId=b.secretaryId;
+if(b.overdueHours)db.settings.overdueHours=Number(b.overdueHours);
+save();return send(res,200,{ok:true});}
+if(p==='/api/line-test'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
+if(!db.settings.lineToken)return send(res,400,{error:'尚未填入 LINE Channel access token'});
+await linePush('LINE 通知測試成功',null);
+return send(res,200,{ok:true});}
+if(p==='/api/export.csv'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
+const head='物件編號,項目,借用人,電話,店名,狀態,借出時間,歸還時間,確認人\n';
+const csv=head+db.records.map(r=>[r.code,r.itemType==='doc'?'產調':'鑰匙',r.name,r.phone,r.store,r.status,r.borrowedAt,r.returnedAt||'',r.confirmedBy||''].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="records.csv"'});return res.end('\ufeff'+csv);}
+send(res,404,{error:'not found'});
+});
+server.listen(PORT,()=>console.log('弘天團隊鑰匙管理 running on port '+PORT));

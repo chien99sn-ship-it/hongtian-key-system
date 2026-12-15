@@ -1,0 +1,1 @@
+{"description":"弘天團隊鑰匙管理系統","engines":{"node":">=18"},"main":"server.js","name":"hongtian-key-system","scripts":{"start":"node server.js"},"version":"1.0.0"}
