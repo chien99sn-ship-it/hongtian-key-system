@@ -1,6 +1,6 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),url=require('url');
 const PORT=process.env.PORT||3000;
-const DB=path.join(__dirname,'data.json');
+const DB=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db;
 function load(){try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{db={properties:[],records:[],settings:{lineToken:'',lineSecret:'',secretaryId:'',adminPinHash:'',staffPinHash:'',overdueHours:10},lineContacts:[]}}}
 function save(){fs.writeFileSync(DB,JSON.stringify(db,null,2))}
