@@ -1,0 +1,19 @@
+*{box-sizing:border-box}body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;color:#f5f1e6;min-height:100vh}
+.bg{position:fixed;inset:0;background:radial-gradient(1000px 600px at 20% 0%,#1d5c46,transparent),radial-gradient(800px 500px at 90% 100%,#8a6d2f55,transparent),linear-gradient(160deg,#07231b,#0b3527 55%,#061a14);z-index:-1}
+header{text-align:center;padding:28px 16px 8px}header h1{margin:0;font-size:28px;letter-spacing:2px;color:#e8c97a}header p{color:#cfe3d8;margin:6px 0}
+main{max-width:960px;margin:0 auto;padding:16px}
+.card{background:rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(232,201,122,.35);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff;margin:6px 0 12px;font-size:16px}
+label{font-size:14px;color:#e8c97a}
+button{background:linear-gradient(135deg,#c9a44a,#e8c97a);color:#231a05;border:0;padding:12px 20px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;margin:4px}
+button.ghost{background:rgba(255,255,255,.12);color:#f5f1e6;border:1px solid rgba(255,255,255,.3)}
+button.danger{background:rgba(200,60,60,.8);color:#fff}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:rgba(232,201,122,.2);border:1px solid #e8c97a66;margin:2px}
+.badge.out{background:rgba(220,120,60,.35)}.badge.over{background:rgba(220,60,60,.5)}.badge.ok{background:rgba(80,200,140,.3)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{flex:1}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:120px;text-align:center}.stat b{font-size:28px;color:#e8c97a;display:block}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid rgba(255,255,255,.15);text-align:left}
+.label-card{background:#fff;color:#111;border-radius:12px;padding:14px;text-align:center;width:220px}
+.label-card .addr{font-size:14px;margin:8px 0;word-break:break-all}
+@media print{body{background:#fff}header,.no-print{display:none}.card{background:#fff;border:0;box-shadow:none}}

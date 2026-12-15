@@ -1,0 +1,162 @@
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'';
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'發生錯誤');return d}
+const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
+
+// ---------- borrow page /borrow/:code ----------
+async function borrowPage(code){
+  let p;try{p=await api('/api/property/'+encodeURIComponent(code))}catch(e){app.innerHTML=`<div class="card">${esc(e.message)}</div>`;return}
+  const down=['屋主不賣','已成交'].includes(p.status),expired=p.status==='已過期';
+  app.innerHTML=`<div class="card"><h2>${esc(p.code)}</h2>
+  <p>地址：${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')} <span class="badge">${esc(p.status)}</span></p>
+  <p>鑰匙：<span class="badge ${p.keyBorrowed?'out':'ok'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'借出中':'在店內'}</span>
+  產調：<span class="badge ${p.docBorrowed?'out':'ok'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'借出中':'在店內'}</span></p>
+  ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?'<p>此物件委託已過期，請洽承辦人。</p>':`
+  <label>姓名</label><input id="name"><label>電話</label><input id="phone" inputmode="tel">
+  <label>店名</label><input id="store">
+  <label style="color:#fff"><input type="checkbox" id="borrowKey" checked style="width:auto" ${p.keyBorrowed?'disabled':''}> 借鑰匙</label><br>
+  <label style="color:#fff"><input type="checkbox" id="borrowDoc" style="width:auto" ${p.docBorrowed?'disabled':''}> 同時借產調（也可只借產調）</label><br>
+  <button id="borrowBtn">確認借出</button>
+  ${(p.keyBorrowed||p.docBorrowed)?'<button class="ghost" id="returnBtn">申請歸還</button>':''}
+  <p id="msg"></p>`}</div>`;
+  const phone=document.getElementById('phone');
+  if(phone)phone.addEventListener('blur',async()=>{const d=await api('/api/borrower-lookup?phone='+encodeURIComponent(phone.value));
+    if(d.name){document.getElementById('name').value=d.name;document.getElementById('store').value=d.store}});
+  const bb=document.getElementById('borrowBtn');
+  if(bb)bb.onclick=async()=>{try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
+    borrowKey:document.getElementById('borrowKey').checked,borrowDoc:document.getElementById('borrowDoc').checked});
+    document.getElementById('msg').textContent='借出完成，謝謝！逾時 10 小時將提醒歸還。';setTimeout(()=>borrowPage(code),1200)}
+    catch(e){document.getElementById('msg').textContent=e.message}};
+  function nameEl(){return document.getElementById('name').value}
+  const rb=document.getElementById('returnBtn');
+  if(rb)rb.onclick=async()=>{try{await post('/api/return-request',{code});alert('已申請歸還，請交給店內人員確認');borrowPage(code)}catch(e){alert(e.message)}};
+}
+
+// ---------- admin ----------
+async function home(){
+  const st=await api('/api/setup-status');
+  if(st.needsSetup){app.innerHTML=`<div class="card"><h2>第一次設定</h2>
+    <label>管理員 PIN（店長/秘書）</label><input id="ap" type="password">
+    <label>店內人員 PIN</label><input id="sp" type="password">
+    <button id="setupBtn">設定完成</button></div>`;
+    document.getElementById('setupBtn').onclick=async()=>{await post('/api/setup',{adminPin:ap.value,staffPin:sp.value});home()};return}
+  if(!token){app.innerHTML=`<div class="card"><h2>店內登入</h2><label>PIN</label><input id="pin" type="password">
+    <button id="loginBtn">登入</button><p>借鑰匙的人不用登入，直接掃鑰匙上的 QR Code。</p></div>`;
+    document.getElementById('loginBtn').onclick=async()=>{try{const d=await post('/api/login',{pin:pin.value});
+      token=d.token;role=d.role;localStorage.setItem('token',token);localStorage.setItem('role',role);home()}catch(e){alert(e.message)}};return}
+  const s=await api('/api/state');
+  const now=Date.now();
+  const overdue=s.records.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
+  const pending=s.records.filter(r=>r.status==='待確認歸還');
+  const out=s.records.filter(r=>r.status==='借出中');
+  app.innerHTML=`
+  <div class="stats">
+    <div class="card stat"><b>${s.properties.length}</b>物件</div>
+    <div class="card stat"><b>${out.length}</b>借出中</div>
+    <div class="card stat"><b>${pending.length}</b>待確認歸還</div>
+    <div class="card stat"><b>${overdue.length}</b>逾時未還</div>
+  </div>
+  <div class="tabs no-print">
+    <button onclick="showTab('cabinet')">鑰匙櫃</button>
+    <button onclick="showTab('records')">借還紀錄</button>
+    ${role==='admin'?'<button onclick="showTab(\'manage\')">物件管理/匯入</button><button onclick="showTab(\'settings\')">LINE 設定</button>':''}
+    <button class="ghost" onclick="logout()">登出（${role==='admin'?'管理員':'店內人員'}）</button>
+  </div><div id="tab"></div>`;
+  window._state=s;showTab('cabinet');
+}
+function logout(){token='';role='';localStorage.clear();home()}
+function recBadge(r){if(!r)return '<span class="badge ok">在店內</span>';
+  const over=Date.now()-new Date(r.borrowedAt)>10*3600e3;
+  return `<span class="badge ${over?'over':'out'}">${r.status}${over?'・逾時':''}</span><br><small>${esc(r.name)}（${esc(r.store)}）${esc(r.phone)}<br>${new Date(r.borrowedAt).toLocaleString('zh-TW')}</small>`}
+function showTab(t){
+  const s=window._state,el=document.getElementById('tab');
+  if(t==='cabinet'){
+    el.innerHTML=`<input id="q" placeholder="搜尋編號/地址/承辦人" oninput="filterCabinet()">
+    <div class="grid" id="cabinetGrid">${s.properties.map(p=>cabinetCard(p)).join('')||'<div class="card">尚無物件，請到物件管理匯入或新增。</div>'}</div>`;
+  }
+  if(t==='records'){
+    el.innerHTML=`<div class="card"><button onclick="exportCsv()">匯出 CSV</button>
+    <table><tr><th>物件</th><th>項目</th><th>借用人</th><th>狀態</th><th>借出</th><th>歸還</th><th>確認人</th></tr>
+    ${s.records.map(r=>`<tr><td>${esc(r.code)}</td><td>${r.itemType==='doc'?'產調':'鑰匙'}</td><td>${esc(r.name)}（${esc(r.store)}）<br>${esc(r.phone)}</td>
+    <td>${esc(r.status)}</td><td>${new Date(r.borrowedAt).toLocaleString('zh-TW')}</td><td>${r.returnedAt?new Date(r.returnedAt).toLocaleString('zh-TW'):''}</td><td>${esc(r.confirmedBy||'')}</td></tr>`).join('')}</table></div>`;
+  }
+  if(t==='manage'){
+    el.innerHTML=`<div class="card"><h3>新增/編輯物件</h3>
+    <label>物件編號</label><input id="m_code"><label>地址</label><input id="m_address">
+    <label>承辦人</label><input id="m_agent"><label>承辦人 LINE 推播 ID</label><input id="m_agentLineId">
+    <label>委託期限</label><input id="m_end" type="date">
+    <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>已成交</option></select>
+    <button onclick="saveProperty()">儲存物件</button></div>
+    <div class="card"><h3>Excel/CSV 匯入</h3>
+    <p>CSV 欄位：物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID（Excel 請另存 CSV 後上傳）</p>
+    <input type="file" id="csvFile" accept=".csv"><button onclick="importCsv()">匯入</button>
+    <button class="ghost" onclick="downloadTemplate()">下載範本</button></div>
+    <div class="card"><h3>QR 標籤列印</h3><a href="/labels"><button>開啟標籤列印頁</button></a></div>`;
+  }
+  if(t==='settings'){
+    el.innerHTML=`<div class="card"><h3>LINE 通知設定</h3>
+    <p>目前狀態：${s.settings.lineConnected?'已填入 Token':'尚未連結'}</p>
+    <label>Channel access token</label><input id="lineToken" type="password" placeholder="填入後儲存（不會顯示）">
+    <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
+    <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
+    <button onclick="saveSettings()">儲存設定</button>
+    <button class="ghost" onclick="lineTest()">傳送測試通知</button>
+    <p>借出、申請歸還、確認歸還、逾時、委託到期會同時通知秘書與該物件承辦人（承辦人 ID 在物件編輯填）。</p></div>`;
+  }
+}
+function cabinetCard(p){
+  const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
+  return `<div class="card prop-card" data-text="${esc(p.code+p.address+p.agent)}">
+  <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}</h3>
+  <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}</p>
+  <p>鑰匙 ${recBadge(p.keyRecord)}</p><p>產調 ${recBadge(p.docRecord)}</p>
+  ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
+  ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
+  <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
+  ${role==='admin'?`<button class="ghost" onclick="editProperty('${esc(p.code)}')">編輯</button>
+  <button class="danger" onclick="deleteProperty('${esc(p.code)}')">刪除</button>`:''}</div>`;
+}
+function filterCabinet(){const q=document.getElementById('q').value;
+  document.querySelectorAll('.prop-card').forEach(c=>c.style.display=c.dataset.text.includes(q)?'':'none')}
+async function confirmReturn(id){const by=prompt('確認人姓名');if(by===null)return;
+  await post('/api/return-confirm',{recordId:id,confirmedBy:by});home()}
+function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
+  m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';
+  m_end.value=p.commissionEnd||'';m_status.value=p.status;window.scrollTo(0,0)}
+async function saveProperty(){await post('/api/property',{code:m_code.value,address:m_address.value,agent:m_agent.value,
+  agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value});alert('已儲存');home()}
+async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
+  await post('/api/property-delete',{code});home()}
+function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?\n/);
+  const head=lines[0].split(',').map(h=>h.trim());
+  return lines.slice(1).map(l=>{const cells=l.split(',');const o={};head.forEach((h,i)=>o[h]=(cells[i]||'').trim());return o})}
+async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選 CSV 檔');
+  const rows=parseCsv(await f.text()).map(r=>({code:r['物件編號']||r.code,address:r['地址']||r.address,agent:r['承辦人']||r.agent,
+    commissionEnd:r['委託期限']||r.commissionEnd,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId}));
+  const d=await post('/api/import',{rows});alert('匯入 '+d.imported+' 筆');home()}
+function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID\nA001,花蓮縣吉安鄉範例路1號,王小明,2027-12-31,委託中,\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='物件匯入範本.csv';a.click()}
+async function exportCsv(){const r=await fetch('/api/export.csv',{headers:{Authorization:'Bearer '+token}});
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='借還紀錄.csv';a.click()}
+async function saveSettings(){await post('/api/settings',{lineToken:lineToken.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});alert('已儲存');home()}
+async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
+
+// ---------- labels ----------
+async function labelsPage(){
+  if(!token){app.innerHTML='<div class="card">請先回首頁登入</div>';return}
+  const s=await api('/api/state');
+  app.innerHTML=`<div class="no-print"><button onclick="window.print()">列印標籤</button>
+  <button class="ghost" onclick="location.href='/'">回鑰匙櫃</button></div>
+  <div class="grid">${s.properties.map((p,i)=>`<div class="label-card">
+    <div id="qr${i}"></div><b>${esc(p.code)}</b>
+    <div class="addr">${esc(p.address)}</div><div>承辦人：${esc(p.agent)}</div></div>`).join('')}</div>`;
+  s.properties.forEach((p,i)=>new QRCode(document.getElementById('qr'+i),
+    {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:160,height:160}));
+}
+
+const path=location.pathname;
+if(path.startsWith('/borrow/'))borrowPage(decodeURIComponent(path.slice(8)));
+else if(path==='/labels')labelsPage();
+else home();
