@@ -58,12 +58,12 @@ async function homeInner(){
   <div class="stats">
     <div class="card stat"><b>${s.properties.length}</b>物件</div>
     <div class="card stat"><b>${out.length}</b>借出中</div>
-    <div class="card stat" style="cursor:pointer" onclick="showTab('pending')"><b>${pending.length}</b>待確認歸還（點此確認）</div>
+    <div class="card stat" style="cursor:pointer" onclick="showTab('pending')"><b>${pending.length}</b>待確認歸還</div>
     <div class="card stat"><b>${overdue.length}</b>逾時未還</div>
   </div>
   ${(overdue.length||pending.length||expiring.length||expired.length)?`<div class="card"><h3>提醒</h3>
   ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
-  ${pending.map(r=>`<p style="cursor:pointer" onclick="showTab('pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}（點此去確認）</p>`).join('')}
+  ${pending.map(r=>`<p style="cursor:pointer" onclick="showTab('pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
   ${expiring.map(p=>`<p><span class="badge out">委託將到期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join('')}
   ${expired.map(p=>`<p><span class="badge over">委託已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）</p>`).join('')}
   </div>`:''}
