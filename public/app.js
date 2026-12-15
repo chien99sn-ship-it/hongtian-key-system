@@ -35,7 +35,7 @@ async function borrowPage(code){
 }
 
 // ---------- admin ----------
-async function home(){
+async function homeInner(){
   const st=await api('/api/setup-status');
   if(st.needsSetup){app.innerHTML=`<div class="card"><h2>第一次設定</h2>
     <label>管理員 PIN（店長/秘書）</label><input id="ap" type="password">
@@ -160,3 +160,5 @@ const path=location.pathname;
 if(path.startsWith('/borrow/'))borrowPage(decodeURIComponent(path.slice(8)));
 else if(path==='/labels')labelsPage();
 else home();
+
+async function home(){try{await homeInner()}catch(e){localStorage.removeItem('token');localStorage.removeItem('role');token='';role='';try{await homeInner()}catch(e2){app.innerHTML='<div class="card">載入失敗，請重新整理頁面。</div>'}}}
