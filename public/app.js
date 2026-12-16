@@ -171,7 +171,7 @@ function showTab(t){
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
-    <p>借出、申請歸還、確認歸還、逾時、委託到期會同時通知秘書與該物件承辦人（承辦人 ID 在物件編輯填）。</p></div>`;
+    <p>借出、確認歸還、逾時、委託到期會通知秘書與該物件承辦人（主管借出不通知；申請歸還不通知，秘書在後台確認）。</p></div>`;
     loadLineContacts();
   }
 }
