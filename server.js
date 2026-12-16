@@ -86,7 +86,8 @@ if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|�
 let type='狀態回報',proposed={};
 const dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/);
 if(/延期|續約|委託.*(到|至|改|變)/.test(text)&&dm){type='委託時效變更';proposed={status:'已延期',commissionEnd:`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`}}
-else if(/不賣|收回/.test(text)){type='屋主不賣/收回';proposed={status:'屋主不賣'}}
+else if(/收回/.test(text)){type='屋主收回（委託結束）';proposed={status:'委託結束'}}
+else if(/不賣/.test(text)){type='屋主不賣';proposed={status:'屋主不賣'}}
 else if(/成交/.test(text)){type='已成交';proposed={status:'已成交'}}
 else if(/借出/.test(text)){type='鑰匙借出回報';proposed={note:'承辦回報鑰匙已借出'}}
 else if(/歸還|在店內/.test(text)){type='鑰匙在店內回報';proposed={note:'承辦回報鑰匙在店內'}}
@@ -121,7 +122,7 @@ keyBorrowed:!!k,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d
 if(p==='/api/borrow'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);
 if(!prop)return send(res,404,{error:'找不到此物件'});
-if(['屋主不賣','已成交'].includes(prop.status))return send(res,400,{error:'此物件已下架，請洽承辦人'});
+if(['屋主不賣','已成交','委託結束'].includes(prop.status))return send(res,400,{error:'此物件已下架，請洽承辦人'});
 if(prop.status==='已過期')return send(res,400,{error:'此物件委託已過期，請洽承辦人'});
 if(!b.name||!b.phone||!b.store)return send(res,400,{error:'請填姓名、電話、店名'});
 const items=[]; if(b.borrowKey!==false)items.push('key'); if(b.borrowDoc)items.push('doc');
