@@ -112,7 +112,7 @@ function showTab(t){
     el.innerHTML=list.length?list.map(r=>`<div class="card"><h3>${esc(r.code)} ${esc(r.type)}</h3>
       <p>${esc(r.address)}<br>承辦人：${esc(r.agent)}<br>回報：${esc(r.text)}<br>
       <label>委託期限（可修正）</label><input id="rve_${r.id}" type="date" value="${esc(r.proposed&&r.proposed.commissionEnd||'')}">
-      <label>狀態（可修正）</label><select id="rvs_${r.id}">${['委託中','已延期','已過期','屋主不賣','已成交'].map(x=>`<option${r.proposed&&r.proposed.status===x?' selected':''}>${x}</option>`).join('')}</select>
+      <label>狀態（可修正）</label><select id="rvs_${r.id}">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${r.proposed&&r.proposed.status===x?' selected':''}>${x}</option>`).join('')}</select>
       <small>${new Date(r.createdAt).toLocaleString('zh-TW')}</small></p>
       <label>審核人姓名</label><input id="rv_${r.id}" placeholder="填審核人姓名">
       <button onclick="reviewAction('${r.id}','approve')">核准並更新</button>
@@ -188,7 +188,7 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
   <datalist id="${pre}_names">${agentOptions(p?p.agent:'')}</datalist>
   <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
   <label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
-  <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
+  <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
   <button onclick="saveInline('${pre}')">儲存</button>`}
 function autoLink(pre){const ag=document.getElementById(pre+'_agent'),li=document.getElementById(pre+'_line');
   const c=(window._contacts||[]).find(x=>x.name&&x.name===ag.value.trim());if(c)li.value=c.id}
