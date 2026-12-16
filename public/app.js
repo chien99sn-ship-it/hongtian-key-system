@@ -125,7 +125,7 @@ function showTab(t){
     el.innerHTML=list.length?list.map(r=>{const cp=s.properties.find(x=>x.code===r.code)||{};const curStatus=(r.proposed&&r.proposed.status)||cp.status||'委託中';const curEnd=(r.proposed&&r.proposed.commissionEnd)||cp.commissionEnd||'';return `<div class="card"><h3>${esc(r.code)} ${esc(r.type)}</h3>
       <p>${esc(r.address)}<br>承辦人：${esc(r.agent)}<br>回報：${esc(r.text)}<br>
       <label>委託期限（可修正）</label><input id="rve_${r.id}" type="date" value="${esc(curEnd)}">
-      <label>委託價格（可修正）</label><input id="rvp_${r.id}" value="${esc(r.proposed&&r.proposed.price||'')}" placeholder="例：980萬">
+      <label>委託價格（可修正）</label><input id="rvp_${r.id}" value="${esc(r.proposed&&r.proposed.price||'')}" placeholder="打數字即可，例：980">
       <label>狀態（可修正）</label><select id="rvs_${r.id}">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${curStatus===x?' selected':''}>${x}</option>`).join('')}</select>
       <small>${new Date(r.createdAt).toLocaleString('zh-TW')}</small></p>
       <label>審核人姓名</label><input id="rv_${r.id}" placeholder="填審核人姓名">
@@ -146,7 +146,7 @@ function showTab(t){
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
-    <label>委託價格（例：980萬）</label><input id="m_price">
+    <label>委託價格（打數字即可，例：980）</label><input id="m_price">
     <label>鑰匙狀態</label><select id="m_keyState"><option>在店內</option><option>未在店內</option></select>
     <label>產調狀態</label><select id="m_docState"><option>已列印</option><option>未列印</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
@@ -207,7 +207,7 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
   <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
   <label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
   <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
-  <label>委託價格（例：980萬）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
+  <label>委託價格（打數字即可，例：980）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
   <label>鑰匙狀態</label><select id="${pre}_keyState">${['在店內','未在店內'].map(x=>`<option${p&&(p.keyState||'在店內')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>產調狀態</label><select id="${pre}_docState">${['已列印','未列印'].map(x=>`<option${p&&(p.docState||'已列印')===x?' selected':''}>${x}</option>`).join('')}</select>
   <button onclick="saveInline('${pre}')">儲存</button>`}
