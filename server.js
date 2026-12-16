@@ -36,8 +36,8 @@ const map={borrow:item+'借出',return_req:item+'申請歸還',return_ok:item+'�
 const text=`${map[event]||event}\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}`+(rec?`\n${item}借用人：${rec.name}（${rec.store}）${rec.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}`:'')+(event==='expiring'?`\n委託期限：${p.commissionEnd}`:'');
 if(event!=='return_req')linePush(text,p.agentLineId);
 }
-// overdue + expiring check hourly
-setInterval(()=>{
+// overdue + expiring check: run at startup, then hourly
+function periodicCheck(){
 const now=Date.now(),hrs=db.settings.overdueHours||10;
 for(const r of db.records){
 if(r.status==='借出中'&&!r.overdueNotified&&now-new Date(r.borrowedAt)>hrs*3600e3){
@@ -49,7 +49,7 @@ for(const p of db.properties){
 if(p.commissionEnd&&['委託中','已延期'].includes(p.status)){
 const t=new Date(p.commissionEnd+'T23:59:59+08:00').getTime();
 if(t>now&&t<in7&&!p.expiryNotified){p.expiryNotified=true;notify('expiring',p,null)}
-if(t<=now&&p.status!=='已過期'){p.status='已過期';changed=true}
+if(t<=now&&p.status!=='已過期'){p.status='已過期'}
 if(t<=now&&!p.expiredAskNotified){p.expiredAskNotified=true;p.expiredAskAt=new Date().toISOString();
 const k=keyState(p.code,'key'),d=keyState(p.code,'doc');
 const st=`鑰匙：${k?k.status+'（'+k.name+' '+k.phone+'）':'在店內'}／產調：${d?d.status+'（'+d.name+' '+d.phone+'）':'在店內'}`;
@@ -59,7 +59,8 @@ if(p.agentLineId)linePushAgentOnly(text,p.agentLineId);else linePush(text,null);
 }
 }
 save();
-},3600e3);
+}
+periodicCheck();setInterval(periodicCheck,3600e3);
 
 const server=http.createServer(async(req,res)=>{
 const u=url.parse(req.url,true),p=u.pathname;
@@ -83,15 +84,18 @@ const text=(ev.message&&ev.message.text||'').trim();
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
 const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&text.includes(x.address)));
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&c.name===prop.agent)));
-if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託)/.test(text)){
-let type='狀態回報',proposed={};
+if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
+let types=[],proposed={};
 const dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/);
-if(/延期|續約|委託.*(到|至|改|變)/.test(text)&&dm){type='委託時效變更';proposed={status:'已延期',commissionEnd:`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`}}
-else if(/收回/.test(text)){type='屋主收回（委託結束）';proposed={status:'委託結束'}}
-else if(/不賣/.test(text)){type='屋主不賣';proposed={status:'屋主不賣'}}
-else if(/成交/.test(text)){type='已成交';proposed={status:'已成交'}}
-else if(/借出/.test(text)){type='鑰匙借出回報';proposed={note:'承辦回報鑰匙已借出'}}
-else if(/歸還|在店內/.test(text)){type='鑰匙在店內回報';proposed={note:'承辦回報鑰匙在店內'}}
+const pm=text.match(/(?:降價|價格|委託價|改價)[^\d]{0,6}([\d,]+(?:\.\d+)?)\s*(萬|元)?/)||text.match(/([\d,]+(?:\.\d+)?)\s*萬/);
+if(/延期|續約|委託.*(到|至|改|變)/.test(text)&&dm){types.push('委託時效變更');proposed.status='已延期';proposed.commissionEnd=`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`}
+if(pm&&/降價|價格|委託價|改價|萬/.test(text)){types.push('委託價格契變');proposed.price=pm[1].replace(/,/g,'')+(pm[2]==='元'?'元':'萬')}
+if(!types.length&&/收回/.test(text)){types.push('屋主收回（委託結束）');proposed={status:'委託結束'}}
+else if(!types.length&&/不賣/.test(text)){types.push('屋主不賣');proposed={status:'屋主不賣'}}
+else if(!types.length&&/成交/.test(text)){types.push('已成交');proposed={status:'已成交'}}
+else if(!types.length&&/借出/.test(text)){types.push('鑰匙借出回報');proposed={note:'承辦回報鑰匙已借出'}}
+else if(!types.length&&/歸還|在店內/.test(text)){types.push('鑰匙在店內回報');proposed={note:'承辦回報鑰匙在店內'}}
+const type=types.join('＋')||'狀態回報';
 const review={id:crypto.randomUUID(),code:prop.code,address:prop.address,agent:prop.agent,type,text,proposed,status:'待審核',createdAt:new Date().toISOString()};
 db.reviews.unshift(review);save();
 await lineReply(ev.replyToken,`已收到回報\n物件：${prop.code} ${prop.address}\n回報內容：${text}\n已送秘書審核，核准後系統自動更新。`);
@@ -124,7 +128,7 @@ if(p==='/api/borrow'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);
 if(!prop)return send(res,404,{error:'找不到此物件'});
 if(['屋主不賣','已成交','委託結束'].includes(prop.status))return send(res,400,{error:'此物件已下架，請洽承辦人'});
-if(prop.status==='已過期')return send(res,400,{error:'此物件委託已過期，請洽承辦人'});
+if(prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(prop.status)))return send(res,400,{error:'此物件委託已過期，請洽秘書或承辦'});
 if(!b.name||!b.phone||!b.store)return send(res,400,{error:'請填姓名、電話、店名'});
 const items=[]; if(b.borrowKey!==false)items.push('key'); if(b.borrowDoc)items.push('doc');
 if(!items.length)return send(res,400,{error:'請至少勾選鑰匙或產調'});
@@ -143,6 +147,9 @@ save();return send(res,200,{ok:true});}
 if(p==='/api/notify-agent-expired'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 if(!b.name||!b.phone||!b.store)return send(res,400,{error:'請填姓名、電話、店名'});
+const isExpired=prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(prop.status));
+if(!isExpired)return send(res,400,{error:'此物件委託未過期，請直接借出'});
+if((db.reviews||[]).some(r=>r.status==='待審核'&&r.code===prop.code&&r.type.startsWith('過期外借通報')&&r.text.includes(b.phone)))return send(res,200,{ok:true,agentNotified:!!prop.agentLineId,duplicate:true});
 const text=`外借通報：有人想借已過期物件\n物件：${prop.code} ${prop.address}\n委託期限：${prop.commissionEnd}（已過期）\n想借的人：${b.name}（${b.store}）${b.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}\n\n請確認委託狀態，回覆例如：\n「${prop.address} 委託延期到2027-12-31」\n「${prop.address} 屋主收回」\n回覆會先送秘書審核。`;
 if(prop.agentLineId)linePushAgentOnly(text,prop.agentLineId);
 linePush(text,null);
@@ -205,7 +212,11 @@ if(p==='/api/import'&&req.method==='POST'){if(!requireRole(req,res,['admin']))re
 const rows=b.rows||[];let n=0;
 for(const r of rows){if(!r.code||!r.address)continue;
 const i=db.properties.findIndex(x=>x.code===String(r.code));
-const prop={code:String(r.code),address:r.address,agent:r.agent||'',agentLineId:r.agentLineId||'',commissionEnd:r.commissionEnd||'',status:r.status||'委託中',note:r.note||''};
+const old=i>=0?db.properties[i]:null;
+const prop={code:String(r.code),address:r.address,agent:r.agent||(old?old.agent||'':''),agentLineId:r.agentLineId||(old?old.agentLineId||'':''),commissionEnd:r.commissionEnd||(old?old.commissionEnd||'':''),status:r.status||(old?old.status||'委託中':'委託中'),note:r.note!==undefined&&r.note!==''?r.note:(old?old.note||'':''),
+price:r.price!==undefined&&r.price!==''?r.price:(old?old.price||'':''),
+keyState:r.keyState||(old?old.keyState||'在店內':'在店內'),
+docState:r.docState||(old?old.docState||'已列印':'已列印')};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);n++}
 save();return send(res,200,{ok:true,imported:n});}
