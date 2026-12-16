@@ -111,8 +111,8 @@ function showTab(t){
     const list=s.reviews||[];
     el.innerHTML=list.length?list.map(r=>`<div class="card"><h3>${esc(r.code)} ${esc(r.type)}</h3>
       <p>${esc(r.address)}<br>承辦人：${esc(r.agent)}<br>回報：${esc(r.text)}<br>
-      ${r.proposed&&r.proposed.commissionEnd?'新委託期限：'+esc(r.proposed.commissionEnd)+'<br>':''}
-      ${r.proposed&&r.proposed.status?'狀態改為：'+esc(r.proposed.status)+'<br>':''}
+      <label>委託期限（可修正）</label><input id="rve_${r.id}" type="date" value="${esc(r.proposed&&r.proposed.commissionEnd||'')}">
+      <label>狀態（可修正）</label><select id="rvs_${r.id}">${['委託中','已延期','已過期','屋主不賣','已成交'].map(x=>`<option${r.proposed&&r.proposed.status===x?' selected':''}>${x}</option>`).join('')}</select>
       <small>${new Date(r.createdAt).toLocaleString('zh-TW')}</small></p>
       <label>審核人姓名</label><input id="rv_${r.id}" placeholder="填審核人姓名">
       <button onclick="reviewAction('${r.id}','approve')">核准並更新</button>
@@ -214,7 +214,9 @@ async function rejectReturn(id){if(!confirm('確定還沒收到？狀態會退�
   try{await post('/api/return-reject',{recordId:id});alert('已退回借出中');home()}catch(e){alert(e.message)}}
 async function reviewAction(id,action){const by=document.getElementById('rv_'+id).value.trim();
   if(!by){alert('請先填審核人姓名');return}
-  try{await post('/api/review-action',{id,action,by});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
+  const correctedEnd=document.getElementById('rve_'+id).value;
+  const correctedStatus=document.getElementById('rvs_'+id).value;
+  try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
   m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';
   m_end.value=p.commissionEnd||'';m_status.value=p.status;window.scrollTo(0,0)}
