@@ -44,11 +44,19 @@ if(r.status==='借出中'&&!r.overdueNotified&&now-new Date(r.borrowedAt)>hrs*36
 r.overdueNotified=true;const p=db.properties.find(x=>x.code===r.code);if(p)notify('overdue',p,r);
 }
 }
-const in7=now+7*86400e3;
 for(const p of db.properties){
 if(p.commissionEnd&&['委託中','已延期'].includes(p.status)){
 const t=new Date(p.commissionEnd+'T23:59:59+08:00').getTime();
-if(t>now&&t<in7&&!p.expiryNotified){p.expiryNotified=true;notify('expiring',p,null)}
+const daysLeft=Math.ceil((t-now)/86400e3);
+p.expiryNotifiedDays=p.expiryNotifiedDays||[];
+for(const mark of [7,3,0]){
+if(daysLeft<=mark&&t>now-86400e3&&!p.expiryNotifiedDays.includes(mark+':'+p.commissionEnd)){
+p.expiryNotifiedDays.push(mark+':'+p.commissionEnd);
+const when=mark===0?'今天到期':mark+'天後到期';
+const text=`委託即將到期（${when}）\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n委託期限：${p.commissionEnd}\n\n請確認委託狀態，回覆例如：\n「${p.address} 委託延期到2027-12-31」\n「${p.address} 屋主收回」\n回覆會先送秘書審核。`;
+if(p.agentLineId)linePushAgentOnly(text,p.agentLineId);
+linePush(text,null);
+}}
 if(t<=now&&p.status!=='已過期'){p.status='已過期'}
 if(t<=now&&!p.expiredAskNotified){p.expiredAskNotified=true;p.expiredAskAt=new Date().toISOString();
 const k=keyState(p.code,'key'),d=keyState(p.code,'doc');
