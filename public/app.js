@@ -165,6 +165,7 @@ function showTab(t){
     <p>秘書與承辦人加官方帳號好友後，傳一句「綁定」，ID 就會出現在下面，不用自己找。</p>
     <div id="lineContacts">載入已綁定 ID…</div>
     <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
+    ${s.settings.secretaryId?'<button class="danger" onclick="unbindSecretary()">解綁秘書</button>':'<p>目前未綁定秘書。</p>'}
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button>
@@ -259,8 +260,12 @@ function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委�
 async function exportCsv(){const r=await fetch('/api/export.csv',{headers:{Authorization:'Bearer '+token}});
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='借還紀錄.csv';a.click()}
 async function loadLineContacts(){try{const d=await api('/api/line-contacts');const el=document.getElementById('lineContacts');if(!el)return;
-el.innerHTML=d.contacts.length?d.contacts.map((c,i)=>`<div style="border-top:1px solid rgba(120,160,185,.3);padding:10px 0"><label>姓名/備註（誰是誰）</label><input id="contactName${i}" value="${esc(c.name||'')}" placeholder="例：秘書小美、承辦人阿明"><button class="ghost" onclick="saveContactName('${esc(c.id)}',${i})">儲存姓名</button><p>${c.type==='group'?'群組':c.type==='room'?'聊天室':'個人'} ID：<code>${esc(c.id)}</code><br><small>綁定時間：${new Date(c.lastSeenAt).toLocaleString('zh-TW')}</small> <button class="ghost" onclick="document.getElementById('secretaryId').value='${esc(c.id)}'">設為秘書</button> <button class="ghost" onclick="navigator.clipboard.writeText('${esc(c.id)}');alert('已複製，貼到承辦人 LINE ID')">複製</button></p></div>`).join(''):'尚無已綁定 ID。請秘書/承辦人加好友後傳「綁定」，再重新整理此頁。'}catch(e){}}
+el.innerHTML=d.contacts.length?d.contacts.map((c,i)=>`<div style="border-top:1px solid rgba(120,160,185,.3);padding:10px 0"><label>姓名/備註（誰是誰）</label><input id="contactName${i}" value="${esc(c.name||'')}" placeholder="例：秘書小美、承辦人阿明"><button class="ghost" onclick="saveContactName('${esc(c.id)}',${i})">儲存姓名</button><p>${c.type==='group'?'群組':c.type==='room'?'聊天室':'個人'} ID：<code>${esc(c.id)}</code><br><small>綁定時間：${new Date(c.lastSeenAt).toLocaleString('zh-TW')}</small> <button class="ghost" onclick="document.getElementById('secretaryId').value='${esc(c.id)}'">設為秘書</button> <button class="ghost" onclick="navigator.clipboard.writeText('${esc(c.id)}');alert('已複製，貼到承辦人 LINE ID')">複製</button> <button class="danger" onclick="deleteContact('${esc(c.id)}')">解綁此 ID</button></p></div>`).join(''):'尚無已綁定 ID。請秘書/承辦人加好友後傳「綁定」，再重新整理此頁。'}catch(e){}}
 async function saveContactName(id,i){try{await post('/api/line-contact-name',{id,name:document.getElementById('contactName'+i).value});alert('姓名已儲存')}catch(e){alert(e.message)}}
+async function unbindSecretary(){if(!confirm('確定解綁秘書？解綁後秘書不會再收到 LINE 通知。'))return;
+try{await post('/api/line-unbind-secretary',{});alert('秘書已解綁');home()}catch(e){alert(e.message)}}
+async function deleteContact(id){if(!confirm('確定解綁此 ID？'))return;
+try{await post('/api/line-contact-delete',{id});alert('已解綁');home()}catch(e){alert(e.message)}}
 async function saveSettings(){await post('/api/settings',{lineToken:lineToken.value,lineSecret:lineSecret.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});alert('已儲存');home()}
 async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
 
