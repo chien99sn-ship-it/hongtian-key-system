@@ -47,8 +47,9 @@ r.overdueNotified=true;const p=db.properties.find(x=>x.code===r.code);if(p)notif
 const in7=now+7*86400e3;
 for(const p of db.properties){
 if(p.commissionEnd&&['委託中','已延期'].includes(p.status)){
-const t=new Date(p.commissionEnd).getTime();
+const t=new Date(p.commissionEnd+'T23:59:59+08:00').getTime();
 if(t>now&&t<in7&&!p.expiryNotified){p.expiryNotified=true;notify('expiring',p,null)}
+if(t<=now&&p.status!=='已過期'){p.status='已過期';changed=true}
 if(t<=now&&!p.expiredAskNotified){p.expiredAskNotified=true;p.expiredAskAt=new Date().toISOString();
 const k=keyState(p.code,'key'),d=keyState(p.code,'doc');
 const st=`鑰匙：${k?k.status+'（'+k.name+' '+k.phone+'）':'在店內'}／產調：${d?d.status+'（'+d.name+' '+d.phone+'）':'在店內'}`;
@@ -116,7 +117,7 @@ if(m&&req.method==='GET'){
 const prop=db.properties.find(x=>x.code===decodeURIComponent(m[1]));
 if(!prop)return send(res,404,{error:'找不到此物件'});
 const k=keyState(prop.code,'key'),d=keyState(prop.code,'doc');
-return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,status:propStatus(prop),expired:prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd)<Date.now()&&['委託中','已延期'].includes(prop.status)),
+return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,status:propStatus(prop),expired:prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(prop.status)),
 keyBorrowed:!!k,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還'});
 }
 if(p==='/api/borrow'&&req.method==='POST'){const b=await body(req);
