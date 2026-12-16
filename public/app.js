@@ -8,12 +8,12 @@ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
 // ---------- borrow page /borrow/:code ----------
 async function borrowPage(code){
   let p;try{p=await api('/api/property/'+encodeURIComponent(code))}catch(e){app.innerHTML=`<div class="card">${esc(e.message)}</div>`;return}
-  const down=['屋主不賣','已成交','委託結束'].includes(p.status),expired=p.status==='已過期'||(p.commissionEnd&&new Date(p.commissionEnd)<Date.now()&&['委託中','已延期'].includes(p.status));
+  const down=['屋主不賣','已成交','委託結束'].includes(p.status),expired=!!p.expired;
   app.innerHTML=`<div class="card"><h2>${esc(p.code)}</h2>
-  <p>地址：${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')} <span class="badge">${esc(p.status)}</span></p>
+  <p>地址：${esc(p.address)}<br>承辦人：${esc(p.agent)}</p>
   <p>鑰匙：<span class="badge ${p.keyBorrowed?'out':'ok'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'借出中':'在店內'}</span>
   產調：<span class="badge ${p.docBorrowed?'out':'ok'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'借出中':'在店內'}</span></p>
-  ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?`<p>此物件委託已過期。想外借請填資料，一鍵通知承辦人確認。</p>
+  ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?`<p>此物件委託已過期，請洽詢秘書或承辦。想外借請填資料，一鍵通知秘書與承辦。</p>
   <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
   <label>店名</label><input id="n_store">
   <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p>`:`
