@@ -248,6 +248,12 @@ if(p==='/api/line-clear'&&req.method==='POST'){if(!requireRole(req,res,['admin']
 db.settings.lineToken='';db.settings.lineSecret='';db.settings.secretaryId='';db.lineContacts=[];
 for(const prop of db.properties)prop.agentLineId='';
 save();return send(res,200,{ok:true});}
+if(p==='/api/line-contact-role'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此 ID'});
+c.role=['秘書','業務','非公司人員'].includes(b.role)?b.role:'非公司人員';
+if(c.role==='秘書')db.settings.secretaryId=c.id;
+else if(db.settings.secretaryId===c.id)db.settings.secretaryId='';
+save();return send(res,200,{ok:true});}
 if(p==='/api/line-contact-name'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此 ID'});
 c.name=String(b.name||'').slice(0,30);save();return send(res,200,{ok:true});}
