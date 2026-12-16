@@ -159,7 +159,9 @@ const rv=(db.reviews||[]).find(x=>x.id===b.id);if(!rv)return send(res,404,{error
 if(rv.status!=='待審核')return send(res,400,{error:'此審核單已處理'});
 const prop=db.properties.find(x=>x.code===rv.code);
 if(b.action==='approve'){
-if(prop&&rv.proposed){if(rv.proposed.status)prop.status=rv.proposed.status;
+if(prop&&rv.proposed){if(b.correctedStatus)rv.proposed.status=b.correctedStatus;
+if(b.correctedEnd)rv.proposed.commissionEnd=b.correctedEnd;
+if(rv.proposed.status)prop.status=rv.proposed.status;
 if(rv.proposed.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false}
 if(rv.proposed.note)prop.note=rv.proposed.note;
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
