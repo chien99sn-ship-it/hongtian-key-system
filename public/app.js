@@ -168,7 +168,7 @@ function showTab(t){
     ${s.settings.secretaryId?'<button class="danger" onclick="unbindSecretary()">解綁秘書</button>':'<p>目前未綁定秘書。</p>'}
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings()">儲存設定</button>
-    <button class="ghost" onclick="lineTest()">傳送測試通知</button>
+    <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
     <p>借出、申請歸還、確認歸還、逾時、委託到期會同時通知秘書與該物件承辦人（承辦人 ID 在物件編輯填）。</p></div>`;
     loadLineContacts();
   }
@@ -266,6 +266,8 @@ async function unbindSecretary(){if(!confirm('確定解綁秘書？解綁後秘�
 try{await post('/api/line-unbind-secretary',{});alert('秘書已解綁');home()}catch(e){alert(e.message)}}
 async function deleteContact(id){if(!confirm('確定解綁此 ID？'))return;
 try{await post('/api/line-contact-delete',{id});alert('已解綁');home()}catch(e){alert(e.message)}}
+async function clearLine(){if(!confirm('確定刪除全部 LINE 設定？Token、Secret、秘書、已綁定 ID、承辦 LINE 連結都會清除，之後不會再發 LINE 通知。'))return;
+try{await post('/api/line-clear',{});alert('LINE 設定已刪除');home()}catch(e){alert(e.message)}}
 async function saveSettings(){await post('/api/settings',{lineToken:lineToken.value,lineSecret:lineSecret.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});alert('已儲存');home()}
 async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
 
