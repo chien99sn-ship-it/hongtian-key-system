@@ -8,12 +8,15 @@ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
 // ---------- borrow page /borrow/:code ----------
 async function borrowPage(code){
   let p;try{p=await api('/api/property/'+encodeURIComponent(code))}catch(e){app.innerHTML=`<div class="card">${esc(e.message)}</div>`;return}
-  const down=['屋主不賣','已成交'].includes(p.status),expired=p.status==='已過期';
+  const down=['屋主不賣','已成交','委託結束'].includes(p.status),expired=p.status==='已過期'||(p.commissionEnd&&new Date(p.commissionEnd)<Date.now()&&['委託中','已延期'].includes(p.status));
   app.innerHTML=`<div class="card"><h2>${esc(p.code)}</h2>
   <p>地址：${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')} <span class="badge">${esc(p.status)}</span></p>
   <p>鑰匙：<span class="badge ${p.keyBorrowed?'out':'ok'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'借出中':'在店內'}</span>
   產調：<span class="badge ${p.docBorrowed?'out':'ok'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'借出中':'在店內'}</span></p>
-  ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?'<p>此物件委託已過期，請洽承辦人。</p>':`
+  ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?`<p>此物件委託已過期。想外借請填資料，一鍵通知承辦人確認。</p>
+  <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
+  <label>店名</label><input id="n_store">
+  <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p>`:`
   <label>姓名</label><input id="name"><label>電話</label><input id="phone" inputmode="tel">
   <label>店名</label><input id="store">
   <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowKey" checked style="width:auto" ${p.keyBorrowed?'disabled':''}> 借鑰匙</label><br>
@@ -21,6 +24,11 @@ async function borrowPage(code){
   <button id="borrowBtn">確認借出</button>
   ${(p.keyBorrowed||p.docBorrowed)?'<button class="ghost" id="returnBtn">申請歸還</button>':''}
   <p id="msg"></p>`}</div>`;
+  const nb=document.getElementById('notifyBtn');
+  if(nb)nb.onclick=async()=>{try{const d=await post('/api/notify-agent-expired',{code,
+    name:document.getElementById('n_name').value,phone:document.getElementById('n_phone').value,store:document.getElementById('n_store').value});
+    document.getElementById('msg').textContent=d.agentNotified?'已通知承辦人，請等承辦確認委託狀態。':'已通知店內秘書，請等確認。'}
+    catch(e){document.getElementById('msg').textContent=e.message}};
   const phone=document.getElementById('phone');
   if(phone)phone.addEventListener('blur',async()=>{const d=await api('/api/borrower-lookup?phone='+encodeURIComponent(phone.value));
     if(d.name){document.getElementById('name').value=d.name;document.getElementById('store').value=d.store}});
@@ -51,8 +59,8 @@ async function homeInner(){
   const overdue=s.records.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
   const pending=s.records.filter(r=>r.status==='待確認歸還');
   const out=s.records.filter(r=>r.status==='借出中');
-  const expiring=s.properties.filter(p=>p.commissionEnd&&p.status==='委託中'&&new Date(p.commissionEnd)-now<14*86400e3&&new Date(p.commissionEnd)>now);
-  const expired=s.properties.filter(p=>p.commissionEnd&&new Date(p.commissionEnd)<now&&p.status==='委託中');
+  const expiring=s.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd)-now<14*86400e3&&new Date(p.commissionEnd)>now);
+  const expired=s.properties.filter(p=>p.commissionEnd&&new Date(p.commissionEnd)<now&&['委託中','已延期'].includes(p.status));
   window._contacts=s.contacts||[];
   app.innerHTML=`
   <div class="stats">
@@ -109,14 +117,14 @@ function showTab(t){
   }
   if(t==='reviews'){
     const list=s.reviews||[];
-    el.innerHTML=list.length?list.map(r=>`<div class="card"><h3>${esc(r.code)} ${esc(r.type)}</h3>
+    el.innerHTML=list.length?list.map(r=>{const cp=s.properties.find(x=>x.code===r.code)||{};const curStatus=(r.proposed&&r.proposed.status)||cp.status||'委託中';const curEnd=(r.proposed&&r.proposed.commissionEnd)||cp.commissionEnd||'';return `<div class="card"><h3>${esc(r.code)} ${esc(r.type)}</h3>
       <p>${esc(r.address)}<br>承辦人：${esc(r.agent)}<br>回報：${esc(r.text)}<br>
-      <label>委託期限（可修正）</label><input id="rve_${r.id}" type="date" value="${esc(r.proposed&&r.proposed.commissionEnd||'')}">
-      <label>狀態（可修正）</label><select id="rvs_${r.id}">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${r.proposed&&r.proposed.status===x?' selected':''}>${x}</option>`).join('')}</select>
+      <label>委託期限（可修正）</label><input id="rve_${r.id}" type="date" value="${esc(curEnd)}">
+      <label>狀態（可修正）</label><select id="rvs_${r.id}">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${curStatus===x?' selected':''}>${x}</option>`).join('')}</select>
       <small>${new Date(r.createdAt).toLocaleString('zh-TW')}</small></p>
       <label>審核人姓名</label><input id="rv_${r.id}" placeholder="填審核人姓名">
       <button onclick="reviewAction('${r.id}','approve')">核准並更新</button>
-      <button class="danger" onclick="reviewAction('${r.id}','reject')">退回</button></div>`).join('')
+      <button class="danger" onclick="reviewAction('${r.id}','reject')">退回</button></div>`}).join('')
       :'<div class="card">目前沒有待審核的承辦回報。</div>';
   }
   if(t==='records'){
@@ -131,7 +139,7 @@ function showTab(t){
     <label>承辦人（輸入已綁定姓名會自動連結 LINE）</label><input id="m_agent" list="agentNames" oninput="autoLinkAgent()"><datalist id="agentNames">${(window._contacts||[]).filter(c=>c.name).map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託期限</label><input id="m_end" type="date">
-    <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>已成交</option></select>
+    <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
     <div class="card"><h3>Excel/CSV 匯入</h3>
     <p>CSV 欄位：物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID（Excel 請另存 CSV 後上傳）</p>
