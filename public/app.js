@@ -19,8 +19,9 @@ async function borrowPage(code){
   <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p>`:`
   <label>姓名</label><input id="name"><label>電話</label><input id="phone" inputmode="tel">
   <label>店名</label><input id="store">
-  <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowKey" checked style="width:auto" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}> 借鑰匙${!p.keyInStore?'（未在店內，洽承辦）':''}</label><br>
-  <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowDoc" style="width:auto" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}> 同時借產調（也可只借產調）${!p.docPrinted?'（未列印，不能外借）':''}</label><br>
+  <p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>
+  <button type="button" id="pickKey" class="${(p.keyBorrowed||!p.keyInStore)?'ghost':''}" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}>借鑰匙${p.keyBorrowed?'（已借出）':!p.keyInStore?'（未在店內，洽承辦）':' ✓'}</button>
+  <button type="button" id="pickDoc" class="ghost" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}>借產調${p.docBorrowed?'（已借出）':!p.docPrinted?'（未列印，不能外借）':''}</button><br>
   <button id="borrowBtn">確認借出</button>
   ${(p.keyBorrowed||p.docBorrowed)?'<button class="ghost" id="returnBtn">申請歸還</button>':''}
   <p id="msg"></p>`}</div>`;
@@ -32,9 +33,13 @@ async function borrowPage(code){
   const phone=document.getElementById('phone');
   if(phone)phone.addEventListener('blur',async()=>{const d=await api('/api/borrower-lookup?phone='+encodeURIComponent(phone.value));
     if(d.name){document.getElementById('name').value=d.name;document.getElementById('store').value=d.store}});
+  const pick={key:!(p.keyBorrowed||!p.keyInStore),doc:false};
+  const pk=document.getElementById('pickKey'),pd=document.getElementById('pickDoc');
+  if(pk)pk.onclick=()=>{pick.key=!pick.key;pk.className=pick.key?'':'ghost';pk.textContent='借鑰匙'+(pick.key?' ✓':'')};
+  if(pd)pd.onclick=()=>{pick.doc=!pick.doc;pd.className=pick.doc?'':'ghost';pd.textContent='借產調'+(pick.doc?' ✓':'')};
   const bb=document.getElementById('borrowBtn');
   if(bb)bb.onclick=async()=>{try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
-    borrowKey:document.getElementById('borrowKey').checked,borrowDoc:document.getElementById('borrowDoc').checked});
+    borrowKey:pick.key,borrowDoc:pick.doc});
     document.getElementById('msg').textContent='借出完成，謝謝！逾時 10 小時將提醒歸還。';setTimeout(()=>borrowPage(code),1200)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
