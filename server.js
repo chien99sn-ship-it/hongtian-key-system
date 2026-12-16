@@ -31,8 +31,8 @@ try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers
 async function linePushAgentOnly(text,to){const token=db.settings.lineToken;if(!token||!to)return;
 try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'text',text}]})})}catch(e){console.error('LINE push failed',e.message)}}
 function notify(event,p,rec){
-const map={borrow:'鑰匙借出',return_req:'申請歸還',return_ok:'確認歸還',overdue:'逾時未還',expiring:'委託即將到期'};
 const item=rec?(rec.itemType==='doc'?'產調':'鑰匙'):'';
+const map={borrow:item+'借出',return_req:item+'申請歸還',return_ok:item+'確認歸還',overdue:item+'逾時未還',expiring:'委託即將到期'};
 const text=`${map[event]||event}\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}`+(rec?`\n${item}借用人：${rec.name}（${rec.store}）${rec.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}`:'')+(event==='expiring'?`\n委託期限：${p.commissionEnd}`:'');
 if(event!=='return_req')linePush(text,p.agentLineId);
 }
