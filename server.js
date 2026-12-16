@@ -181,7 +181,7 @@ if(rv.status!=='待審核')return send(res,400,{error:'此審核單已處理'});
 const prop=db.properties.find(x=>x.code===rv.code);
 if(b.action==='approve'){
 if(prop&&rv.proposed){if(b.correctedStatus)rv.proposed.status=b.correctedStatus;
-if(b.correctedPrice)rv.proposed.price=b.correctedPrice;
+if(b.correctedPrice)rv.proposed.price=/萬$/.test(String(b.correctedPrice).trim())?b.correctedPrice:String(b.correctedPrice).trim()+'萬';
 if(b.correctedEnd)rv.proposed.commissionEnd=b.correctedEnd;
 if(rv.proposed.status)prop.status=rv.proposed.status;
 if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false}
@@ -200,7 +200,7 @@ if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'}
 const i=db.properties.findIndex(x=>x.code===b.code);
 const old=i>=0?db.properties[i]:null;
 const prop={code:b.code,address:b.address,agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
-price:b.price!==undefined?b.price:(old?old.price||'':''),
+price:b.price!==undefined?(b.price&&!/萬$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印')};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
