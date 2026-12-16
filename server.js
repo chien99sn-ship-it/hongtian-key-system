@@ -244,6 +244,10 @@ if(p==='/api/line-contact-delete'&&req.method==='POST'){if(!requireRole(req,res,
 db.lineContacts=(db.lineContacts||[]).filter(c=>c.id!==b.id);
 if(db.settings.secretaryId===b.id)db.settings.secretaryId='';
 save();return send(res,200,{ok:true});}
+if(p==='/api/line-clear'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
+db.settings.lineToken='';db.settings.lineSecret='';db.settings.secretaryId='';db.lineContacts=[];
+for(const prop of db.properties)prop.agentLineId='';
+save();return send(res,200,{ok:true});}
 if(p==='/api/line-contact-name'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此 ID'});
 c.name=String(b.name||'').slice(0,30);save();return send(res,200,{ok:true});}
