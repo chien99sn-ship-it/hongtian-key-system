@@ -34,7 +34,12 @@ function notify(event,p,rec){
 const item=rec?(rec.itemType==='doc'?'產調':'鑰匙'):'';
 const map={borrow:item+'借出',return_req:item+'申請歸還',return_ok:item+'確認歸還',overdue:item+'逾時未還',expiring:'委託即將到期'};
 const text=`${map[event]||event}\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}`+(rec?`\n${item}借用人：${rec.name}（${rec.store}）${rec.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}`:'')+(event==='expiring'?`\n委託期限：${p.commissionEnd}`:'');
-if(event!=='return_req')linePush(text,p.agentLineId);
+if(event==='borrow'){
+const sec=(db.lineContacts||[]).find(c=>c.id===db.settings.secretaryId);
+const agentC=(db.lineContacts||[]).find(c=>c.id===p.agentLineId);
+if(agentC&&agentC.role!=='主管')linePushAgentOnly(text,p.agentLineId);
+if(db.settings.secretaryId&&db.settings.secretaryId!==p.agentLineId&&!(sec&&sec.role==='主管'))linePushAgentOnly(text,db.settings.secretaryId);
+}else if(event!=='return_req')linePush(text,p.agentLineId);
 }
 // overdue + expiring check: run at startup, then hourly
 function periodicCheck(){
@@ -252,7 +257,7 @@ for(const prop of db.properties)prop.agentLineId='';
 save();return send(res,200,{ok:true});}
 if(p==='/api/line-contact-role'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此 ID'});
-c.role=['秘書','業務','非公司人員'].includes(b.role)?b.role:'非公司人員';
+c.role=['秘書','主管','業務','非公司人員'].includes(b.role)?b.role:'非公司人員';
 if(c.role==='秘書')db.settings.secretaryId=c.id;
 else if(db.settings.secretaryId===c.id)db.settings.secretaryId='';
 save();return send(res,200,{ok:true});}
