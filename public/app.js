@@ -61,9 +61,10 @@ async function homeInner(){
       token=d.token;role=d.role;localStorage.setItem('token',token);localStorage.setItem('role',role);home()}catch(e){alert(e.message)}};return}
   const s=await api('/api/state');
   const now=Date.now();
-  const overdue=s.records.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
-  const pending=s.records.filter(r=>r.status==='待確認歸還');
-  const out=s.records.filter(r=>r.status==='借出中');
+  const _codes=new Set(s.properties.map(p=>p.code));const _recs=s.records.filter(r=>_codes.has(r.code));
+  const overdue=_recs.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
+  const pending=_recs.filter(r=>r.status==='待確認歸還');
+  const out=_recs.filter(r=>r.status==='借出中');
   const expiring=s.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-now<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>now);
   const expired=s.properties.filter(p=>p.status==='已過期'||(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<now&&['委託中','已延期'].includes(p.status)));
   window._contacts=s.contacts||[];window._secretaryId=s.settings.secretaryId||'';
