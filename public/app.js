@@ -238,9 +238,9 @@ async function reviewAction(id,action){const by=document.getElementById('rv_'+id
   try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus,correctedPrice});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
   m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';
-  m_end.value=p.commissionEnd||'';m_status.value=p.status;window.scrollTo(0,0)}
+  m_end.value=p.commissionEnd||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
 async function saveProperty(){await post('/api/property',{code:m_code.value,address:m_address.value,agent:m_agent.value,
-  agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value});alert('已儲存');home()}
+  agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
 async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
   await post('/api/property-delete',{code});home()}
 function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?\n/);
