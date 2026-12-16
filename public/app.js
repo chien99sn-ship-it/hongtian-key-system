@@ -146,9 +146,12 @@ function showTab(t){
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
+    <label>委託價格（例：980萬）</label><input id="m_price">
+    <label>鑰匙狀態</label><select id="m_keyState"><option>在店內</option><option>未在店內</option></select>
+    <label>產調狀態</label><select id="m_docState"><option>已列印</option><option>未列印</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
     <div class="card"><h3>Excel/CSV 匯入</h3>
-    <p>CSV 欄位：物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID（Excel 請另存 CSV 後上傳）</p>
+    <p>CSV 欄位：物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態（Excel 請另存 CSV 後上傳；空白欄位不會覆蓋原資料）</p>
     <input type="file" id="csvFile" accept=".csv"><button onclick="importCsv()">匯入</button>
     <button class="ghost" onclick="downloadTemplate()">下載範本</button></div>
     <div class="card"><h3>QR 標籤列印</h3><a href="/labels"><button>開啟標籤列印頁</button></a></div>`;
@@ -248,9 +251,9 @@ function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?
   return lines.slice(1).map(l=>{const cells=l.split(',');const o={};head.forEach((h,i)=>o[h]=(cells[i]||'').trim());return o})}
 async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選 CSV 檔');
   const rows=parseCsv(await f.text()).map(r=>({code:r['物件編號']||r.code,address:r['地址']||r.address,agent:r['承辦人']||r.agent,
-    commissionEnd:r['委託期限']||r.commissionEnd,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId}));
+    commissionEnd:r['委託期限']||r.commissionEnd,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState}));
   const d=await post('/api/import',{rows});alert('匯入 '+d.imported+' 筆');home()}
-function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID\nA001,花蓮縣吉安鄉範例路1號,王小明,2027-12-31,委託中,\n';
+function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態\nA001,花蓮縣吉安鄉範例路1號,王小明,2027-12-31,委託中,,980萬,在店內,未列印\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='物件匯入範本.csv';a.click()}
 async function exportCsv(){const r=await fetch('/api/export.csv',{headers:{Authorization:'Bearer '+token}});
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='借還紀錄.csv';a.click()}
