@@ -191,7 +191,11 @@ return send(res,400,{error:'未知動作'});}
 if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
 const i=db.properties.findIndex(x=>x.code===b.code);
-const prop={code:b.code,address:b.address,agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note||''};
+const old=i>=0?db.properties[i]:null;
+const prop={code:b.code,address:b.address,agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
+price:b.price!==undefined?b.price:(old?old.price||'':''),
+keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
+docState:b.docState||(old?old.docState||'已列印':'已列印')};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
 save();return send(res,200,{ok:true});}
