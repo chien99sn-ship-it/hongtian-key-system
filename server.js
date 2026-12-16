@@ -224,7 +224,7 @@ if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
 save();return send(res,200,{ok:true});}
 if(p==='/api/property-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
-db.properties=db.properties.filter(x=>x.code!==b.code);save();return send(res,200,{ok:true});}
+db.properties=db.properties.filter(x=>x.code!==b.code);db.records=db.records.filter(r=>r.code!==b.code);db.reviews=(db.reviews||[]).filter(r=>r.code!==b.code);save();return send(res,200,{ok:true});}
 if(p==='/api/import'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const rows=b.rows||[];let n=0;
 for(const r of rows){if(!r.code||!r.address)continue;
