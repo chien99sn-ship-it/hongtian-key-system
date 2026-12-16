@@ -46,13 +46,13 @@ r.overdueNotified=true;const p=db.properties.find(x=>x.code===r.code);if(p)notif
 }
 const in7=now+7*86400e3;
 for(const p of db.properties){
-if(p.commissionEnd&&p.status==='委託中'){
+if(p.commissionEnd&&['委託中','已延期'].includes(p.status)){
 const t=new Date(p.commissionEnd).getTime();
 if(t>now&&t<in7&&!p.expiryNotified){p.expiryNotified=true;notify('expiring',p,null)}
 if(t<=now&&!p.expiredAskNotified){p.expiredAskNotified=true;p.expiredAskAt=new Date().toISOString();
 const k=keyState(p.code,'key'),d=keyState(p.code,'doc');
 const st=`鑰匙：${k?k.status+'（'+k.name+' '+k.phone+'）':'在店內'}／產調：${d?d.status+'（'+d.name+' '+d.phone+'）':'在店內'}`;
-const text=`委託已過期，請回報狀態\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n委託期限：${p.commissionEnd}\n目前借出狀況：${st}\n\n請直接回覆這則訊息，例如：\n「${p.code} 已延期到2027-12-31」\n「${p.code} 屋主不賣」\n「${p.code} 已成交」\n「${p.code} 鑰匙已借出」\n系統會自動更新物件狀態並通知秘書確認。`;
+const text=`委託已過期，請回報狀態\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n委託期限：${p.commissionEnd}\n目前借出狀況：${st}\n\n請直接回覆這則訊息，例如：\n「${p.code} 已延期到2027-12-31」\n「${p.code} 屋主不賣」\n「${p.code} 屋主收回」\n「${p.code} 已成交」\n「${p.code} 鑰匙已借出」\n回覆會先送秘書審核，核准後系統才更新狀態。`;
 if(p.agentLineId)linePushAgentOnly(text,p.agentLineId);else linePush(text,null);
 }
 }
@@ -137,6 +137,13 @@ let done=0;
 for(const t of ['key','doc']){const r=keyState(b.code,t);if(r&&r.status==='借出中'&&(!b.itemType||b.itemType===t)){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString();notify('return_req',prop,r);done++}}
 if(!done)return send(res,400,{error:'沒有可申請歸還的借出紀錄'});
 save();return send(res,200,{ok:true});}
+if(p==='/api/notify-agent-expired'&&req.method==='POST'){const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
+if(!b.name||!b.phone||!b.store)return send(res,400,{error:'請填姓名、電話、店名'});
+const text=`外借通報：有人想借已過期物件\n物件：${prop.code} ${prop.address}\n委託期限：${prop.commissionEnd}（已過期）\n想借的人：${b.name}（${b.store}）${b.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}\n\n請確認委託狀態，回覆例如：\n「${prop.address} 委託延期到2027-12-31」\n「${prop.address} 屋主收回」\n回覆會先送秘書審核。`;
+if(prop.agentLineId)linePushAgentOnly(text,prop.agentLineId);
+linePush(text,null);
+return send(res,200,{ok:true,agentNotified:!!prop.agentLineId});}
 if(p==='/api/borrower-lookup'){const phone=u.query.phone;const r=[...db.records].reverse().find(x=>x.phone===phone);
 return send(res,200,r?{name:r.name,store:r.store}:{});}
 
@@ -163,7 +170,7 @@ if(b.action==='approve'){
 if(prop&&rv.proposed){if(b.correctedStatus)rv.proposed.status=b.correctedStatus;
 if(b.correctedEnd)rv.proposed.commissionEnd=b.correctedEnd;
 if(rv.proposed.status)prop.status=rv.proposed.status;
-if(rv.proposed.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false}
+if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false}
 if(rv.proposed.note)prop.note=rv.proposed.note;
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
 rv.status='已核准';rv.reviewedBy=b.by||'';rv.reviewedAt=new Date().toISOString();save();
