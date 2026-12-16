@@ -96,7 +96,9 @@ const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.include
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&c.name===prop.agent)));
 if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
 let types=[],proposed={};
-const dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/);
+let dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/)||text.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日?/);
+if(!dm){const rm=text.match(/(?:民國)?(1\d{2})[-\/年](\d{1,2})[-\/月](\d{1,2})日?/);
+if(rm)dm=[rm[0],String(+rm[1]+1911),rm[2],rm[3]]}
 const pm=text.match(/(?:降價|價格|委託價|改價)[^\d]{0,6}([\d,]+(?:\.\d+)?)\s*(萬|元)?/)||text.match(/([\d,]+(?:\.\d+)?)\s*萬/);
 if(/延期|續約|委託.*(到|至|改|變)/.test(text)&&dm){types.push('委託時效變更');proposed.status='已延期';proposed.commissionEnd=`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`}
 if(pm&&/降價|價格|委託價|改價|萬/.test(text)){types.push('委託價格契變');proposed.price=pm[1].replace(/,/g,'')+(pm[2]==='元'?'元':'萬')}
