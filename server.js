@@ -116,7 +116,7 @@ if(m&&req.method==='GET'){
 const prop=db.properties.find(x=>x.code===decodeURIComponent(m[1]));
 if(!prop)return send(res,404,{error:'找不到此物件'});
 const k=keyState(prop.code,'key'),d=keyState(prop.code,'doc');
-return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,commissionEnd:prop.commissionEnd,status:propStatus(prop),
+return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,status:propStatus(prop),expired:prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd)<Date.now()&&['委託中','已延期'].includes(prop.status)),
 keyBorrowed:!!k,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還'});
 }
 if(p==='/api/borrow'&&req.method==='POST'){const b=await body(req);
