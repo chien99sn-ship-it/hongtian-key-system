@@ -11,16 +11,16 @@ async function borrowPage(code){
   const down=['屋主不賣','已成交','委託結束'].includes(p.status),expired=!!p.expired;
   app.innerHTML=`<div class="card"><h2>${esc(p.code)}</h2>
   <p>地址：${esc(p.address)}<br>承辦人：${esc(p.agent)}</p>
-  <p>鑰匙：<span class="badge ${p.keyBorrowed?'out':'ok'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'借出中':'在店內'}</span>
-  產調：<span class="badge ${p.docBorrowed?'out':'ok'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'借出中':'在店內'}</span></p>
+  <p>鑰匙：<span class="badge ${p.keyBorrowed?'out':p.keyInStore?'ok':'over'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'已借出':p.keyInStore?'在店內，可以借出':'未在店內，洽承辦'}</span></p>
+  <p>產調：<span class="badge ${p.docBorrowed?'out':p.docPrinted?'ok':'over'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'已借出':p.docPrinted?'已列印，在店內':'未列印，不能外借'}</span></p>
   ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?`<p>此物件委託已過期，請洽詢秘書或承辦。想外借請填資料，一鍵通知秘書與承辦。</p>
   <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
   <label>店名</label><input id="n_store">
   <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p>`:`
   <label>姓名</label><input id="name"><label>電話</label><input id="phone" inputmode="tel">
   <label>店名</label><input id="store">
-  <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowKey" checked style="width:auto" ${p.keyBorrowed?'disabled':''}> 借鑰匙</label><br>
-  <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowDoc" style="width:auto" ${p.docBorrowed?'disabled':''}> 同時借產調（也可只借產調）</label><br>
+  <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowKey" checked style="width:auto" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}> 借鑰匙${!p.keyInStore?'（未在店內，洽承辦）':''}</label><br>
+  <label style="color:#1d1d1f;font-size:20px;font-weight:700"><input type="checkbox" id="borrowDoc" style="width:auto" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}> 同時借產調（也可只借產調）${!p.docPrinted?'（未列印，不能外借）':''}</label><br>
   <button id="borrowBtn">確認借出</button>
   ${(p.keyBorrowed||p.docBorrowed)?'<button class="ghost" id="returnBtn">申請歸還</button>':''}
   <p id="msg"></p>`}</div>`;
@@ -120,6 +120,7 @@ function showTab(t){
     el.innerHTML=list.length?list.map(r=>{const cp=s.properties.find(x=>x.code===r.code)||{};const curStatus=(r.proposed&&r.proposed.status)||cp.status||'委託中';const curEnd=(r.proposed&&r.proposed.commissionEnd)||cp.commissionEnd||'';return `<div class="card"><h3>${esc(r.code)} ${esc(r.type)}</h3>
       <p>${esc(r.address)}<br>承辦人：${esc(r.agent)}<br>回報：${esc(r.text)}<br>
       <label>委託期限（可修正）</label><input id="rve_${r.id}" type="date" value="${esc(curEnd)}">
+      <label>委託價格（可修正）</label><input id="rvp_${r.id}" value="${esc(r.proposed&&r.proposed.price||'')}" placeholder="例：980萬">
       <label>狀態（可修正）</label><select id="rvs_${r.id}">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${curStatus===x?' selected':''}>${x}</option>`).join('')}</select>
       <small>${new Date(r.createdAt).toLocaleString('zh-TW')}</small></p>
       <label>審核人姓名</label><input id="rv_${r.id}" placeholder="填審核人姓名">
@@ -168,8 +169,9 @@ function cabinetCard(p){
   const st=p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}</h3>
-  <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}</p>
-  <p>鑰匙 ${recBadge(p.keyRecord)}</p><p>產調 ${recBadge(p.docRecord)}</p>
+  <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
+  <p>鑰匙 ${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
+  <p>產調 ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
   ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.keyRecord.id}" placeholder="填確認人姓名"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.docRecord.id}" placeholder="填確認人姓名"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
@@ -197,11 +199,14 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
   <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
   <label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
   <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
+  <label>委託價格（例：980萬）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
+  <label>鑰匙狀態</label><select id="${pre}_keyState">${['在店內','未在店內'].map(x=>`<option${p&&(p.keyState||'在店內')===x?' selected':''}>${x}</option>`).join('')}</select>
+  <label>產調狀態</label><select id="${pre}_docState">${['已列印','未列印'].map(x=>`<option${p&&(p.docState||'已列印')===x?' selected':''}>${x}</option>`).join('')}</select>
   <button onclick="saveInline('${pre}')">儲存</button>`}
 function autoLink(pre){const ag=document.getElementById(pre+'_agent'),li=document.getElementById(pre+'_line');
   const c=(window._contacts||[]).find(x=>x.name&&x.name===ag.value.trim());if(c)li.value=c.id}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:g('address'),agent:g('agent'),agentLineId:g('line'),commissionEnd:g('end'),status:g('status')});
+  try{await post('/api/property',{code:g('code'),address:g('address'),agent:g('agent'),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 function toggleAdd(){const b=document.getElementById('addBox');
   b.innerHTML=b.innerHTML?'':`<div class="card"><h3>新增物件</h3>${propForm(null,'add')}</div>`}
@@ -224,7 +229,8 @@ async function reviewAction(id,action){const by=document.getElementById('rv_'+id
   if(!by){alert('請先填審核人姓名');return}
   const correctedEnd=document.getElementById('rve_'+id).value;
   const correctedStatus=document.getElementById('rvs_'+id).value;
-  try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
+  const correctedPrice=document.getElementById('rvp_'+id).value;
+  try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus,correctedPrice});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
   m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';
   m_end.value=p.commissionEnd||'';m_status.value=p.status;window.scrollTo(0,0)}
