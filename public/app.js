@@ -60,6 +60,7 @@ async function homeInner(){
     <div class="card stat"><b>${out.length}</b>借出中</div>
     <div class="card stat" style="cursor:pointer" onclick="showTab('pending')"><b>${pending.length}</b>待確認歸還</div>
     <div class="card stat"><b>${overdue.length}</b>逾時未還</div>
+    <div class="card stat" style="cursor:pointer" onclick="showTab('reviews')"><b>${(s.reviews||[]).length}</b>待審核</div>
   </div>
   ${(overdue.length||pending.length||expiring.length||expired.length)?`<div class="card"><h3>提醒</h3>
   ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
@@ -70,6 +71,7 @@ async function homeInner(){
   <div class="tabs no-print">
     <button onclick="showTab('cabinet')">鑰匙櫃</button>
     <button onclick="showTab('pending')">待確認歸還</button>
+    <button onclick="showTab('reviews')">待審核</button>
     <button onclick="showTab('records')">借還紀錄</button>
     ${role==='admin'?'<button onclick="showTab(\'manage\')">物件管理/匯入</button><button onclick="showTab(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" onclick="logout()">登出（${role==='admin'?'管理員':'店內人員'}）</button>
@@ -104,6 +106,18 @@ function showTab(t){
       <button onclick="confirmReturn('${r.id}')">已收到，確認歸還</button>
       <button class="danger" onclick="rejectReturn('${r.id}')">還沒收到，退回借出中</button></div>`}).join('')
       :'<div class="card">目前沒有待確認歸還的鑰匙或產調。</div>';
+  }
+  if(t==='reviews'){
+    const list=s.reviews||[];
+    el.innerHTML=list.length?list.map(r=>`<div class="card"><h3>${esc(r.code)} ${esc(r.type)}</h3>
+      <p>${esc(r.address)}<br>承辦人：${esc(r.agent)}<br>回報：${esc(r.text)}<br>
+      ${r.proposed&&r.proposed.commissionEnd?'新委託期限：'+esc(r.proposed.commissionEnd)+'<br>':''}
+      ${r.proposed&&r.proposed.status?'狀態改為：'+esc(r.proposed.status)+'<br>':''}
+      <small>${new Date(r.createdAt).toLocaleString('zh-TW')}</small></p>
+      <label>審核人姓名</label><input id="rv_${r.id}" placeholder="填審核人姓名">
+      <button onclick="reviewAction('${r.id}','approve')">核准並更新</button>
+      <button class="danger" onclick="reviewAction('${r.id}','reject')">退回</button></div>`).join('')
+      :'<div class="card">目前沒有待審核的承辦回報。</div>';
   }
   if(t==='records'){
     el.innerHTML=`<div class="card"><input id="rq" placeholder="搜尋物件 / 借用人 / 電話" oninput="filterRecords()"><button onclick="exportCsv()">匯出 CSV</button>
@@ -198,6 +212,9 @@ async function confirmReturn(id){const el=document.getElementById('cf_'+id);cons
   try{await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
 async function rejectReturn(id){if(!confirm('確定還沒收到？狀態會退回借出中。'))return;
   try{await post('/api/return-reject',{recordId:id});alert('已退回借出中');home()}catch(e){alert(e.message)}}
+async function reviewAction(id,action){const by=document.getElementById('rv_'+id).value.trim();
+  if(!by){alert('請先填審核人姓名');return}
+  try{await post('/api/review-action',{id,action,by});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
   m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';
   m_end.value=p.commissionEnd||'';m_status.value=p.status;window.scrollTo(0,0)}
