@@ -118,7 +118,7 @@ const prop=db.properties.find(x=>x.code===decodeURIComponent(m[1]));
 if(!prop)return send(res,404,{error:'找不到此物件'});
 const k=keyState(prop.code,'key'),d=keyState(prop.code,'doc');
 return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,status:propStatus(prop),expired:prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(prop.status)),
-keyBorrowed:!!k,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還'});
+keyBorrowed:!!k,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還',keyInStore:(prop.keyState||'在店內')==='在店內',docPrinted:(prop.docState||'已列印')==='已列印'});
 }
 if(p==='/api/borrow'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);
@@ -129,6 +129,8 @@ if(!b.name||!b.phone||!b.store)return send(res,400,{error:'請填姓名、電話
 const items=[]; if(b.borrowKey!==false)items.push('key'); if(b.borrowDoc)items.push('doc');
 if(!items.length)return send(res,400,{error:'請至少勾選鑰匙或產調'});
 for(const t of items)if(keyState(b.code,t))return send(res,400,{error:(t==='key'?'鑰匙':'產調')+'已借出中'});
+if(items.includes('key')&&(prop.keyState||'在店內')!=='在店內')return send(res,400,{error:'鑰匙未在店內，請洽承辦'});
+if(items.includes('doc')&&(prop.docState||'已列印')!=='已列印')return send(res,400,{error:'產調未列印，不能外借'});
 const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:b.code,itemType:t,name:b.name,phone:b.phone,store:b.store,status:'借出中',borrowedAt:new Date().toISOString()};db.records.push(r);return r});
 save();recs.forEach(r=>notify('borrow',prop,r));
 return send(res,200,{ok:true,records:recs});}
@@ -172,10 +174,12 @@ if(rv.status!=='待審核')return send(res,400,{error:'此審核單已處理'});
 const prop=db.properties.find(x=>x.code===rv.code);
 if(b.action==='approve'){
 if(prop&&rv.proposed){if(b.correctedStatus)rv.proposed.status=b.correctedStatus;
+if(b.correctedPrice)rv.proposed.price=b.correctedPrice;
 if(b.correctedEnd)rv.proposed.commissionEnd=b.correctedEnd;
 if(rv.proposed.status)prop.status=rv.proposed.status;
 if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false}
 if(rv.proposed.note)prop.note=rv.proposed.note;
+if(rv.proposed.price)prop.price=rv.proposed.price;
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
 rv.status='已核准';rv.reviewedBy=b.by||'';rv.reviewedAt=new Date().toISOString();save();
 if(prop&&prop.agentLineId)linePushAgentOnly(`審核通過\n物件：${prop.code} ${prop.address}\n你的回報「${rv.text}」已核准，系統已更新狀態。`,prop.agentLineId);
