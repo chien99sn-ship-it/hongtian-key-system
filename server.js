@@ -143,6 +143,9 @@ if(!b.name||!b.phone||!b.store)return send(res,400,{error:'請填姓名、電話
 const text=`外借通報：有人想借已過期物件\n物件：${prop.code} ${prop.address}\n委託期限：${prop.commissionEnd}（已過期）\n想借的人：${b.name}（${b.store}）${b.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}\n\n請確認委託狀態，回覆例如：\n「${prop.address} 委託延期到2027-12-31」\n「${prop.address} 屋主收回」\n回覆會先送秘書審核。`;
 if(prop.agentLineId)linePushAgentOnly(text,prop.agentLineId);
 linePush(text,null);
+db.reviews.unshift({id:'rv'+Date.now(),code:prop.code,address:prop.address,agent:prop.agent,
+type:'過期外借通報（'+b.name+'／'+b.store+'／'+b.phone+'）',text:'有人要外借過期物件：'+b.name+'（'+b.store+'）'+b.phone,
+proposed:{},status:'待審核',createdAt:new Date().toISOString()});save();
 return send(res,200,{ok:true,agentNotified:!!prop.agentLineId});}
 if(p==='/api/borrower-lookup'){const phone=u.query.phone;const r=[...db.records].reverse().find(x=>x.phone===phone);
 return send(res,200,r?{name:r.name,store:r.store}:{});}
