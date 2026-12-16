@@ -143,7 +143,7 @@ function showTab(t){
   if(t==='manage'){
     el.innerHTML=`<div class="card"><h3>新增/編輯物件</h3>
     <label>物件編號</label><input id="m_code"><label>地址</label><input id="m_address">
-    <label>承辦人（輸入已綁定姓名會自動連結 LINE）</label><input id="m_agent" list="agentNames" oninput="autoLinkAgent()"><datalist id="agentNames">${(window._contacts||[]).filter(c=>c.name).map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist>
+    <label>承辦人（輸入已綁定姓名會自動連結 LINE）</label><input id="m_agent" list="agentNames" oninput="autoLinkAgent()"><datalist id="agentNames">${agentOptions('')}</datalist>
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
@@ -201,7 +201,7 @@ function filterCabinet(){const q=document.getElementById('q').value;
     c.style.display=okQ&&okF?'':'none'})}
 function filterRecords(){const q=document.getElementById('rq').value;
   document.querySelectorAll('.rec-row').forEach(r=>r.style.display=r.dataset.text.includes(q)?'':'none')}
-function agentOptions(sel){return (window._contacts||[]).filter(c=>c.name).map(c=>`<option value="${esc(c.name)}"${c.name===sel?' selected':''}>`).join('')}
+function agentOptions(sel){return (window._contacts||[]).filter(c=>c.name&&['業務','主管'].includes(c.role)).map(c=>`<option value="${esc(c.name)}"${c.name===sel?' selected':''}>`).join('')}
 function autoLinkAgent(){const c=(window._contacts||[]).find(x=>x.name&&x.name===m_agent.value.trim());
   if(c)m_agentLineId.value=c.id}
 function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_code" value="${esc(p?p.code:'')}">
