@@ -41,6 +41,15 @@ if(agentC&&agentC.role!=='主管')linePushAgentOnly(text,p.agentLineId);
 if(db.settings.secretaryId&&db.settings.secretaryId!==p.agentLineId&&!(sec&&sec.role==='主管'))linePushAgentOnly(text,db.settings.secretaryId);
 }else if(event!=='return_req')linePush(text,p.agentLineId);
 }
+function notifyBorrow(p,recs){
+const items=recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋');
+const r0=recs[0];
+const text=`${items}借出\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n借用人：${r0.name}（${r0.store}）${r0.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}`;
+const sec=(db.lineContacts||[]).find(c=>c.id===db.settings.secretaryId);
+const agentC=(db.lineContacts||[]).find(c=>c.id===p.agentLineId);
+if(p.agentLineId&&!(agentC&&agentC.role==='主管'))linePushAgentOnly(text,p.agentLineId);
+if(db.settings.secretaryId&&db.settings.secretaryId!==p.agentLineId&&!(sec&&sec.role==='主管'))linePushAgentOnly(text,db.settings.secretaryId);
+}
 // overdue + expiring check: run at startup, then hourly
 function periodicCheck(){
 const now=Date.now(),hrs=db.settings.overdueHours||10;
@@ -153,7 +162,7 @@ for(const t of items)if(keyState(b.code,t))return send(res,400,{error:(t==='key'
 if(items.includes('key')&&(prop.keyState||'在店內')!=='在店內')return send(res,400,{error:'鑰匙未在店內，請洽承辦'});
 if(items.includes('doc')&&(prop.docState||'已列印')!=='已列印')return send(res,400,{error:'產調未列印，不能外借'});
 const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:b.code,itemType:t,name:b.name,phone:b.phone,store:b.store,status:'借出中',borrowedAt:new Date().toISOString()};db.records.push(r);return r});
-save();recs.forEach(r=>notify('borrow',prop,r));
+save();notifyBorrow(prop,recs);
 return send(res,200,{ok:true,records:recs});}
 if(p==='/api/return-request'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
