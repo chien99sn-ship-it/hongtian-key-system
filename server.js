@@ -47,14 +47,16 @@ r.overdueNotified=true;const p=db.properties.find(x=>x.code===r.code);if(p)notif
 for(const p of db.properties){
 if(p.commissionEnd&&['委託中','已延期'].includes(p.status)){
 const t=new Date(p.commissionEnd+'T23:59:59+08:00').getTime();
-const daysLeft=Math.ceil((t-now)/86400e3);
+const todayTW=new Date(now).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
+const daysLeft=Math.round((Date.parse(p.commissionEnd+'T00:00:00Z')-Date.parse(todayTW+'T00:00:00Z'))/86400e3);
 p.expiryNotifiedDays=p.expiryNotifiedDays||[];
-for(const mark of [7,3,0]){
-if(daysLeft<=mark&&t>now-86400e3&&!p.expiryNotifiedDays.includes(mark+':'+p.commissionEnd)){
-p.expiryNotifiedDays.push(mark+':'+p.commissionEnd);
-const when=mark===0?'今天到期':mark+'天後到期';
+if(daysLeft>=0&&daysLeft<=7){
+const mark=daysLeft===0?0:daysLeft<=3?3:7;
+if(!p.expiryNotifiedDays.includes(mark+':'+p.commissionEnd)){
+for(const m of [7,3,0])if(m>=mark&&!p.expiryNotifiedDays.includes(m+':'+p.commissionEnd))p.expiryNotifiedDays.push(m+':'+p.commissionEnd);
+const when=daysLeft===0?'今天到期':daysLeft+'天後到期';
 const text=`委託即將到期（${when}）\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n委託期限：${p.commissionEnd}\n\n請確認委託狀態，回覆例如：\n「${p.address} 委託延期到2027-12-31」\n「${p.address} 屋主收回」\n回覆會先送秘書審核。`;
-if(p.agentLineId)linePushAgentOnly(text,p.agentLineId);
+if(p.agentLineId&&p.agentLineId!==db.settings.secretaryId)linePushAgentOnly(text,p.agentLineId);
 linePush(text,null);
 }}
 if(t<=now&&p.status!=='已過期'){p.status='已過期'}
@@ -192,7 +194,7 @@ if(prop&&rv.proposed){if(b.correctedStatus)rv.proposed.status=b.correctedStatus;
 if(b.correctedPrice)rv.proposed.price=/萬$/.test(String(b.correctedPrice).trim())?b.correctedPrice:String(b.correctedPrice).trim()+'萬';
 if(b.correctedEnd)rv.proposed.commissionEnd=b.correctedEnd;
 if(rv.proposed.status)prop.status=rv.proposed.status;
-if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false}
+if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false;prop.expiryNotifiedDays=(prop.expiryNotifiedDays||[]).filter(x=>!x.endsWith(':'+prop.commissionEnd));if(prop.status==='已過期'&&new Date(prop.commissionEnd+'T23:59:59+08:00')>=Date.now())prop.status='已延期'}
 if(rv.proposed.note)prop.note=rv.proposed.note;
 if(rv.proposed.price)prop.price=rv.proposed.price;
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
@@ -208,7 +210,7 @@ if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'}
 const i=db.properties.findIndex(x=>x.code===b.code);
 const old=i>=0?db.properties[i]:null;
 const prop={code:b.code,address:b.address,agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
-price:b.price!==undefined?(b.price&&!/萬$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
+price:b.price!==undefined?(b.price&&!/萬$|元$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印')};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
@@ -222,7 +224,7 @@ for(const r of rows){if(!r.code||!r.address)continue;
 const i=db.properties.findIndex(x=>x.code===String(r.code));
 const old=i>=0?db.properties[i]:null;
 const prop={code:String(r.code),address:r.address,agent:r.agent||(old?old.agent||'':''),agentLineId:r.agentLineId||(old?old.agentLineId||'':''),commissionEnd:r.commissionEnd||(old?old.commissionEnd||'':''),status:r.status||(old?old.status||'委託中':'委託中'),note:r.note!==undefined&&r.note!==''?r.note:(old?old.note||'':''),
-price:r.price!==undefined&&r.price!==''?r.price:(old?old.price||'':''),
+price:r.price!==undefined&&r.price!==''?(/萬$|元$/.test(String(r.price).trim())?String(r.price).trim():String(r.price).trim()+'萬'):(old?old.price||'':''),
 keyState:r.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:r.docState||(old?old.docState||'已列印':'已列印')};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
@@ -236,6 +238,12 @@ if(b.overdueHours)db.settings.overdueHours=Number(b.overdueHours);
 save();return send(res,200,{ok:true});}
 if(p==='/api/line-contacts'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
 return send(res,200,{contacts:db.lineContacts||[],webhookUrl:'/line/webhook',secretSet:!!db.settings.lineSecret});}
+if(p==='/api/line-unbind-secretary'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
+db.settings.secretaryId='';save();return send(res,200,{ok:true});}
+if(p==='/api/line-contact-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+db.lineContacts=(db.lineContacts||[]).filter(c=>c.id!==b.id);
+if(db.settings.secretaryId===b.id)db.settings.secretaryId='';
+save();return send(res,200,{ok:true});}
 if(p==='/api/line-contact-name'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此 ID'});
 c.name=String(b.name||'').slice(0,30);save();return send(res,200,{ok:true});}
