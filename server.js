@@ -108,6 +108,16 @@ const text=(ev.message&&ev.message.text||'').trim();
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
 const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&text.includes(x.address)));
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&c.name===prop.agent)));
+const sender=db.lineContacts.find(c=>c.id===id);
+const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
+if(prop&&isInternal&&/^借\s/.test(text)&&/(鑰匙|產調)/.test(text)){
+const items=[];if(/鑰匙/.test(text))items.push('key');if(/產調/.test(text))items.push('doc');
+const blocked=items.find(t=>keyState(prop.code,t)||(t==='key'&&(prop.keyState||'在店內')!=='在店內')||(t==='doc'&&(prop.docState||'已列印')!=='已列印'));
+if(blocked){await lineReply(ev.replyToken,'無法借出：'+(blocked==='key'?'鑰匙':'產調')+'目前不可借（已借出／未在店內／未列印）。\n物件：'+prop.code+' '+prop.address)}
+else{const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:prop.code,itemType:t,name:sender.name||'內部人員',phone:'',store:'弘天團隊（內部）',status:'借出中',borrowedAt:new Date().toISOString()};db.records.push(r);return r});
+save();notifyBorrow(prop,recs);
+await lineReply(ev.replyToken,'🔑 已借出：'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示已借出，並通知承辦與秘書。')}
+}
 if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
 let types=[],proposed={};
 let dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/)||text.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日?/);
