@@ -118,7 +118,13 @@ else{const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:prop.code,ite
 save();notifyBorrow(prop,recs);
 await lineReply(ev.replyToken,'🔑 已借出：'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示已借出，並通知承辦與秘書。')}
 }
-if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
+else if(prop&&isInternal&&/^(還|歸還)\s/.test(text)&&/(鑰匙|產調)/.test(text)){
+const items=[];if(/鑰匙/.test(text))items.push('key');if(/產調/.test(text))items.push('doc');
+const recs=items.map(t=>keyState(prop.code,t)).filter(r=>r&&r.status==='借出中');
+if(!recs.length){await lineReply(ev.replyToken,'無法歸還：目前沒有借出中的'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'。\n物件：'+prop.code+' '+prop.address)}
+else{for(const r of recs){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString()}save();
+await lineReply(ev.replyToken,'↩️ 已申請歸還：'+recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示待確認歸還，請秘書確認後完成歸還。')}}
+else if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
 let types=[],proposed={};
 let dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/)||text.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日?/);
 if(!dm){const rm=text.match(/(?:民國)?(1\d{2})[-\/年](\d{1,2})[-\/月](\d{1,2})日?/);
@@ -200,7 +206,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc')}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核')});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員'})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核')});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=b.confirmedBy||'';save();
