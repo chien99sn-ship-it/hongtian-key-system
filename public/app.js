@@ -69,10 +69,10 @@ async function homeInner(){
   window._contacts=s.contacts||[];
   app.innerHTML=`
   <div class="stats">
-    <div class="card stat"><b>${s.properties.length}</b>物件</div>
-    <div class="card stat"><b>${out.length}</b>借出中</div>
+    <div class="card stat" style="cursor:pointer" onclick="statGo('all')"><b>${s.properties.length}</b>物件</div>
+    <div class="card stat" style="cursor:pointer" onclick="statGo('out')"><b>${out.length}</b>借出中</div>
     <div class="card stat" style="cursor:pointer" onclick="showTab('pending')"><b>${pending.length}</b>待確認歸還</div>
-    <div class="card stat"><b>${overdue.length}</b>逾時未還</div>
+    <div class="card stat" style="cursor:pointer" onclick="statGo('overdue')"><b>${overdue.length}</b>逾時未還</div>
     <div class="card stat" style="cursor:pointer" onclick="showTab('reviews')"><b>${(s.reviews||[]).length}</b>待審核</div>
   </div>
   ${(overdue.length||pending.length||expiring.length||expired.length)?`<div class="card"><h3>提醒</h3>
@@ -174,7 +174,7 @@ function showTab(t){
 }
 function cabinetCard(p){
   const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
-  const st=p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+  const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
@@ -190,10 +190,11 @@ function cabinetCard(p){
 }
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
+function statGo(f){showTab('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   document.querySelectorAll('.prop-card').forEach(c=>{
     const okQ=c.dataset.text.includes(q);
-    const okF=_filter==='all'||(_filter==='expiring'?c.dataset.exp==='1':c.dataset.state===_filter);
+    const okF=_filter==='all'||(_filter==='expiring'?c.dataset.exp==='1':_filter==='out'?(c.dataset.state==='out'||c.dataset.state==='overdue'):c.dataset.state===_filter);
     c.style.display=okQ&&okF?'':'none'})}
 function filterRecords(){const q=document.getElementById('rq').value;
   document.querySelectorAll('.rec-row').forEach(r=>r.style.display=r.dataset.text.includes(q)?'':'none')}
