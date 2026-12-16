@@ -59,8 +59,8 @@ async function homeInner(){
   const overdue=s.records.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
   const pending=s.records.filter(r=>r.status==='待確認歸還');
   const out=s.records.filter(r=>r.status==='借出中');
-  const expiring=s.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd)-now<14*86400e3&&new Date(p.commissionEnd)>now);
-  const expired=s.properties.filter(p=>p.commissionEnd&&new Date(p.commissionEnd)<now&&['委託中','已延期'].includes(p.status));
+  const expiring=s.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-now<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>now);
+  const expired=s.properties.filter(p=>p.status==='已過期'||(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<now&&['委託中','已延期'].includes(p.status)));
   window._contacts=s.contacts||[];
   app.innerHTML=`
   <div class="stats">
