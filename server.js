@@ -46,9 +46,15 @@ r.overdueNotified=true;const p=db.properties.find(x=>x.code===r.code);if(p)notif
 }
 const in7=now+7*86400e3;
 for(const p of db.properties){
-if(p.commissionEnd&&p.status==='委託中'&&!p.expiryNotified){
+if(p.commissionEnd&&p.status==='委託中'){
 const t=new Date(p.commissionEnd).getTime();
-if(t>now&&t<in7){p.expiryNotified=true;notify('expiring',p,null)}
+if(t>now&&t<in7&&!p.expiryNotified){p.expiryNotified=true;notify('expiring',p,null)}
+if(t<=now&&!p.expiredAskNotified){p.expiredAskNotified=true;p.expiredAskAt=new Date().toISOString();
+const k=keyState(p.code,'key'),d=keyState(p.code,'doc');
+const st=`鑰匙：${k?k.status+'（'+k.name+' '+k.phone+'）':'在店內'}／產調：${d?d.status+'（'+d.name+' '+d.phone+'）':'在店內'}`;
+const text=`委託已過期，請回報狀態\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n委託期限：${p.commissionEnd}\n目前借出狀況：${st}\n\n請直接回覆這則訊息，例如：\n「${p.code} 已延期到2027-12-31」\n「${p.code} 屋主不賣」\n「${p.code} 已成交」\n「${p.code} 鑰匙已借出」\n系統會自動更新物件狀態並通知秘書確認。`;
+if(p.agentLineId)linePushAgentOnly(text,p.agentLineId);else linePush(text,null);
+}
 }
 }
 save();
@@ -72,8 +78,24 @@ for(const ev of payload.events||[]){const src=ev.source||{};const id=src.groupId
 const type=src.groupId?'group':src.roomId?'room':'user';
 const old=db.lineContacts.find(c=>c.id===id);
 if(old){old.type=type;old.lastSeenAt=new Date().toISOString()}else db.lineContacts.unshift({id,type,firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()});
-const text=ev.message&&ev.message.text||'';
-if(/綁定|ID/i.test(text))await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
+const text=(ev.message&&ev.message.text||'').trim();
+// 承辦回報過期物件狀態：訊息含物件編號 + 狀態關鍵字
+const prop=db.properties.find(x=>text.includes(x.code));
+if(prop&&id===prop.agentLineId&&/(延期|不賣|成交|借出|歸還|在店內|續約)/.test(text)){
+let newStatus=null,note='';
+const dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/);
+if(/延期|續約/.test(text)){newStatus='已延期';if(dm)prop.commissionEnd=`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`;prop.expiryNotified=false;prop.expiredAskNotified=false;note='委託延期'+(dm?'至 '+prop.commissionEnd:'')}
+else if(/不賣/.test(text)){newStatus='屋主不賣';note='屋主不賣，已下架'}
+else if(/成交/.test(text)){newStatus='已成交';note='已成交'}
+else if(/借出/.test(text)){note='承辦回報鑰匙已借出'}
+else if(/歸還|在店內/.test(text)){note='承辦回報鑰匙在店內'}
+if(newStatus)prop.status=newStatus;
+prop.agentReport={text,at:new Date().toISOString(),by:prop.agent};
+save();
+await lineReply(ev.replyToken,`已收到回報\n物件：${prop.code} ${prop.address}\n狀態更新：${note}${newStatus?'（'+newStatus+'）':''}\n已通知秘書確認。`);
+linePush(`承辦回報過期物件狀態\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent}\n回報：${text}\n系統更新：${note}${newStatus?'（狀態改為'+newStatus+'）':''}`,null);
+}
+else if(/綁定|ID/i.test(text))await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
 db.lineContacts=db.lineContacts.slice(0,50);save();return send(res,200,{ok:true});}
 if(p==='/api/setup-status')return send(res,200,{needsSetup:!db.settings.adminPinHash});
 if(p==='/api/setup'&&req.method==='POST'){const b=await body(req);
