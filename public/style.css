@@ -38,8 +38,10 @@ td,th{padding:11px 8px;border-bottom:2px solid rgba(16,24,40,.14);text-align:lef
 th{color:#101828;font-weight:800}
 code{background:rgba(16,24,40,.08);padding:2px 8px;border-radius:8px;font-size:15px;word-break:break-all}
 small{color:#344054;font-size:16px;font-weight:600}
-.label-card{background:#fff;color:#000;border-radius:18px;padding:18px;text-align:center;width:260px;box-shadow:0 12px 30px rgba(0,0,0,.14);font-weight:800}
+.label-card{background:#fff;color:#000;border-radius:18px;padding:18px;text-align:center;width:300px;max-width:92%;margin:12px auto;box-shadow:0 12px 30px rgba(0,0,0,.14);font-weight:800}
 .label-card .addr{font-size:24px;font-weight:900;color:#000;margin:10px 0;word-break:break-all;line-height:1.35}
 .label-card .agent{font-size:22px;font-weight:900;color:#000;margin:6px 0}
 .label-card .code{font-size:22px;font-weight:900;color:#000}
 @media print{body{background:#fff}.bg,header,.no-print{display:none}.card{background:#fff;border:0;box-shadow:none;backdrop-filter:none}}
+
+.label-card img,.label-card canvas,.label-card table{margin:0 auto}
