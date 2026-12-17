@@ -361,6 +361,28 @@ async function reprintSelected(){const codes=[...document.querySelectorAll('.rep
   try{await post('/api/qr-printed',{codes,printed:false});await labelsPage();setTimeout(()=>printUnprinted(),600)}catch(e){alert(e.message)}}
 async function resetPrinted(){if(!confirm('確定全部改回未列印？'))return;
   try{await post('/api/qr-printed',{codes:window._printedCodes,printed:false});labelsPage()}catch(e){alert(e.message)}}
+async function bookPage(){
+  const d=await api('/api/public-list');
+  app.innerHTML=`<div class="card"><h2>弘天團隊 鑰匙預約</h2>
+  <p style="font-weight:800;font-size:19px">出門前先查鑰匙在不在店內、哪個時段有人預約，避免白跑。</p>
+  <input id="bq" placeholder="搜尋地址 / 編號 / 承辦人" oninput="filterBook()"></div>
+  <div id="bookList">${d.properties.map(p=>`<div class="card book-card" data-text="${esc(p.code+p.address+p.agent)}">
+  <h3>${esc(p.code)} ${p.expired?'<span class="badge over">委託過期</span>':p.keyLost?'<span class="badge over">鑰匙遺失</span>':p.keyOut?'<span class="badge out">鑰匙已借出</span>':p.keyInStore?'<span class="badge ok">鑰匙在店內</span>':'<span class="badge over">鑰匙未在店內</span>'}</h3>
+  <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}</p>
+  ${(p.reservations||[]).map(r=>`<p style="font-weight:800;color:#b26a00">📅 已預約：${esc(r.when)} ${esc(r.by)}</p>`).join('')}
+  <button onclick="toggleBook('${esc(p.code)}')">預約帶看</button>
+  <div id="book_${esc(p.code)}" style="display:none">
+  <label>姓名</label><input id="bn_${esc(p.code)}"><label>電話</label><input id="bp_${esc(p.code)}" inputmode="tel">
+  <label>店名</label><input id="bs_${esc(p.code)}"><label>預約時間（例：明天上午10點）</label><input id="bw_${esc(p.code)}">
+  <button onclick="submitBook('${esc(p.code)}')">送出預約</button></div></div>`).join('')||'<div class="card">目前沒有可預約物件。</div>'}</div>`;
+}
+function filterBook(){const q=document.getElementById('bq').value;
+  document.querySelectorAll('.book-card').forEach(c=>c.style.display=c.dataset.text.includes(q)?'':'none')}
+function toggleBook(code){const b=document.getElementById('book_'+code);b.style.display=b.style.display==='none'?'block':'none'}
+async function submitBook(code){try{await post('/api/public-reserve',{code,
+  name:document.getElementById('bn_'+code).value.trim(),phone:document.getElementById('bp_'+code).value.trim(),
+  store:document.getElementById('bs_'+code).value.trim(),when:document.getElementById('bw_'+code).value.trim()});
+  alert('預約完成，秘書與承辦已收到通知');bookPage()}catch(e){alert(e.message)}}
 async function labelsPage(){
   if(!token){app.innerHTML='<div class="card">請先回首頁登入</div>';return}
   const s=await api('/api/state');
@@ -384,6 +406,7 @@ async function labelsPage(){
 const path=location.pathname;
 if(path.startsWith('/borrow/'))borrowPage(decodeURIComponent(path.slice(8)));
 else if(path==='/labels')labelsPage();
+else if(path==='/book')bookPage();
 else home();
 
 async function home(){try{await homeInner()}catch(e){localStorage.removeItem('token');localStorage.removeItem('role');token='';role='';try{await homeInner()}catch(e2){app.innerHTML='<div class="card">載入失敗，請重新整理頁面。</div>'}}}
