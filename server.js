@@ -76,21 +76,14 @@ const t=new Date(p.commissionEnd+'T23:59:59+08:00').getTime();
 const todayTW=new Date(now).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const daysLeft=Math.round((Date.parse(p.commissionEnd+'T00:00:00Z')-Date.parse(todayTW+'T00:00:00Z'))/86400e3);
 p.expiryNotifiedDays=p.expiryNotifiedDays||[];
-if(daysLeft>=0&&daysLeft<=7){
-const mark=daysLeft===0?0:daysLeft<=3?3:7;
-if(!p.expiryNotifiedDays.includes(mark+':'+p.commissionEnd)){
-for(const m of [7,3,0])if(m>=mark&&!p.expiryNotifiedDays.includes(m+':'+p.commissionEnd))p.expiryNotifiedDays.push(m+':'+p.commissionEnd);
+if(daysLeft===7){
+if(!p.expiryNotifiedDays.includes('7:'+p.commissionEnd)){
+p.expiryNotifiedDays.push('7:'+p.commissionEnd);
 const when=daysLeft===0?'今天到期':daysLeft+'天後到期';
 const text=`委託即將到期（${when}）\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n委託期限：${p.commissionEnd}\n\n請確認委託狀態，回覆例如：\n「${p.address} 委託延期到2027-12-31」\n「${p.address} 屋主收回」\n回覆會先送秘書審核。`;
 notifyAgent(p,text);
 }}
 if(t<=now&&p.status!=='已過期'){p.status='已過期'}
-if(t<=now&&!p.expiredAskNotified){p.expiredAskNotified=true;p.expiredAskAt=new Date().toISOString();
-const k=keyState(p.code,'key'),d=keyState(p.code,'doc');
-const st=`鑰匙：${k?k.status+'（'+k.name+' '+k.phone+'）':'在店內'}／產調：${d?d.status+'（'+d.name+' '+d.phone+'）':'在店內'}`;
-const text=`委託已過期，請回報狀態\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n委託期限：${p.commissionEnd}\n目前借出狀況：${st}\n\n請直接回覆這則訊息，例如：\n「${p.code} 已延期到2027-12-31」\n「${p.code} 屋主不賣」\n「${p.code} 屋主收回」\n「${p.code} 已成交」\n「${p.code} 鑰匙已借出」\n回覆會先送秘書審核，核准後系統才更新狀態。`;
-notifyAgent(p,text);
-}
 }
 }
 const twNow=new Date(now).toLocaleString('en-CA',{timeZone:'Asia/Taipei',hour12:false});
