@@ -216,9 +216,8 @@ function cabinetCard(p){
   const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
   const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-text="${esc(p.code+p.address+p.agent)}">
-  <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${p.qrPrinted?'<span class="badge ok">QR已列印</span>':'<span class="badge over">QR未列印</span>'}${p.keyLost?'<span class="badge over">🔑 鑰匙遺失</span>':''}${p.keyReturned?'<span class="badge ok">鑰匙已交還</span>':''}</h3>
+  <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${p.qrPrinted?'<span class="badge ok">QR已列印</span>':'<span class="badge over">QR未列印</span>'}${p.keyReturned?'<span class="badge ok">鑰匙已交還</span>':''}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}${p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
-  ${(p.reservations||[]).map(r=>`<p style="font-weight:800;color:#b26a00">📅 預約帶看：${esc(r.when)} ${esc(r.by)}${r.note?'（'+esc(r.note)+'）':''} <button class="ghost small" onclick="cancelReserve('${esc(p.code)}','${r.id}')">取消</button></p>`).join('')}
   <p>鑰匙（共 ${p.keyCount||1} 把${p.keyRecord?'，借出 1 把，剩 '+Math.max(0,(p.keyCount||1)-1)+' 把':''}）${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
   <p>產調${p.docDate?'（'+esc(p.docDate)+' 列印）':''} ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
   ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<input id="cf_${p.keyRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
@@ -233,8 +232,6 @@ function cabinetCard(p){
   ${role==='admin'?`<button class="ghost" onclick="toggleEdit('${esc(p.code)}')">編輯</button>`:''}
   </div>
   <div class="btnrow">
-  <button class="ghost" onclick="reserveKey('${esc(p.code)}')">📅 預約帶看</button>
-  <button class="ghost" onclick="toggleLost('${esc(p.code)}',${p.keyLost?'false':'true'})">${p.keyLost?'鑰匙已補打':'🔑 鑰匙遺失'}</button>
   </div>
   ${['已成交','委託結束'].includes(p.status)&&!p.keyReturned?`<button onclick="keyReturned('${esc(p.code)}')">🏠 鑰匙已交還屋主</button>`:''}
   ${role==='admin'?`<div style="text-align:center"><button class="danger small" onclick="deleteProperty('${esc(p.code)}')">刪除物件</button></div>`:''}
@@ -281,8 +278,6 @@ async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))r
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
 async function toggleLost(code,lost){if(!confirm(lost?'確定登記鑰匙遺失？會通知秘書與承辦補打。':'確定鑰匙已補打完成？'))return;
   try{await post('/api/key-lost',{code,lost});home()}catch(e){alert(e.message)}}
-async function reserveKey(code){const when=prompt('預約時間（例：明天上午10點）');if(!when)return;
-  try{await post('/api/reserve',{code,when});home()}catch(e){alert(e.message)}}
 async function cancelReserve(code,id){try{await post('/api/reserve',{code,cancel:true,id});home()}catch(e){alert(e.message)}}
 function toggleMore(code){const b=document.getElementById('more_'+code);b.style.display=b.style.display==='none'?'block':'none'}
 function toggleAdd(){const b=document.getElementById('addBox');
@@ -367,7 +362,7 @@ async function bookPage(){
   <p style="font-weight:800;font-size:19px">出門前先查鑰匙在不在店內、哪個時段有人預約，避免白跑。</p>
   <input id="bq" placeholder="搜尋地址 / 編號 / 承辦人" oninput="filterBook()"></div>
   <div id="bookList">${d.properties.map(p=>`<div class="card book-card" data-text="${esc(p.code+p.address+p.agent)}">
-  <h3>${esc(p.code)} ${p.expired?'<span class="badge over">委託過期</span>':p.keyLost?'<span class="badge over">鑰匙遺失</span>':p.keyOut?'<span class="badge out">鑰匙已借出</span>':p.keyInStore?'<span class="badge ok">鑰匙在店內</span>':'<span class="badge over">鑰匙未在店內</span>'}</h3>
+  <h3>${esc(p.code)} ${p.expired?'<span class="badge over">委託過期</span>':p.keyOut?'<span class="badge out">鑰匙已借出</span>':p.keyInStore?'<span class="badge ok">鑰匙在店內</span>':'<span class="badge over">鑰匙未在店內</span>'}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}</p>
   ${(p.reservations||[]).map(r=>`<p style="font-weight:800;color:#b26a00">📅 已預約：${esc(r.when)} ${esc(r.by)}</p>`).join('')}
   <button onclick="toggleBook('${esc(p.code)}')">預約帶看</button>
