@@ -97,8 +97,8 @@ const text=`🏆 本週借閱排行\n最常借同業：${rank(r=>r.store)}\n最�
 linePush(text,null);
 for(const c of (db.lineContacts||[]))if(['業務','主管'].includes(c.role)&&c.id!==db.settings.secretaryId)linePushAgentOnly(text,c.id);}
 if(twHour>=9&&db.settings.lastDigest!==twDate){db.settings.lastDigest=twDate;
-const out=db.records.filter(r=>r.status==='借出中').length;
-const pend=db.records.filter(r=>r.status==='待確認歸還').length;
+const out=db.records.filter(r=>r.status==='借出中'&&db.properties.some(p=>p.code===r.code)).length;
+const pend=db.records.filter(r=>r.status==='待確認歸還'&&db.properties.some(p=>p.code===r.code)).length;
 const expList=db.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)<7*86400e3&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)>0);
 linePush(`☀️ 每日彙總 ${twDate}\n借出未還：${out} 件\n待確認歸還：${pend} 件\n委託 7 天內到期：${expList.length} 件`+(expList.length?'\n'+expList.map(p=>'・'+p.address+'（'+p.commissionEnd+'，承辦 '+p.agent+'）').join('\n'):''),null);}
 save();
