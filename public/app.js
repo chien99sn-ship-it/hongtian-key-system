@@ -34,12 +34,15 @@ async function borrowPage(code){
   if(phone)phone.addEventListener('blur',async()=>{const d=await api('/api/borrower-lookup?phone='+encodeURIComponent(phone.value));
     if(d.name){document.getElementById('name').value=d.name;document.getElementById('store').value=d.store}});
   const pick={key:!(p.keyBorrowed||!p.keyInStore),doc:false};
+  try{const sv=JSON.parse(localStorage.getItem('borrower')||'null');
+  if(sv&&document.getElementById('name')){document.getElementById('name').value=sv.name||'';document.getElementById('phone').value=sv.phone||'';document.getElementById('store').value=sv.store||''}}catch(e){}
   const pk=document.getElementById('pickKey'),pd=document.getElementById('pickDoc');
   if(pk)pk.onclick=()=>{pick.key=!pick.key;pk.className=pick.key?'':'ghost';pk.textContent='借鑰匙'+(pick.key?' ✓':'')};
   if(pd)pd.onclick=()=>{pick.doc=!pick.doc;pd.className=pick.doc?'':'ghost';pd.textContent='借產調'+(pick.doc?' ✓':'')};
   const bb=document.getElementById('borrowBtn');
   if(bb)bb.onclick=async()=>{try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
+    try{localStorage.setItem('borrower',JSON.stringify({name:nameEl(),phone:phone.value,store:document.getElementById('store').value}))}catch(e){}
     document.getElementById('msg').textContent='借出完成，謝謝！逾時 10 小時將提醒歸還。';setTimeout(()=>borrowPage(code),1200)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
@@ -102,8 +105,9 @@ window._state=s;showTab('cabinet');
 }
 function logout(){token='';role='';localStorage.clear();home()}
 function recBadge(r){if(!r)return '<span class="badge ok">在店內</span>';
-  const over=Date.now()-new Date(r.borrowedAt)>10*3600e3;
-  return `<span class="badge ${over?'over':'out'}">${r.status}${over?'・逾時':''}</span><br><small>${esc(r.name)}（${esc(r.store)}）${esc(r.phone)}<br>${new Date(r.borrowedAt).toLocaleString('zh-TW')}</small>`}
+  const hrs=(Date.now()-new Date(r.borrowedAt))/3600e3,over=hrs>10,near=hrs>8;
+  const dur=hrs<1?Math.max(1,Math.round(hrs*60))+' 分鐘':hrs.toFixed(1).replace(/\.0$/,'')+' 小時';
+  return `<span class="badge ${over?'over':'out'}">${r.status}${over?'・逾時':''}</span> <b style="color:${over||near?'#c00':'#1d1d1f'};font-size:19px">已借出 ${dur}</b><br><small>${esc(r.name)}（${esc(r.store)}）${esc(r.phone)}<br>${new Date(r.borrowedAt).toLocaleString('zh-TW')}</small>${over?`<br><button class="ghost" onclick="location.href='tel:${esc(r.phone)}'">📞 打給借用人</button>`:''}`}
 function showTab(t){
   const s=window._state,el=document.getElementById('tab');
   if(t==='cabinet'){
