@@ -90,26 +90,33 @@ async function homeInner(){
   <div class="stats">
     <div class="card stat" style="cursor:pointer" onclick="statGo('all')"><b>${s.properties.length}</b>物件</div>
     <div class="card stat" style="cursor:pointer" onclick="statGo('out')"><b>${out.length}</b>借出中</div>
-    <div class="card stat" style="cursor:pointer" onclick="showTab('pending')"><b>${pending.length}</b>待確認歸還</div>
+    <div class="card stat" style="cursor:pointer" onclick="jumpTo('sec-pending')"><b>${pending.length}</b>待確認歸還</div>
     <div class="card stat" style="cursor:pointer" onclick="statGo('overdue')"><b>${overdue.length}</b>逾時未還</div>
-    <div class="card stat" style="cursor:pointer" onclick="showTab('reviews')"><b>${(s.reviews||[]).length}</b>待審核</div>
+    <div class="card stat" style="cursor:pointer" onclick="document.getElementById('tab-reviews').style.display='block';jumpTo('tab-reviews')"><b>${(s.reviews||[]).length}</b>待審核</div>
   </div>
   ${(overdue.length||pending.length||(role==='admin'&&(expiring.length||expired.length||unbound.length)))?`<div class="card"><h3>提醒</h3>
   ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
-  ${pending.map(r=>`<p style="cursor:pointer" onclick="showTab('pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
+  ${pending.map(r=>`<p style="cursor:pointer" onclick="jumpTo('sec-pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
   ${role==='admin'?expiring.map(p=>`<p style="background:#fff3b0;border:2px solid #f0b429;border-radius:12px;padding:10px 14px"><span class="badge out">⚠️ 委託 7 天內到期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join(''):''}
   ${role==='admin'?expired.map(p=>`<p><span class="badge over">委託已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）</p>`).join(''):''}
   ${role==='admin'&&unbound.length?`<p><span class="badge over">承辦未綁 LINE</span> ${unbound.length} 件物件通知不到承辦：${unbound.slice(0,10).map(p=>esc(p.agent)+'（'+esc(p.address)+'）').join('、')}${unbound.length>10?' 等':''}</p>`:''}
   </div>`:''}
-  <div class="tabs no-print">
-    <button onclick="showTab('cabinet')">鑰匙櫃</button>
-    <button onclick="showTab('outlist')">🔑 鑰匙在誰身上</button>
-    <button onclick="showTab('pending')">待確認歸還</button>
-    <button onclick="showTab('reviews')">待審核</button>
-    <button onclick="showTab('records')">借還紀錄</button>
-    ${role==='admin'?'<button onclick="showTab(\'manage\')">物件管理/匯入</button><button onclick="showTab(\'settings\')">LINE 設定</button>':''}
+  <div class="tabs no-print" style="position:sticky;top:0;z-index:20">
+    <button onclick="jumpTo('sec-cabinet')">鑰匙櫃</button>
+    <button onclick="jumpTo('sec-outlist')">🔑 在誰身上</button>
+    <button onclick="jumpTo('sec-pending')">待確認歸還</button>
+    <button onclick="jumpTo('sec-ranking')">🏆 本週排行榜</button>
+    <button onclick="jumpTo('sec-records')">借還紀錄</button>
+    ${role==='admin'?'<button onclick="jumpTo(\'sec-manage\')">物件管理</button><button onclick="jumpTo(\'sec-settings\')">LINE 設定</button>':''}
     <button class="ghost" style="flex:0 0 auto;padding:10px 16px;font-size:15px" onclick="logout()">登出</button>
-  </div><div id="tab"></div>
+  </div>
+  <div id="sec-cabinet"></div>
+  <h2 id="sec-outlist" style="margin:28px 4px 8px">🔑 鑰匙在誰身上</h2><div id="tab-outlist"></div>
+  <h2 id="sec-pending" style="margin:28px 4px 8px">待確認歸還</h2><div id="tab-pending"></div>
+  <div id="sec-ranking"></div><div id="tab-ranking"></div>
+  <h2 id="sec-records" style="margin:28px 4px 8px">借還紀錄</h2><div id="tab-records"></div>
+  ${role==='admin'?'<h2 id="sec-manage" style="margin:28px 4px 8px">物件管理／匯入</h2><div id="tab-manage"></div><h2 id="sec-settings" style="margin:28px 4px 8px">LINE 設定</h2><div id="tab-settings"></div>':''}
+  <div id="tab-reviews" style="display:none"></div>
   <button onclick="home();window.scrollTo(0,0)" style="position:fixed;right:16px;bottom:20px;z-index:99;width:auto;padding:14px 20px;border-radius:999px;font-size:18px;box-shadow:0 4px 16px rgba(0,0,0,.25)">🏠 返回首頁</button>`;
   const _rank=p=>{const od=r=>r&&r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3;
 if(od(p.keyRecord)||od(p.docRecord))return 0;
@@ -119,21 +126,29 @@ if(p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.com
 if(p.status==='已過期')return 4;
 return 5};
 s.properties.sort((x,y)=>_rank(x)-_rank(y));
-window._state=s;showTab('cabinet');
+window._state=s;
+showTab('cabinet',document.getElementById('sec-cabinet'));
+showTab('outlist',document.getElementById('tab-outlist'));
+showTab('pending',document.getElementById('tab-pending'));
+showTab('ranking',document.getElementById('tab-ranking'));
+showTab('records',document.getElementById('tab-records'));
+if(role==='admin'){showTab('manage',document.getElementById('tab-manage'));showTab('settings',document.getElementById('tab-settings'))}
+showTab('reviews',document.getElementById('tab-reviews'));
 }
 function logout(){token='';role='';localStorage.clear();home()}
 function recBadge(r){if(!r)return '<span class="badge ok">在店內</span>';
   const hrs=(Date.now()-new Date(r.borrowedAt))/3600e3,over=hrs>10,near=hrs>8;
   const dur=hrs<1?Math.max(1,Math.round(hrs*60))+' 分鐘':hrs.toFixed(1).replace(/\.0$/,'')+' 小時';
   return `<span class="badge ${over?'over':'out'}">${r.status}${over?'・逾時':''}</span> <b style="color:${over||near?'#c00':'#1d1d1f'};font-size:19px">已借出 ${dur}</b><br><small>${esc(r.name)}（${esc(r.store)}）${esc(r.phone)}<br>${new Date(r.borrowedAt).toLocaleString('zh-TW')}</small>${over?`<br><button class="ghost" onclick="location.href='tel:${esc(r.phone)}'">📞 打給借用人</button>`:''}`}
-function showTab(t){
-  const s=window._state,el=document.getElementById('tab');
+function jumpTo(id){const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth'})}
+function showTab(t,elOverride){
+  const s=window._state,el=elOverride||document.getElementById('tab-'+t)||document.getElementById('sec-cabinet');if(!el)return;
   if(t==='cabinet'){
     const _cnt=f=>s.properties.filter(p=>{const od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;
     const st=(od(p.keyRecord)||od(p.docRecord))?'overdue':(p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還')?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     return f==='all'||(f==='expiring'?exp:f==='out'?(st==='out'||st==='overdue'):st===f)}).length;
-    el.innerHTML=`<div style="position:sticky;top:0;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
+    el.innerHTML=`<div style="position:sticky;top:64px;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
     <div class="tabs">
     <select id="agentFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
     <option value="">全部承辦人</option>
@@ -178,6 +193,18 @@ function showTab(t){
       ${rs.length>1?rs.map(x=>`<button class="ghost" onclick="confirmReturnOne('${x.id}','${r.id}')">只收到${x.itemType==='doc'?'產調':'鑰匙'}</button>`).join(''):''}
       <button class="danger" onclick="rejectReturnAll('${ids}')">還沒收到，退回借出中</button></div>`}).join('')
       :'<div class="card">目前沒有待確認歸還的鑰匙或產調。</div>';
+  }
+  if(t==='ranking'){
+    const codes=new Set(s.properties.map(p=>p.code));
+    const wk=s.records.filter(r=>codes.has(r.code)&&Date.now()-new Date(r.borrowedAt)<7*86400e3);
+    const rank=(key,label)=>{const m={};wk.forEach(r=>{const k=key(r);if(k)m[k]=(m[k]||0)+1});
+      const list=Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,10);
+      return '<div class="card"><h3>'+label+'</h3>'+(list.length?list.map(([k,v],i)=>'<p style="font-size:20px"><b>'+(i+1)+'. '+esc(k)+'</b> — '+v+' 次</p>').join(''):'<p>本週尚無紀錄。</p>')+'</div>'};
+    el.innerHTML='<div class="card"><h3>🏆 本週排行榜（近 7 天借出 '+wk.length+' 次）</h3></div>'
+      +rank(r=>{const p=s.properties.find(x=>x.code===r.code);return p?p.address:r.code},'🔥 最熱門物件')
+      +rank(r=>r.store,'🏪 最常借同業店家')
+      +rank(r=>r.name,'👤 最常借的人')
+      +rank(r=>{const p=s.properties.find(x=>x.code===r.code);return p?p.agent:''},'💼 承辦物件被借最多');
   }
   if(t==='reviews'){
     const list=s.reviews||[];
@@ -263,7 +290,7 @@ function cabinetCard(p){
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
-  <button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button>
+  ${role==='staff'?`<button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button>`:''}
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
   </div>
   <div id="more_${esc(p.code)}" style="display:none">
@@ -298,7 +325,7 @@ try{await navigator.clipboard.writeText(text);alert('屋主回報已複製，貼
 catch(e){prompt('複製這段回報文字：',text)}}
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
-function statGo(f){showTab('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
+function statGo(f){jumpTo('sec-cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';
   document.querySelectorAll('.prop-card').forEach(c=>{
