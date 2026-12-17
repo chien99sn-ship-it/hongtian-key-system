@@ -31,8 +31,15 @@ async function borrowPage(code){
     document.getElementById('msg').textContent=d.agentNotified?'已通知承辦人，請等承辦確認委託狀態。':'已通知店內秘書，請等確認。'}
     catch(e){document.getElementById('msg').textContent=e.message}};
   const phone=document.getElementById('phone');
-  if(phone)phone.addEventListener('blur',async()=>{const d=await api('/api/borrower-lookup?phone='+encodeURIComponent(phone.value));
+  if(phone)phone.addEventListener('blur',async()=>{
+    const digits=phone.value.replace(/\D/g,'');
+    if(digits.length<9||digits.length>10){document.getElementById('msg').textContent='⚠️ 電話號碼好像少一位，請檢查';return}
+    const d=await api('/api/borrower-lookup?phone='+encodeURIComponent(phone.value));
     if(d.name){document.getElementById('name').value=d.name;document.getElementById('store').value=d.store}});
+  const nameInput=document.getElementById('name');
+  if(nameInput)nameInput.addEventListener('blur',async()=>{if(!nameInput.value.trim())return;
+    const d=await api('/api/borrower-by-name?name='+encodeURIComponent(nameInput.value.trim()));
+    if(d.phone){document.getElementById('phone').value=d.phone;document.getElementById('store').value=d.store}});
   const pick={key:!(p.keyBorrowed||!p.keyInStore),doc:false};
   try{const sv=JSON.parse(localStorage.getItem('borrower')||'null');
   if(sv&&document.getElementById('name')){document.getElementById('name').value=sv.name||'';document.getElementById('phone').value=sv.phone||'';document.getElementById('store').value=sv.store||''}}catch(e){}
@@ -40,7 +47,9 @@ async function borrowPage(code){
   if(pk)pk.onclick=()=>{pick.key=!pick.key;pk.className=pick.key?'':'ghost';pk.textContent='借鑰匙'+(pick.key?' ✓':'')};
   if(pd)pd.onclick=()=>{pick.doc=!pick.doc;pd.className=pick.doc?'':'ghost';pd.textContent='借產調'+(pick.doc?' ✓':'')};
   const bb=document.getElementById('borrowBtn');
-  if(bb)bb.onclick=async()=>{try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
+  if(bb)bb.onclick=async()=>{const digits=phone.value.replace(/\D/g,'');
+    if(digits.length<9||digits.length>10){alert('電話號碼好像少一位，請檢查再借出');return}
+    try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
     try{localStorage.setItem('borrower',JSON.stringify({name:nameEl(),phone:phone.value,store:document.getElementById('store').value}))}catch(e){}
     app.innerHTML='<div class="card" style="text-align:center"><video src="/cheer.mp4" autoplay muted playsinline loop style="width:280px;max-width:90%;border-radius:20px"></video><p style="font-size:30px;font-weight:900;color:#e65100">🎉 祝你成交，冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="borrowPage(\''+code+'\')">完成</button></div>';window.scrollTo(0,0)}
