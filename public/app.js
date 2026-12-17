@@ -333,7 +333,7 @@ async function labelsPage(){
   ${printed.length?`<button class="ghost" onclick="resetPrinted()">全部改回未列印</button>`:''}</div>`;
   window._unprintedCodes=unprinted.map(p=>p.code);window._printedCodes=printed.map(p=>p.code);
   s.properties.forEach((p,i)=>new QRCode(document.getElementById('qr'+i),
-    {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:200,height:200}));
+    {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:110,height:110}));
 }
 
 const path=location.pathname;
