@@ -105,7 +105,7 @@ periodicCheck();setInterval(periodicCheck,3600e3);
 const server=http.createServer(async(req,res)=>{
 const u=url.parse(req.url,true),p=u.pathname;
 // static
-if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels')){
+if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels'||p==='/book')){
 return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8'),'text/html; charset=utf-8');
 }
 if(req.method==='GET'&&p==='/app.js')return send(res,200,fs.readFileSync(path.join(__dirname,'public','app.js'),'utf8'),'text/javascript; charset=utf-8');
@@ -195,6 +195,21 @@ const k=keyState(prop.code,'key'),d=keyState(prop.code,'doc');
 return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,status:propStatus(prop),expired:prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(prop.status)),
 keyBorrowed:!!k,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還',keyInStore:(prop.keyState||'在店內')==='在店內',docPrinted:(prop.docState||'已列印')==='已列印'});
 }
+if(p==='/api/public-list'&&req.method==='GET'){
+return send(res,200,{properties:db.properties.filter(x=>!['已成交','委託結束','屋主不賣'].includes(x.status)).map(x=>({
+code:x.code,address:x.address,agent:x.agent,
+keyOut:!!keyState(x.code,'key'),keyLost:!!x.keyLost,keyInStore:(x.keyState||'在店內')==='在店內',
+expired:x.status==='已過期'||(x.commissionEnd&&new Date(x.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(x.status)),
+reservations:(x.reservations||[]).map(r=>({when:r.when,by:r.by}))}))});}
+if(p==='/api/public-reserve'&&req.method==='POST'){const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到物件'});
+if(!b.name||!b.phone||!b.when)return send(res,400,{error:'請填姓名、電話、預約時間'});
+prop.reservations=prop.reservations||[];
+prop.reservations.push({id:'rs'+Date.now(),by:b.name+'（'+(b.store||'')+'）',when:b.when,note:b.phone});
+save();
+const text=`📅 線上預約帶看\n物件：${prop.code} ${prop.address}\n預約人：${b.name}（${b.store||''}）${b.phone}\n時間：${b.when}`;
+if(prop.agentLineId)linePushAgentOnly(text,prop.agentLineId);linePush(text,null);
+return send(res,200,{ok:true});}
 if(p==='/api/borrow'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);
 if(!prop)return send(res,404,{error:'找不到此物件'});
