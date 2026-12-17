@@ -55,6 +55,9 @@ if(db.settings.secretaryId&&db.settings.secretaryId!==p.agentLineId&&!(sec&&sec.
 function periodicCheck(){
 const now=Date.now(),hrs=db.settings.overdueHours||10;
 for(const r of db.records){
+if(r.status==='借出中'&&!r.warn8Notified&&now-new Date(r.borrowedAt)>8*3600e3){
+r.warn8Notified=true;const p=db.properties.find(x=>x.code===r.code);if(p)linePush(`⏰ 借出已超過 8 小時\n物件：${p.code} ${p.address}\n借用人：${r.name}（${r.store}）${r.phone}\n請秘書先打電話提醒歸還。`,null);
+}
 if(r.status==='借出中'&&!r.overdueNotified&&now-new Date(r.borrowedAt)>hrs*3600e3){
 r.overdueNotified=true;const p=db.properties.find(x=>x.code===r.code);if(p)notify('overdue',p,r);
 }
@@ -96,8 +99,8 @@ for(const c of (db.lineContacts||[]))if(['業務','主管'].includes(c.role)&&c.
 if(twHour>=9&&db.settings.lastDigest!==twDate){db.settings.lastDigest=twDate;
 const out=db.records.filter(r=>r.status==='借出中').length;
 const pend=db.records.filter(r=>r.status==='待確認歸還').length;
-const exp7=db.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)<7*86400e3&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)>0).length;
-linePush(`☀️ 每日彙總 ${twDate}\n借出未還：${out} 件\n待確認歸還：${pend} 件\n委託 7 天內到期：${exp7} 件`,null);}
+const expList=db.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)<7*86400e3&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)>0);
+linePush(`☀️ 每日彙總 ${twDate}\n借出未還：${out} 件\n待確認歸還：${pend} 件\n委託 7 天內到期：${expList.length} 件`+(expList.length?'\n'+expList.map(p=>'・'+p.address+'（'+p.commissionEnd+'，承辦 '+p.agent+'）').join('\n'):''),null);}
 save();
 }
 periodicCheck();setInterval(periodicCheck,3600e3);
@@ -138,6 +141,8 @@ else{const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:prop.code,ite
 save();notifyBorrow(prop,recs);
 const bad=db.records.filter(r=>r.phone===b.phone&&r.overdueNotified).length;
 if(bad>=2)linePush(`⚠️ 黑名單提醒\n${b.name}（${b.store}）${b.phone} 過去逾時 ${bad} 次，剛借了 ${prop.code} ${prop.address}，請留意歸還。`,null);
+const weekCount=db.records.filter(r=>r.phone===b.phone&&b.phone&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length;
+if(weekCount>=5)linePush(`🔥 熱門借閱提醒\n${b.name}（${b.store}）一週內借了 ${weekCount} 次，剛借 ${prop.code} ${prop.address}，可能是熱門物件。`,prop.agentLineId);
 await lineReply(ev.replyToken,'🔑 已借出：'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示已借出，並通知承辦與秘書。')}
 }
 else if(prop&&isInternal&&/^(還|歸還)\s/.test(text)&&/(鑰匙|產調)/.test(text)){
@@ -258,7 +263,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 
 // staff/admin
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
-const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc')}));
+const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
 settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員'})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
