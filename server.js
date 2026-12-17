@@ -105,7 +105,7 @@ periodicCheck();setInterval(periodicCheck,3600e3);
 const server=http.createServer(async(req,res)=>{
 const u=url.parse(req.url,true),p=u.pathname;
 // static
-if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels'||p==='/book')){
+if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels')){
 return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8'),'text/html; charset=utf-8');
 }
 if(req.method==='GET'&&p==='/app.js')return send(res,200,fs.readFileSync(path.join(__dirname,'public','app.js'),'utf8'),'text/javascript; charset=utf-8');
