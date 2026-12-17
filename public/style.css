@@ -42,6 +42,13 @@ small{color:#344054;font-size:16px;font-weight:600}
 .label-card .addr{font-size:24px;font-weight:900;color:#000;margin:10px 0;word-break:break-all;line-height:1.35}
 .label-card .agent{font-size:22px;font-weight:900;color:#000;margin:6px 0}
 .label-card .code{font-size:22px;font-weight:900;color:#000}
-@media print{body{background:#fff}.bg,header,.no-print{display:none}.card{background:#fff;border:0;box-shadow:none;backdrop-filter:none}}
+@media print{body{background:#fff}.bg,header,.no-print{display:none}.card{background:#fff;border:0;box-shadow:none;backdrop-filter:none}
+@page{size:A4;margin:10mm}
+.label-sheet{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+.label-card{width:auto;max-width:none;margin:0;border:1.5px dashed #999;box-shadow:none;break-inside:avoid;padding:5mm}}
+.label-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 
 .label-card img,.label-card canvas,.label-card table{margin:0 auto}
+
+.btnrow{display:flex;gap:10px}.btnrow button{flex:1;margin:4px 0}
+button.small{padding:9px 20px;font-size:16px;box-shadow:none}

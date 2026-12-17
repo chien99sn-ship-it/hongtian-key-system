@@ -123,6 +123,7 @@ function showTab(t){
     <button class="ghost" onclick="setFilter('pending')">待確認 ${_cnt('pending')}</button>
     <button class="ghost" onclick="setFilter('expiring')">委託將到期 ${_cnt('expiring')}</button>
     ${role==='admin'?'<button onclick="toggleAdd()">＋ 新增物件</button>':''}
+    <button class="ghost" onclick="location.href='/labels'">🖨️ 一鍵列印全部 QR</button>
     </div>
     <div id="addBox"></div>
     <div class="grid" id="cabinetGrid">${s.properties.map(p=>cabinetCard(p)).join('')||'<div class="card">尚無物件，點上方「新增物件」開始。</div>'}</div>`;
@@ -206,12 +207,16 @@ function cabinetCard(p){
   <p>產調 ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
   ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.keyRecord.id}" placeholder="填確認人姓名" value="${esc(localStorage.getItem('confirmer')||'')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.docRecord.id}" placeholder="填確認人姓名" value="${esc(localStorage.getItem('confirmer')||'')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
+  <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
+  </div>
   <div id="more_${esc(p.code)}" style="display:none">
+  <div class="btnrow">
   <button class="ghost" onclick="showQr('${esc(p.code)}')">QR 標籤</button>
-  ${role==='admin'?`<button class="ghost" onclick="toggleEdit('${esc(p.code)}')">編輯</button>
-  <button class="danger" onclick="deleteProperty('${esc(p.code)}')">刪除</button>`:''}
+  ${role==='admin'?`<button class="ghost" onclick="toggleEdit('${esc(p.code)}')">編輯</button>`:''}
+  </div>
+  ${role==='admin'?`<div style="text-align:center"><button class="danger small" onclick="deleteProperty('${esc(p.code)}')">刪除物件</button></div>`:''}
   </div>
   <div id="qrbox_${esc(p.code)}"></div><div id="editbox_${esc(p.code)}"></div></div>`;
 }
@@ -255,7 +260,7 @@ function showQr(code){const p=window._state.properties.find(x=>x.code===code);
   if(b.innerHTML){b.innerHTML='';return}
   b.innerHTML=`<div class="label-card" style="margin:12px auto"><div id="qr_${esc(code)}"></div><div class="code">${esc(p.code)}</div>
   <div class="addr">${esc(p.address)}</div><div class="agent">承辦人：${esc(p.agent)}</div></div>
-  <button class="ghost" onclick="window.print()">列印此頁</button>`;
+  <div style="text-align:center"><button class="ghost" onclick="window.print()">列印此頁</button></div>`;
   new QRCode(document.getElementById('qr_'+code),{text:location.origin+'/borrow/'+encodeURIComponent(code),width:180,height:180})}
 async function confirmReturnOne(id,firstId){const el=document.getElementById('cf_'+firstId);const by=el?el.value.trim():'';
   if(!by){alert('請先填確認人姓名');return}
@@ -312,13 +317,14 @@ async function lineTest(){try{await post('/api/line-test',{});alert('測試通�
 async function labelsPage(){
   if(!token){app.innerHTML='<div class="card">請先回首頁登入</div>';return}
   const s=await api('/api/state');
-  app.innerHTML=`<div class="no-print"><button onclick="window.print()">列印標籤</button>
-  <button class="ghost" onclick="location.href='/'">回鑰匙櫃</button></div>
-  <div class="grid">${s.properties.map((p,i)=>`<div class="label-card">
+  app.innerHTML=`<div class="no-print"><button onclick="window.print()">🖨️ 列印全部 QR（A4）</button>
+  <button class="ghost" onclick="location.href='/'">回鑰匙櫃</button>
+  <p style="font-weight:800;font-size:19px">共 ${s.properties.length} 個物件，A4 每頁 6 張，沿虛線剪下即可。</p></div>
+  <div class="label-sheet">${s.properties.map((p,i)=>`<div class="label-card">
     <div id="qr${i}"></div><div class="code">${esc(p.code)}</div>
     <div class="addr">${esc(p.address)}</div><div class="agent">承辦人：${esc(p.agent)}</div></div>`).join('')}</div>`;
   s.properties.forEach((p,i)=>new QRCode(document.getElementById('qr'+i),
-    {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:160,height:160}));
+    {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:200,height:200}));
 }
 
 const path=location.pathname;
