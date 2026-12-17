@@ -112,6 +112,7 @@ if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels')){
 return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8'),'text/html; charset=utf-8');
 }
 if(req.method==='GET'&&p==='/deal')return send(res,200,fs.readFileSync(path.join(__dirname,'public','deal.html'),'utf8'),'text/html; charset=utf-8');
+if(req.method==='GET'&&/^\/tpl[1-4]\.webp$/.test(p)){res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'});return res.end(fs.readFileSync(path.join(__dirname,'public',p.slice(1))))}
 if(req.method==='GET'&&p==='/app.js')return send(res,200,fs.readFileSync(path.join(__dirname,'public','app.js'),'utf8'),'text/javascript; charset=utf-8');
 if(req.method==='GET'&&p==='/thanks.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','thanks.gif')))}
 if(req.method==='GET'&&p==='/cheer.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.gif')))}
