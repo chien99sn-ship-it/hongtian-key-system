@@ -139,7 +139,7 @@ function showTab(t){
     <button class="ghost" onclick="setFilter('pending')">待確認 ${_cnt('pending')}</button>
     <button class="ghost" onclick="setFilter('expiring')">委託將到期 ${_cnt('expiring')}</button>
     ${role==='admin'?'<button onclick="toggleAdd()">＋ 新增物件</button>':''}
-    <button class="ghost" onclick="location.href='/labels'">🖨️ 一鍵列印全部 QR</button>
+    ${role==='admin'?'<button class="ghost" onclick="location.href=\'/labels\'">🖨️ 一鍵列印全部 QR</button>':''}
     </div>
     <div id="addBox"></div>
     <div class="grid" id="cabinetGrid">${s.properties.map(p=>cabinetCard(p)).join('')||'<div class="card">尚無物件，點上方「新增物件」開始。</div>'}</div>`;
