@@ -232,7 +232,7 @@ return send(res,200,{ok:true,records:recs});}
 if(p==='/api/return-request'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 let done=0;
-for(const t of ['key','doc']){const r=keyState(b.code,t);if(r&&r.status==='借出中'&&(!b.itemType||b.itemType===t)){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString();notify('return_req',prop,r);done++}}
+for(const t of ['key','doc']){const r=keyState(b.code,t);if(r&&r.status==='借出中'&&(!b.itemType||b.itemType===t)){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString();done++}}
 if(!done)return send(res,400,{error:'沒有可申請歸還的借出紀錄'});
 save();return send(res,200,{ok:true});}
 if(p==='/api/notify-agent-expired'&&req.method==='POST'){const b=await body(req);
