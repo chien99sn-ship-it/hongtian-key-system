@@ -85,6 +85,14 @@ if(p.agentLineId)linePushAgentOnly(text,p.agentLineId);else linePush(text,null);
 }
 const twNow=new Date(now).toLocaleString('en-CA',{timeZone:'Asia/Taipei',hour12:false});
 const twDate=twNow.slice(0,10),twHour=Number(twNow.slice(12,14));
+const twDay=new Date(now).toLocaleDateString('en-US',{timeZone:'Asia/Taipei',weekday:'short'});
+if(twDay==='Mon'&&twHour>=9&&db.settings.lastWeekly!==twDate){db.settings.lastWeekly=twDate;
+const weekAgo=now-7*86400e3,wr=db.records.filter(r=>new Date(r.borrowedAt)>weekAgo);
+const rank=(key)=>{const m={};wr.forEach(r=>{const k=key(r);if(k)m[k]=(m[k]||0)+1});
+return Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>k+' '+v+'次').join('、')||'尚無'};
+const text=`🏆 本週借閱排行\n最常借同業：${rank(r=>r.store)}\n最常借的人：${rank(r=>r.name)}\n最熱門物件：${rank(r=>r.code)}`;
+linePush(text,null);
+for(const c of (db.lineContacts||[]))if(['業務','主管'].includes(c.role)&&c.id!==db.settings.secretaryId)linePushAgentOnly(text,c.id);}
 if(twHour>=9&&db.settings.lastDigest!==twDate){db.settings.lastDigest=twDate;
 const out=db.records.filter(r=>r.status==='借出中').length;
 const pend=db.records.filter(r=>r.status==='待確認歸還').length;
