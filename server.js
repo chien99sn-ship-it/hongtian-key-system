@@ -127,7 +127,7 @@ const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 
 if(/^(指令|說明|幫助|help)$/i.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'指令說明只有內部人員可以使用，請先綁定並設定身分。');
-else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・查借用人 王小明\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調');
+else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・查借用人 王小明\n・大馬路100號 承辦改王小明（主管／秘書直接改，業務送審核）\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調');
 }
 else if(/^(待確認|待確認歸還|待審核|排行|借閱排行)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
@@ -143,6 +143,24 @@ const rank=(key)=>{const m={};wr.forEach(r=>{const k=key(r);if(k)m[k]=(m[k]||0)+
 await lineReply(ev.replyToken,'🏆 本週借閱排行\n最常借同業：'+rank(r=>r.store)+'\n最常借的人：'+rank(r=>r.name)+'\n最熱門物件：'+rank(r=>{const p=db.properties.find(x=>x.code===r.code);return p?p.address:r.code}));
 }
 }
+else if(prop&&isInternal&&/(承辦改|承辦轉移|轉移承辦|改承辦|承辦換)/.test(text)){
+const m=text.match(/(?:承辦改|承辦轉移給|承辦轉移|轉移承辦給|轉移承辦|改承辦為|改承辦|承辦換成|承辦換)\s*([^\s，。]+)/);
+const newName=m?m[1].trim():'';
+const contact=(db.lineContacts||[]).find(c=>c.name===newName&&['業務','主管'].includes(c.role));
+if(!newName)await lineReply(ev.replyToken,'請打例如：\n大馬路100號 承辦改王小明');
+else if(!contact)await lineReply(ev.replyToken,'找不到業務／主管「'+newName+'」，請確認姓名是否正確，或先請他綁定 LINE 並設定身分。');
+else if(sender.role==='主管'||sender.role==='秘書'){
+const old=prop.agent||'未設定';prop.agent=newName;prop.agentLineId=contact.id;
+db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:sender.name||sender.role,action:'承辦轉移',detail:prop.code+' '+old+' → '+newName});db.audit=db.audit.slice(0,500);save();
+await lineReply(ev.replyToken,'✅ 承辦已轉移\n物件：'+prop.address+'\n原承辦：'+old+'\n新承辦：'+newName);
+linePushAgentOnly('🏠 承辦轉移通知\n物件：'+prop.code+' '+prop.address+'\n你已成為新承辦人。',contact.id);
+}else{
+const review={id:crypto.randomUUID(),code:prop.code,address:prop.address,agent:prop.agent,type:'承辦轉移',text,proposed:{agent:newName,agentLineId:contact.id},status:'待審核',createdAt:new Date().toISOString()};
+db.reviews=db.reviews||[];db.reviews.unshift(review);save();
+await lineReply(ev.replyToken,'已送秘書審核\n物件：'+prop.address+'\n承辦轉移給：'+newName+'\n核准後系統自動更新。');
+}
+}
+
 else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出)$/.test(text)||/^查借用人\s*/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
 else if(text==='統計'){
@@ -351,6 +369,7 @@ if(rv.proposed.status)prop.status=rv.proposed.status;
 if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false;prop.expiryNotifiedDays=(prop.expiryNotifiedDays||[]).filter(x=>!x.endsWith(':'+prop.commissionEnd));if(prop.status==='已過期'&&new Date(prop.commissionEnd+'T23:59:59+08:00')>=Date.now())prop.status='已延期'}
 if(rv.proposed.note)prop.note=rv.proposed.note;
 if(rv.proposed.price)prop.price=rv.proposed.price;
+if(rv.proposed.agent){prop.agent=rv.proposed.agent;prop.agentLineId=rv.proposed.agentLineId||''}
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
 rv.status='已核准';rv.reviewedBy=(auth(req)||{}).name||b.by||'';audit(req,'審核核准',rv.code+' '+rv.type);rv.reviewedAt=new Date().toISOString();save();
 if(prop&&prop.agentLineId)linePushAgentOnly(`審核通過\n物件：${prop.code} ${prop.address}\n你的回報「${rv.text}」已核准，系統已更新狀態。`,prop.agentLineId);
