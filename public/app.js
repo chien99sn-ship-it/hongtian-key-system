@@ -43,7 +43,7 @@ async function borrowPage(code){
   if(bb)bb.onclick=async()=>{try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
     try{localStorage.setItem('borrower',JSON.stringify({name:nameEl(),phone:phone.value,store:document.getElementById('store').value}))}catch(e){}
-    document.getElementById('msg').textContent='借出完成，謝謝！逾時 10 小時將提醒歸還。';setTimeout(()=>borrowPage(code),1200)}
+    document.getElementById('msg').innerHTML='<div style="text-align:center"><img src="/cheer.png" style="width:220px;border-radius:20px"><p style="font-size:28px;font-weight:900;color:#e65100">🎉 祝你成交，冒泡連連！</p><p>借出完成，逾時 10 小時將提醒歸還。</p></div>';setTimeout(()=>borrowPage(code),4000)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
   const rb=document.getElementById('returnBtn');
