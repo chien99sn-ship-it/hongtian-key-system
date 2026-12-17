@@ -127,7 +127,7 @@ const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 
 if(/^(指令|說明|幫助|help)$/i.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'指令說明只有內部人員可以使用，請先綁定並設定身分。');
-else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調');
+else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・查借用人 王小明\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調');
 }
 else if(/^(待確認|待確認歸還|待審核|排行|借閱排行)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
@@ -143,6 +143,38 @@ const rank=(key)=>{const m={};wr.forEach(r=>{const k=key(r);if(k)m[k]=(m[k]||0)+
 await lineReply(ev.replyToken,'🏆 本週借閱排行\n最常借同業：'+rank(r=>r.store)+'\n最常借的人：'+rank(r=>r.name)+'\n最熱門物件：'+rank(r=>{const p=db.properties.find(x=>x.code===r.code);return p?p.address:r.code}));
 }
 }
+else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出)$/.test(text)||/^查借用人\s*/.test(text)){
+if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
+else if(text==='統計'){
+const out=db.records.filter(r=>r.status==='借出中'&&db.properties.some(p=>p.code===r.code));
+const pend=db.records.filter(r=>r.status==='待確認歸還'&&db.properties.some(p=>p.code===r.code));
+const over=out.filter(r=>Date.now()-new Date(r.borrowedAt)>10*3600e3);
+await lineReply(ev.replyToken,'📊 目前統計\n物件：'+db.properties.length+' 件\n借出中：'+out.length+' 件\n待確認歸還：'+pend.length+' 件\n逾時未還：'+over.length+' 件\n待審核：'+(db.reviews||[]).filter(r=>r.status==='待審核').length+' 件');
+}else if(text==='逾時清單'){
+const recs=db.records.filter(r=>r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3&&db.properties.some(p=>p.code===r.code));
+await lineReply(ev.replyToken,recs.length?'⚠️ 逾時未還（'+recs.length+' 件）\n'+recs.slice(0,20).map(r=>{const p=db.properties.find(x=>x.code===r.code)||{};return '・'+p.address+' '+(r.itemType==='doc'?'產調':'鑰匙')+'：'+r.name+'（'+r.store+'）'+r.phone}).join('\n'):'⚠️ 目前沒有逾時未還。');
+}else if(text==='到期清單'||text==='我的到期'){
+const mine=text==='我的到期';
+const list=db.properties.filter(p=>p.commissionEnd&&['委託中','已延期','已過期'].includes(p.status)&&(!mine||p.agentLineId===id||(sender.name&&p.agent===sender.name))&&(new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())<14*86400e3).sort((x,y)=>x.commissionEnd.localeCompare(y.commissionEnd));
+await lineReply(ev.replyToken,list.length?'📅 '+(mine?'你承辦':'')+'委託到期清單（14天內／已過期 '+list.length+' 件）\n'+list.slice(0,20).map(p=>'・'+p.address+'：'+p.commissionEnd+'，承辦 '+p.agent+'，'+p.status).join('\n'):'📅 14天內沒有委託到期物件。');
+}else if(text==='我的物件'){
+const list=db.properties.filter(p=>p.agentLineId===id||(sender.name&&p.agent===sender.name));
+await lineReply(ev.replyToken,list.length?'🏠 你承辦物件（'+list.length+' 件）\n'+list.slice(0,20).map(p=>{const k=keyState(p.code,'key');return '・'+p.address+'：'+p.status+'，鑰匙'+(k?k.status+'（'+k.name+'）':'在店內')+(p.price?'，'+p.price:'')}).join('\n')+(list.length>20?'\n還有 '+(list.length-20)+' 件，請到後台查看。':''):'🏠 查不到你承辦的物件，請確認姓名與 LINE 綁定是否一致。');
+}else if(text==='今日借出'||text==='今天借出'){
+const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
+const recs=db.records.filter(r=>new Date(r.borrowedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today&&db.properties.some(p=>p.code===r.code));
+await lineReply(ev.replyToken,recs.length?'🔑 今日借出（'+recs.length+' 件）\n'+recs.slice(0,20).map(r=>{const p=db.properties.find(x=>x.code===r.code)||{};return '・'+p.address+' '+(r.itemType==='doc'?'產調':'鑰匙')+'：'+r.name+'（'+r.store+'），'+r.status}).join('\n'):'🔑 今天還沒有借出紀錄。');
+}else{
+const q=text.replace(/^查借用人\s*/,'').trim();
+const recs=db.records.filter(r=>q&&(r.name.includes(q)||r.phone.includes(q)||r.store.includes(q)));
+const over=recs.filter(r=>r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3).length;
+await lineReply(ev.replyToken,q?(recs.length?'🔎 借用人「'+q+'」共借 '+recs.length+' 次，目前逾時 '+over+' 件\n'+recs.slice(-10).reverse().map(r=>{const p=db.properties.find(x=>x.code===r.code)||{};return '・'+new Date(r.borrowedAt).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'})+' '+p.address+' '+(r.itemType==='doc'?'產調':'鑰匙')+'，'+r.status}).join('\n'):'查不到「'+q+'」的借閱紀錄。'):'請打「查借用人 姓名」或電話。');
+}
+}
+else if(prop&&isInternal&&/(價格|多少錢|誰承辦|承辦是誰)/.test(text)){
+await lineReply(ev.replyToken,'🏠 '+prop.address+'\n承辦人：'+(prop.agent||'')+'\n委託價格：'+(prop.price||'未填')+'\n物件狀態：'+prop.status+((sender.role==='秘書'||sender.role==='主管'||prop.agentLineId===id||(sender.name&&prop.agent===sender.name))?'\n委託期限：'+(prop.commissionEnd||'未填'):''));
+}
+
 else if(/(狀態查詢|查詢狀態|查狀態|誰借|在誰身上|借出清單|借出中清單|目前借出|我的借出|我的物件狀態)/.test(text)){
 if(!isInternal){await lineReply(ev.replyToken,'狀態查詢只有內部人員可以使用，請先綁定並設定身分。')}
 else{
