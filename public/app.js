@@ -204,7 +204,12 @@ function showTab(t,elOverride){
       +rank(r=>{const p=s.properties.find(x=>x.code===r.code);return p?p.address:r.code},'🔥 最熱門物件')
       +rank(r=>r.store,'🏪 最常借同業店家')
       +rank(r=>r.name,'👤 最常借的人')
-      +rank(r=>{const p=s.properties.find(x=>x.code===r.code);return p?p.agent:''},'💼 承辦物件被借最多');
+      +rank(r=>{const p=s.properties.find(x=>x.code===r.code);return p?p.agent:''},'💼 承辦物件被借最多')
+      +(()=>{const sold=s.properties.filter(p=>p.status==='已成交');
+        const withV=sold.map(p=>({p,v:p.soldViewings!==undefined?p.soldViewings:s.records.filter(r=>r.code===p.code&&r.itemType==='key').length}));
+        const avg=withV.length?(withV.reduce((t,x)=>t+x.v,0)/withV.length).toFixed(1):'-';
+        return '<div class="card"><h3>🎉 帶看轉成交追蹤</h3><p style="font-size:20px">已成交 '+sold.length+' 件，平均帶看 <b>'+avg+' 組</b>成交</p>'
+        +(withV.length?withV.map(x=>'<p>'+esc(x.p.address)+'（承辦 '+esc(x.p.agent)+'）：帶看 '+x.v+' 組成交'+(x.p.soldAt?'，'+new Date(x.p.soldAt).toLocaleDateString('zh-TW'):'')+'</p>').join(''):'<p>尚無成交物件，物件改成「已成交」後自動統計。</p>')+'</div>'})();
   }
   if(t==='reviews'){
     const list=s.reviews||[];
@@ -290,7 +295,7 @@ function cabinetCard(p){
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
-  ${role==='staff'?`<button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button>`:''}
+  ${role==='staff'?`<button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button><button class="ghost" onclick="ownerMonthImage('${esc(p.code)}')">🖼️ 屋主月報圖</button>`:''}
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
   </div>
   <div id="more_${esc(p.code)}" style="display:none">
@@ -323,6 +328,42 @@ const text='您好，跟您回報「'+p.address+'」帶看狀況：\n'
 +'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產吉安和平加盟店 '+(p.agent||'');
 try{await navigator.clipboard.writeText(text);alert('屋主回報已複製，貼到 LINE 就能傳給屋主。')}
 catch(e){prompt('複製這段回報文字：',text)}}
+function ownerMonthImage(code){
+const s=window._state;const p=s.properties.find(x=>x.code===code);if(!p)return;
+const recs=s.records.filter(r=>r.code===code&&r.itemType==='key');
+const month=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<30*86400e3);
+const week=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<7*86400e3);
+const fb=recs.filter(r=>r.feedback).slice(0,4);
+const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
+const g=x.createLinearGradient(0,0,0,1350);g.addColorStop(0,'#0b3d2e');g.addColorStop(1,'#14532d');
+x.fillStyle=g;x.fillRect(0,0,1080,1350);
+x.strokeStyle='#d4af37';x.lineWidth=10;x.strokeRect(36,36,1008,1278);
+x.textAlign='center';x.fillStyle='#f5d67b';
+x.font='900 72px "Noto Serif TC",serif';x.fillText('屋主月報',540,160);
+x.fillStyle='#ffffff';x.font='800 46px sans-serif';
+const addr=p.address.length>18?p.address.slice(0,18):p.address;
+x.fillText(addr,540,250);
+x.font='700 36px sans-serif';x.fillStyle='#cdeac0';
+x.fillText(new Date().toLocaleDateString('zh-TW')+' 帶看彙報',540,320);
+const rows=[['本週帶看',week.length+' 組'],['近 30 天帶看',month.length+' 組'],['累計帶看',recs.length+' 組'],
+['最近帶看',recs[0]?new Date(recs[0].borrowedAt).toLocaleDateString('zh-TW'):'尚無'],
+['委託價格',p.price||'洽承辦']];
+let y=470;x.textAlign='left';
+rows.forEach(([k,v])=>{x.fillStyle='rgba(255,255,255,.12)';x.beginPath();x.roundRect(110,y-58,860,92,20);x.fill();
+x.fillStyle='#cdeac0';x.font='800 40px sans-serif';x.fillText(k,150,y);
+x.fillStyle='#ffffff';x.font='900 46px sans-serif';x.textAlign='right';x.fillText(v,930,y);x.textAlign='left';y+=130});
+x.fillStyle='#f5d67b';x.font='900 42px sans-serif';x.textAlign='center';
+x.fillText('同業回饋',540,y+20);y+=90;
+x.fillStyle='#ffffff';x.font='700 38px sans-serif';
+(fb.length?fb.map(r=>r.feedback):['持續追蹤買方回饋中']).forEach(t=>{x.fillText('・'+t,540,y);y+=62});
+x.fillStyle='#f5d67b';x.font='800 36px sans-serif';
+x.fillText('永慶不動產花蓮吉安和平加盟店',540,1240);
+x.fillStyle='#ffffff';x.font='700 34px sans-serif';
+x.fillText('弘天團隊 '+(p.agent||''),540,1295);
+const url=c.toDataURL('image/png');
+const box=document.getElementById('qrbox_'+code);
+if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主月報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"></div>';
+box.scrollIntoView({behavior:'smooth'})}}
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
 function statGo(f){jumpTo('sec-cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
