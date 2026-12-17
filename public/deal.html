@@ -77,6 +77,21 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <button type="button" id="markUndo" style="background:#fff;color:#8a1414">↩️ 取消上一個標記</button>
 <button type="button" id="markClear" style="background:#fff;color:#8a1414">清除全部標記</button>
 <p class="hint">被圈起來的人保持原樣，不套濾鏡、不美肌；沒標記的部分自動美肌＋套人物風格。</p>
+<label>自動補人（買賣方分開簽、照片少一邊時）</label>
+<select id="fillSide">
+<option value="none">不補人</option>
+<option value="left">補左邊</option>
+<option value="right">補右邊</option>
+<option value="both">兩邊都補</option>
+</select>
+<label>補的人物款式</label>
+<select id="fillStyle">
+<option value="boy">Q版男生</option>
+<option value="girl">Q版女生</option>
+<option value="suit">西裝業務</option>
+<option value="cap">紅帽口罩</option>
+<option value="glasses">眼鏡男生</option>
+</select>
 <label>照片大小</label>
 <input type="range" id="zoom" min="100" max="220" value="100">
 <p class="hint">照片位置不對：直接在圖上拖曳移動，滑桿調整大小。</p>
@@ -194,6 +209,70 @@ laurel(W/2-470,y+h/2,1);laurel(W/2+470,y+h/2,-1);
 goldText(text,W/2,y+h/2+4,fitSize(text,760,108));
 ctx.restore()}
 
+
+function chibi(cx,cy,sc,variant,flip){
+ctx.save();ctx.translate(cx,cy);ctx.scale(flip?-sc:sc,sc);
+ctx.shadowColor='rgba(90,45,0,.35)';ctx.shadowBlur=14;ctx.shadowOffsetY=8;
+// body
+const suit=variant==='girl'?'#ffffff':variant==='cap'?'#e8e2d6':'#2b2b30';
+ctx.fillStyle=suit;ctx.beginPath();
+ctx.moveTo(-78,190);ctx.quadraticCurveTo(-84,92,-38,66);ctx.lineTo(38,66);
+ctx.quadraticCurveTo(84,92,78,190);ctx.closePath();ctx.fill();
+ctx.shadowBlur=0;ctx.lineWidth=5;ctx.strokeStyle='rgba(70,40,10,.55)';ctx.stroke();
+// collar / tie
+if(variant==='suit'||variant==='boy'||variant==='glasses'){
+ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(-26,66);ctx.lineTo(0,112);ctx.lineTo(26,66);ctx.lineTo(12,62);ctx.lineTo(0,84);ctx.lineTo(-12,62);ctx.closePath();ctx.fill();
+ctx.fillStyle='#c8102e';ctx.beginPath();ctx.moveTo(-8,84);ctx.lineTo(8,84);ctx.lineTo(5,140);ctx.lineTo(0,152);ctx.lineTo(-5,140);ctx.closePath();ctx.fill()}
+// raised fist arm
+ctx.strokeStyle=suit;ctx.lineWidth=34;ctx.lineCap='round';
+ctx.beginPath();ctx.moveTo(58,108);ctx.quadraticCurveTo(104,92,102,44);ctx.stroke();
+ctx.fillStyle='#ffd9b3';ctx.beginPath();ctx.arc(102,34,24,0,Math.PI*2);ctx.fill();
+ctx.lineWidth=4;ctx.strokeStyle='rgba(120,70,30,.5)';ctx.stroke();
+// girl long hair behind
+if(variant==='girl'){ctx.fillStyle='#4a2c17';ctx.beginPath();
+ctx.ellipse(0,6,96,112,0,0,Math.PI*2);ctx.fill()}
+// head
+const skin=ctx.createRadialGradient(-24,-34,18,0,0,105);
+skin.addColorStop(0,'#ffe8cc');skin.addColorStop(1,'#ffcf9e');
+ctx.fillStyle=skin;ctx.beginPath();ctx.ellipse(0,0,88,82,0,0,Math.PI*2);ctx.fill();
+ctx.lineWidth=4;ctx.strokeStyle='rgba(140,85,35,.45)';ctx.stroke();
+// ears
+ctx.fillStyle='#ffd9b3';
+[-88,88].forEach(x=>{ctx.beginPath();ctx.ellipse(x,8,15,20,0,0,Math.PI*2);ctx.fill()});
+// hair top
+ctx.fillStyle=variant==='girl'?'#5a3620':'#4a2c17';
+ctx.beginPath();ctx.ellipse(0,-52,90,48,0,Math.PI,Math.PI*2);
+ctx.quadraticCurveTo(58,-26,34,-44);ctx.quadraticCurveTo(10,-22,-16,-44);
+ctx.quadraticCurveTo(-44,-24,-66,-42);ctx.quadraticCurveTo(-88,-30,-90,-52);ctx.closePath();ctx.fill();
+if(variant==='girl'){ctx.fillStyle='#5a3620';
+[-84,84].forEach(x=>{ctx.beginPath();ctx.ellipse(x,34,22,74,0,0,Math.PI*2);ctx.fill()})}
+// red cap
+if(variant==='cap'){ctx.fillStyle='#d42426';ctx.beginPath();
+ctx.ellipse(0,-58,92,52,0,Math.PI,Math.PI*2);ctx.closePath();ctx.fill();
+ctx.beginPath();ctx.ellipse(46,-52,72,20,-0.12,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#ffd94d';ctx.font='900 34px '+SERIF;ctx.textAlign='center';ctx.fillText('賀',0,-66)}
+// eyes (happy arcs)
+ctx.strokeStyle='#33241a';ctx.lineWidth=7;ctx.lineCap='round';
+[-38,38].forEach(x=>{ctx.beginPath();ctx.arc(x,2,17,Math.PI*1.12,Math.PI*1.88);ctx.stroke()});
+// brows
+ctx.lineWidth=5;[-38,38].forEach(x=>{ctx.beginPath();ctx.arc(x,-26,16,Math.PI*1.2,Math.PI*1.8);ctx.stroke()});
+// blush
+ctx.fillStyle='rgba(255,130,130,.55)';
+[-58,58].forEach(x=>{ctx.beginPath();ctx.ellipse(x,30,17,10,0,0,Math.PI*2);ctx.fill()});
+// mouth / mask
+if(variant==='cap'){ctx.fillStyle='#ffffff';rr(-52,18,104,52,20);ctx.fill();
+ctx.lineWidth=3;ctx.strokeStyle='rgba(120,120,120,.5)';ctx.stroke();
+ctx.beginPath();ctx.moveTo(-52,34);ctx.lineTo(-86,10);ctx.moveTo(52,34);ctx.lineTo(86,10);ctx.stroke()}
+else{ctx.fillStyle='#8a3b2e';ctx.beginPath();ctx.ellipse(0,38,24,19,0,0,Math.PI);ctx.closePath();ctx.fill();
+ctx.fillStyle='#ff8fa3';ctx.beginPath();ctx.ellipse(0,50,14,8,0,0,Math.PI);ctx.fill()}
+// glasses
+if(variant==='glasses'){ctx.strokeStyle='#222';ctx.lineWidth=6;
+[-38,38].forEach(x=>{rr(x-30,-24,60,48,14);ctx.stroke()});
+ctx.beginPath();ctx.moveTo(-8,0);ctx.lineTo(8,0);ctx.stroke()}
+ctx.restore();
+sparkle(cx-120*sc,cy-70*sc,22*sc);sparkle(cx+118*sc,cy+40*sc,17*sc);
+}
+
 function draw(forExport){
 ctx.clearRect(0,0,W,H);
 // background
@@ -248,12 +327,16 @@ ctx.font='900 44px '+SERIF;ctx.fillText('永慶不動產 花蓮吉安和平加�
 // side boxes
 sideBox(28,'開發',$('devStore').value||'永慶吉安和平店',$('devName').value||'業務');
 sideBox(W-358,'行銷',$('saleStore').value||'永慶吉安和平店',$('saleName').value||'業務');
+// 自動補人：填補照片少一邊的空位
+const fill=$('fillSide').value,fstyle=$('fillStyle').value;
+if(fill==='left'||fill==='both')chibi(185,815,1.28,fstyle,false);
+if(fill==='right'||fill==='both')chibi(W-185,815,1.28,fstyle,true);
 // sparkles
 [[70,700,34],[120,820,24],[1530,700,34],[1480,820,24],[330,190,20],[1270,190,20],[90,960,26],[1510,960,26]]
 .forEach(([x,y,s])=>sparkle(x,y,s));
 ribbon($('prop').value||'賀成交');
 }
-['prop','devName','devStore','saleName','saleStore','zoom','fontStyle','bgStyle','photoStyle','beauty'].forEach(id=>$(id).addEventListener('input',draw));
+['prop','devName','devStore','saleName','saleStore','zoom','fontStyle','bgStyle','photoStyle','beauty','fillSide','fillStyle'].forEach(id=>$(id).addEventListener('input',draw));
 $('photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
 const im=new Image();im.onload=()=>{img=im;offX=0;offY=0;marks=[];$('zoom').value=100;draw()};
 im.src=URL.createObjectURL(f)});
