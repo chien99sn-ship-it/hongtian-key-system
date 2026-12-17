@@ -244,8 +244,8 @@ function toggleEdit(code){const p=window._state.properties.find(x=>x.code===code
 function showQr(code){const p=window._state.properties.find(x=>x.code===code);
   const b=document.getElementById('qrbox_'+code);
   if(b.innerHTML){b.innerHTML='';return}
-  b.innerHTML=`<div class="label-card" style="margin:12px auto"><div id="qr_${esc(code)}"></div><b>${esc(p.code)}</b>
-  <div class="addr">${esc(p.address)}</div><div>承辦人：${esc(p.agent)}</div></div>
+  b.innerHTML=`<div class="label-card" style="margin:12px auto"><div id="qr_${esc(code)}"></div><div class="code">${esc(p.code)}</div>
+  <div class="addr">${esc(p.address)}</div><div class="agent">承辦人：${esc(p.agent)}</div></div>
   <button class="ghost" onclick="window.print()">列印此頁</button>`;
   new QRCode(document.getElementById('qr_'+code),{text:location.origin+'/borrow/'+encodeURIComponent(code),width:180,height:180})}
 async function confirmReturn(id){const el=document.getElementById('cf_'+id);const by=el?el.value.trim():'';
@@ -298,8 +298,8 @@ async function labelsPage(){
   app.innerHTML=`<div class="no-print"><button onclick="window.print()">列印標籤</button>
   <button class="ghost" onclick="location.href='/'">回鑰匙櫃</button></div>
   <div class="grid">${s.properties.map((p,i)=>`<div class="label-card">
-    <div id="qr${i}"></div><b>${esc(p.code)}</b>
-    <div class="addr">${esc(p.address)}</div><div>承辦人：${esc(p.agent)}</div></div>`).join('')}</div>`;
+    <div id="qr${i}"></div><div class="code">${esc(p.code)}</div>
+    <div class="addr">${esc(p.address)}</div><div class="agent">承辦人：${esc(p.agent)}</div></div>`).join('')}</div>`;
   s.properties.forEach((p,i)=>new QRCode(document.getElementById('qr'+i),
     {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:160,height:160}));
 }
