@@ -24,7 +24,7 @@ async function borrowPage(code){
   <button type="button" id="pickDoc" class="ghost" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}>借產調${p.docBorrowed?'（已借出）':!p.docPrinted?'（未列印，不能外借）':''}</button><br>
   <button id="borrowBtn">確認借出</button>
   ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?'<button class="ghost" id="returnBtn">申請歸還</button>':''}
-  <p id="msg"></p>`}</div>`;
+  <p id="msg"></p><button class="ghost" onclick="location.href='/'">🏠 返回首頁</button>`}</div>`;
   const nb=document.getElementById('notifyBtn');
   if(nb)nb.onclick=async()=>{try{const d=await post('/api/notify-agent-expired',{code,
     name:document.getElementById('n_name').value,phone:document.getElementById('n_phone').value,store:document.getElementById('n_store').value});
