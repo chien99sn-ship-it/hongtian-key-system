@@ -52,7 +52,7 @@ async function borrowPage(code){
     try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
     try{localStorage.setItem('borrower',JSON.stringify({name:nameEl(),phone:phone.value,store:document.getElementById('store').value}))}catch(e){}
-    app.innerHTML='<div class="card" style="text-align:center"><video src="/cheer.mp4" autoplay muted playsinline loop style="width:280px;max-width:90%;border-radius:20px"></video><p style="font-size:30px;font-weight:900;color:#e65100">🎉 祝你成交，冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="borrowPage(\''+code+'\')">完成</button></div>';window.scrollTo(0,0)}
+    app.innerHTML='<div class="card" style="text-align:center"><img src="/cheer.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🎉 祝你成交</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="borrowPage(\''+code+'\')">完成</button></div>';window.scrollTo(0,0)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
   const rb=document.getElementById('returnBtn');
