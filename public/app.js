@@ -201,7 +201,7 @@ function cabinetCard(p){
   const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
   const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-text="${esc(p.code+p.address+p.agent)}">
-  <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}</h3>
+  <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${p.qrPrinted?'<span class="badge ok">QR已列印</span>':'<span class="badge over">QR未列印</span>'}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}${p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
   <p>鑰匙 ${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
   <p>產調 ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
@@ -314,15 +314,24 @@ async function saveSettings(){await post('/api/settings',{lineToken:lineToken.va
 async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
 
 // ---------- labels ----------
+async function printUnprinted(){window.print();
+  if(window._unprintedCodes&&window._unprintedCodes.length){try{await post('/api/qr-printed',{codes:window._unprintedCodes,printed:true});setTimeout(()=>labelsPage(),800)}catch(e){}}}
+async function resetPrinted(){if(!confirm('確定全部改回未列印？'))return;
+  try{await post('/api/qr-printed',{codes:window._printedCodes,printed:false});labelsPage()}catch(e){alert(e.message)}}
 async function labelsPage(){
   if(!token){app.innerHTML='<div class="card">請先回首頁登入</div>';return}
   const s=await api('/api/state');
-  app.innerHTML=`<div class="no-print"><button onclick="window.print()">🖨️ 列印全部 QR（A4）</button>
+  const unprinted=s.properties.filter(p=>!p.qrPrinted),printed=s.properties.filter(p=>p.qrPrinted);
+  const card=(p,i)=>`<div class="label-card"><div id="qr${i}"></div><div class="code">${esc(p.code)}</div><div class="addr">${esc(p.address)}</div><div class="agent">承辦人：${esc(p.agent)}</div></div>`;
+  app.innerHTML=`<div class="no-print"><button onclick="printUnprinted()">🖨️ 列印未列印的 QR（${unprinted.length} 張）</button>
   <button class="ghost" onclick="location.href='/'">回鑰匙櫃</button>
-  <p style="font-weight:800;font-size:19px">共 ${s.properties.length} 個物件，A4 每頁 6 張，沿虛線剪下即可。</p></div>
-  <div class="label-sheet">${s.properties.map((p,i)=>`<div class="label-card">
-    <div id="qr${i}"></div><div class="code">${esc(p.code)}</div>
-    <div class="addr">${esc(p.address)}</div><div class="agent">承辦人：${esc(p.agent)}</div></div>`).join('')}</div>`;
+  <p style="font-weight:800;font-size:19px">未列印 ${unprinted.length} 張、已列印 ${printed.length} 張。列印後會自動標記已列印，下次不會重複。</p></div>
+  <h3 class="no-print">未列印（${unprinted.length}）</h3>
+  <div class="label-sheet" id="sheetUnprinted">${unprinted.map((p,i)=>card(p,i)).join('')||'<p>全部都列印過了。</p>'}</div>
+  <div class="no-print"><h3>已列印（${printed.length}）</h3>
+  <div class="label-sheet">${printed.map((p,i)=>card(p,unprinted.length+i)).join('')||'<p>尚無。</p>'}</div>
+  ${printed.length?`<button class="ghost" onclick="resetPrinted()">全部改回未列印</button>`:''}</div>`;
+  window._unprintedCodes=unprinted.map(p=>p.code);window._printedCodes=printed.map(p=>p.code);
   s.properties.forEach((p,i)=>new QRCode(document.getElementById('qr'+i),
     {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:200,height:200}));
 }

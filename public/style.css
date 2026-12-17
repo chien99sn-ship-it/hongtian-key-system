@@ -45,6 +45,7 @@ small{color:#344054;font-size:16px;font-weight:600}
 @media print{body{background:#fff}.bg,header,.no-print{display:none}.card{background:#fff;border:0;box-shadow:none;backdrop-filter:none}
 @page{size:A4;margin:10mm}
 .label-sheet{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+#sheetUnprinted{display:grid}
 .label-card{width:auto;max-width:none;margin:0;border:1.5px dashed #999;box-shadow:none;break-inside:avoid;padding:5mm}}
 .label-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 
