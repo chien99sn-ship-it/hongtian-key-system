@@ -52,12 +52,12 @@ async function borrowPage(code){
     try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
     try{localStorage.setItem('borrower',JSON.stringify({name:nameEl(),phone:phone.value,store:document.getElementById('store').value}))}catch(e){}
-    app.innerHTML='<div class="card" style="text-align:center"><img src="/cheer.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🎉 祝你成交</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="borrowPage(\''+code+'\')">完成</button></div>';window.scrollTo(0,0)}
+    app.innerHTML='<div class="card" style="text-align:center"><img src="/cheer.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🎉 祝你成交</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="closePage()">完成</button></div>';window.scrollTo(0,0)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
   const rb=document.getElementById('returnBtn');
   if(rb)rb.onclick=async()=>{try{await post('/api/return-request',{code});
-    app.innerHTML='<div class="card" style="text-align:center"><img src="/thanks.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🙏 謝謝帶看</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">收斡不斷！</p><p style="font-size:20px;font-weight:800">已申請歸還，請交給店內人員確認。</p><button onclick="borrowPage(\''+code+'\')">完成</button></div>';window.scrollTo(0,0)}
+    app.innerHTML='<div class="card" style="text-align:center"><img src="/thanks.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🙏 謝謝帶看</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">收斡不斷！</p><p style="font-size:20px;font-weight:800">已申請歸還，請交給店內人員確認。</p><button onclick="closePage()">完成</button></div>';window.scrollTo(0,0)}
     catch(e){alert(e.message)}};
 }
 
@@ -296,6 +296,7 @@ function copyProperty(code){const p=(window._state.properties||[]).find(x=>x.cod
   set('address',p.address);set('agent',p.agent);set('price',p.price);set('keyCount',p.keyCount||1);
   document.getElementById('addBox').scrollIntoView({behavior:'smooth'});
   alert('已帶入舊物件資料，改編號後儲存即可')}
+function closePage(){if(window.liff&&liff.closeWindow)liff.closeWindow();else window.close();setTimeout(()=>{location.href='/'},300)}
 function toggleMore(code){const b=document.getElementById('more_'+code);b.style.display=b.style.display==='none'?'block':'none'}
 function toggleAdd(){const b=document.getElementById('addBox');
   b.innerHTML=b.innerHTML?'':`<div class="card"><h3>新增物件</h3>${propForm(null,'add')}</div>`}
