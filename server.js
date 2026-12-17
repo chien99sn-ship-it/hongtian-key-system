@@ -24,7 +24,7 @@ return recs[recs.length-1]||null;
 }
 async function linePush(text,agentId){
 const token=db.settings.lineToken; if(!token)return;
-const targets=[...new Set([db.settings.secretaryId,agentId].filter(Boolean))];
+const targets=[...new Set([agentId].filter(Boolean))]; // 不通知秘書，只通知承辦人，省 LINE 推播額度
 for(const to of targets){db.settings.lineCount=(db.settings.lineCount||0)+1;db.settings.lineMonth=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);
 try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'text',text}]})})}catch(e){console.error('LINE push failed',e.message)}
 }
@@ -39,7 +39,6 @@ if(event==='borrow'){
 const sec=(db.lineContacts||[]).find(c=>c.id===db.settings.secretaryId);
 const agentC=(db.lineContacts||[]).find(c=>c.id===p.agentLineId);
 if(agentC&&agentC.role!=='主管')linePushAgentOnly(text,p.agentLineId);
-if(db.settings.secretaryId&&db.settings.secretaryId!==p.agentLineId&&!(sec&&sec.role==='主管'))linePushAgentOnly(text,db.settings.secretaryId);
 }else if(event!=='return_req')linePush(text,p.agentLineId);
 }
 function notifyBorrow(p,recs){
@@ -49,14 +48,13 @@ const text=`🔑 ${items}借出\n物件：${p.code} ${p.address}\n承辦人：${
 const sec=(db.lineContacts||[]).find(c=>c.id===db.settings.secretaryId);
 const agentC=(db.lineContacts||[]).find(c=>c.id===p.agentLineId);
 if(p.agentLineId&&!(agentC&&agentC.role==='主管'))linePushAgentOnly(text,p.agentLineId);
-if(db.settings.secretaryId&&db.settings.secretaryId!==p.agentLineId&&!(sec&&sec.role==='主管'))linePushAgentOnly(text,db.settings.secretaryId);
 }
 // overdue + expiring check: run at startup, then hourly
 function periodicCheck(){
 const now=Date.now(),hrs=db.settings.overdueHours||10;
 for(const r of db.records){
 if(r.status==='借出中'&&!r.warn8Notified&&now-new Date(r.borrowedAt)>8*3600e3){
-r.warn8Notified=true;const p=db.properties.find(x=>x.code===r.code);if(p)linePush(`⏰ 借出已超過 8 小時\n物件：${p.code} ${p.address}\n借用人：${r.name}（${r.store}）${r.phone}\n請秘書先打電話提醒歸還。`,null);
+r.warn8Notified=true;const p=db.properties.find(x=>x.code===r.code);if(p)linePush(`⏰ 借出已超過 8 小時\n物件：${p.code} ${p.address}\n借用人：${r.name}（${r.store}）${r.phone}\n請打電話提醒歸還。`,p.agentLineId);
 }
 if(r.status==='借出中'&&!r.overdueNotified&&now-new Date(r.borrowedAt)>hrs*3600e3){
 r.overdueNotified=true;const p=db.properties.find(x=>x.code===r.code);if(p)notify('overdue',p,r);
@@ -74,7 +72,7 @@ if(!p.expiryNotifiedDays.includes(mark+':'+p.commissionEnd)){
 for(const m of [7,3,0])if(m>=mark&&!p.expiryNotifiedDays.includes(m+':'+p.commissionEnd))p.expiryNotifiedDays.push(m+':'+p.commissionEnd);
 const when=daysLeft===0?'今天到期':daysLeft+'天後到期';
 const text=`委託即將到期（${when}）\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n委託期限：${p.commissionEnd}\n\n請確認委託狀態，回覆例如：\n「${p.address} 委託延期到2027-12-31」\n「${p.address} 屋主收回」\n回覆會先送秘書審核。`;
-if(p.agentLineId&&p.agentLineId!==db.settings.secretaryId)linePushAgentOnly(text,p.agentLineId);
+if(p.agentLineId)linePushAgentOnly(text,p.agentLineId);
 linePush(text,null);
 }}
 if(t<=now&&p.status!=='已過期'){p.status='已過期'}
