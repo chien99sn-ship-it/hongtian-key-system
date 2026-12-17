@@ -36,6 +36,21 @@ async function linePush(text,agentId){
 if(agentId)await pushOne(text,agentId);
 }
 async function linePushAgentOnly(text,to){await pushOne(text,to)}
+function ownerReport(p){
+const recs=db.records.filter(r=>r.code===p.code&&r.itemType==='key');
+const week=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<7*86400e3);
+const month=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<30*86400e3);
+const last=recs[recs.length-1];
+const fb=recs.filter(r=>r.feedback).slice(-3).reverse();
+const heat=week.length>=3?'🔥 本週熱門':week.length>=1?'本週有人帶看':'本週尚無帶看';
+return '您好，跟您回報「'+p.address+'」帶看狀況：\n'
++'・本週帶看：'+week.length+' 組（'+heat+'）\n'
++'・近 30 天帶看：'+month.length+' 組\n'
++'・累計帶看：'+recs.length+' 組\n'
++(last?'・最近一次帶看：'+new Date(last.borrowedAt).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'})+'\n':'・目前尚無帶看紀錄\n')
++(fb.length?'・同業回饋：'+fb.map(r=>r.feedback).join('、')+'\n':'')
++(week.length===0?'・建議：近期帶看較少，可考慮調整價格或加強曝光，我再跟您討論。\n':'・目前持續有買方來看，我會繼續追蹤回饋。\n')
++'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產吉安和平加盟店 '+(p.agent||'');}
 function mapLink(p){const q=(p.address||'').includes('花蓮')?p.address:'花蓮縣 '+(p.address||'');return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)}
 function agentContact(p){return (db.lineContacts||[]).find(c=>c.id===p.agentLineId)||(db.lineContacts||[]).find(c=>c.name&&p.agent&&c.name===p.agent)||null}
 async function notifyAgent(p,text,opts={}){
@@ -143,7 +158,7 @@ const ambiguous=propMatches.length>1;
 
 if(/^(指令|說明|幫助|help)$/i.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'指令說明只有內部人員可以使用，請先綁定並設定身分。');
-else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・查借用人 王小明、查地址 大馬\n・我的待審核、本月統計、上月統計、今日彙總\n・大馬路100號 承辦改王小明（主管／秘書直接改，業務送審核）\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調');
+else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・屋主回報 大馬路100號：產生回報屋主文字\n・本週回報：自己物件本週帶看彙總\n・久未帶看：14天沒人帶看的物件\n・查借用人 王小明、查地址 大馬\n・我的待審核、本月統計、上月統計、今日彙總\n・大馬路100號 承辦改王小明（主管／秘書直接改，業務送審核）\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調');
 }
 else if(/^(待確認|待確認歸還|待審核|排行|借閱排行)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
@@ -180,9 +195,28 @@ await lineReply(ev.replyToken,'已送秘書審核\n物件：'+prop.address+'\n�
 }
 }
 
-else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出|我的待審核|本月統計|上月統計|今日彙總|每日彙總)$/.test(text)||/^(查借用人|查地址)\s*/.test(text)){
+else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出|我的待審核|本月統計|上月統計|今日彙總|每日彙總|本週回報|久未帶看)$/||/^屋主回報\s*/.test(text).test(text)||/^(查借用人|查地址)\s*/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
-else if(text==='今日彙總'||text==='每日彙總'){
+else if(/^屋主回報\s*/.test(text)){
+const q=text.replace(/^屋主回報\s*/,'').trim();
+const matches=db.properties.filter(p=>p.code===q||p.address.includes(q));
+if(!q||!matches.length)await lineReply(ev.replyToken,'找不到物件，請打「屋主回報 地址或編號」，例如：屋主回報 大馬路100號');
+else if(matches.length>1&&!matches.some(p=>p.code===q))await lineReply(ev.replyToken,'找到多個物件，請用編號：\n'+matches.slice(0,5).map(p=>'・屋主回報 '+p.code+'（'+p.address+'）').join('\n'));
+else await lineReply(ev.replyToken,ownerReport(matches.find(p=>p.code===q)||matches[0]));
+}else if(text==='本週回報'){
+const mine=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(p.agentLineId===id||(sender.name&&p.agent===sender.name)));
+const list=(mine.length?mine:db.properties.filter(p=>['委託中','已延期'].includes(p.status)));
+await lineReply(ev.replyToken,'📋 本週回報'+(mine.length?'（你承辦 '+list.length+' 件）':'（全部委託中 '+list.length+' 件）')+'\n'+list.slice(0,20).map(p=>{
+const wk=db.records.filter(r=>r.code===p.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length;
+return '・'+p.address+'：本週 '+wk+' 組'+(wk>=3?' 🔥':wk===0?'（久未帶看）':'')}).join('\n')+'\n\n打「屋主回報 地址」產生回報文字。');
+}else if(text==='久未帶看'){
+const list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).map(p=>{
+const recs=db.records.filter(r=>r.code===p.code&&r.itemType==='key');
+const last=recs[recs.length-1];
+const days=last?Math.floor((Date.now()-new Date(last.borrowedAt))/86400e3):999;
+return{p,days,last}}).filter(x=>x.days>=14).sort((a,b)=>b.days-a.days);
+await lineReply(ev.replyToken,list.length?'⚠️ 久未帶看（14天以上，'+list.length+' 件）\n'+list.slice(0,20).map(x=>'・'+x.p.address+'（承辦 '+x.p.agent+'）：'+(x.last?x.days+' 天沒帶看':'從未帶看')).join('\n')+'\n\n建議跟屋主回報、考慮調整價格。':'✅ 目前沒有 14 天以上沒帶看的委託物件。');
+}else if(text==='今日彙總'||text==='每日彙總'){
 const now=Date.now();
 const out=db.records.filter(r=>r.status==='借出中'&&db.properties.some(p=>p.code===r.code));
 const pend=db.records.filter(r=>r.status==='待確認歸還'&&db.properties.some(p=>p.code===r.code));
@@ -370,7 +404,7 @@ return send(res,200,{ok:true,records:recs});}
 if(p==='/api/return-request'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 let done=0;
-for(const t of ['key','doc']){const r=keyState(b.code,t);if(r&&r.status==='借出中'&&(!b.itemType||b.itemType===t)){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString();done++}}
+for(const t of ['key','doc']){const r=keyState(b.code,t);if(r&&r.status==='借出中'&&(!b.itemType||b.itemType===t)){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString();if(b.feedback)r.feedback=String(b.feedback).slice(0,30);done++}}
 if(!done)return send(res,400,{error:'沒有可申請歸還的借出紀錄'});
 save();return send(res,200,{ok:true});}
 if(p==='/api/notify-agent-expired'&&req.method==='POST'){const b=await body(req);
@@ -393,7 +427,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 
 // staff/admin
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
-const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
+const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,weekCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
 settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||''},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員'})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
