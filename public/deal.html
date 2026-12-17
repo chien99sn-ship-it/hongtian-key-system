@@ -13,6 +13,7 @@ header p{margin:6px 0 0;font-size:17px;font-weight:700;color:#7a5a2e}
 main{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;padding:16px;max-width:1400px;margin:0 auto}
 .panel{background:rgba(255,255,255,.82);border:2px solid #e8c98a;border-radius:20px;padding:18px;width:340px;box-shadow:0 10px 30px rgba(140,90,20,.15)}
 .panel label{display:block;font-size:17px;font-weight:800;margin:14px 0 6px}
+.panel select{width:100%;padding:12px 14px;font-size:19px;font-weight:700;border:2px solid #d9b877;border-radius:12px;background:#fff}
 .panel input[type=text]{width:100%;padding:12px 14px;font-size:19px;font-weight:700;border:2px solid #d9b877;border-radius:12px;background:#fff}
 .panel input[type=file]{width:100%;font-size:16px;padding:10px;border:2px dashed #c99b4a;border-radius:12px;background:#fffdf6}
 .panel input[type=range]{width:100%}
@@ -42,6 +43,31 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <input type="text" id="saleName" value="陳妍邑" maxlength="10">
 <label>行銷店名</label>
 <input type="text" id="saleStore" value="永慶吉安和平店" maxlength="12">
+<label>字型風格</label>
+<select id="fontStyle">
+<option value="gold">金字書法（喜慶）</option>
+<option value="bold">霸氣粗黑</option>
+<option value="round">圓體可愛</option>
+<option value="elegant">優雅細明</option>
+<option value="white">白字描邊</option>
+</select>
+<label>整體背景風格</label>
+<select id="bgStyle">
+<option value="red">紅金喜慶</option>
+<option value="blue">藍金質感</option>
+<option value="pink">粉紅浪漫</option>
+<option value="black">黑金高級</option>
+<option value="green">綠金清新</option>
+</select>
+<label>人物風格（照片濾鏡）</label>
+<select id="photoStyle">
+<option value="none">原圖</option>
+<option value="warm">暖金喜慶</option>
+<option value="fresh">明亮清新</option>
+<option value="mono">黑白質感</option>
+<option value="retro">復古懷舊</option>
+<option value="dream">夢幻柔光</option>
+</select>
 <label>照片大小</label>
 <input type="range" id="zoom" min="100" max="220" value="100">
 <p class="hint">照片位置不對：直接在圖上拖曳移動，滑桿調整大小。</p>
@@ -55,27 +81,53 @@ const W=1600,H=1200;
 let img=null,offX=0,offY=0;
 const $=id=>document.getElementById(id);
 const SERIF='"Noto Serif TC","Songti TC","PMingLiU",serif';
+const THEMES={
+red:{bg:['#ffffff','#fff6e3','#f3d9a4'],main:'#ba181b',dark:'#7f0d10',light:'#e5383b',accent:'#e9c46a',store:'#8a1414'},
+blue:{bg:['#ffffff','#eaf2ff','#c9dcf5'],main:'#1d4e89',dark:'#0f2f57',light:'#2f6fb8',accent:'#e9c46a',store:'#173f6e'},
+pink:{bg:['#ffffff','#fff0f5','#fbd3e0'],main:'#d6336c',dark:'#8f1d47',light:'#f06595',accent:'#ffd166',store:'#a61e4d'},
+black:{bg:['#4a4038','#241d16','#0f0c09'],main:'#2b2118',dark:'#120d08',light:'#57452c',accent:'#e9c46a',store:'#f3d9a4'},
+green:{bg:['#ffffff','#eefaf0','#cdeeda'],main:'#1e7a46',dark:'#0f4d2a',light:'#2fa35e',accent:'#e9c46a',store:'#14532d'}};
+const FONTS={
+gold:{family:SERIF,weight:900,mode:'gold'},
+bold:{family:'"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif',weight:900,mode:'gold'},
+round:{family:'"Yuanti TC","PingFang TC","Microsoft JhengHei",sans-serif',weight:700,mode:'soft'},
+elegant:{family:SERIF,weight:600,mode:'elegant'},
+white:{family:'"Noto Sans TC","PingFang TC",sans-serif',weight:900,mode:'white'}};
+const FILTERS={none:'none',warm:'sepia(.35) saturate(1.35) contrast(1.05) brightness(1.03)',
+fresh:'brightness(1.12) saturate(1.15) contrast(.98)',
+mono:'grayscale(1) contrast(1.12)',
+retro:'sepia(.55) contrast(.95) brightness(1.02) saturate(.85)',
+dream:'brightness(1.15) saturate(1.1) contrast(.92) blur(.6px)'};
+function theme(){return THEMES[$('bgStyle').value]||THEMES.red}
+function fontCfg(){return FONTS[$('fontStyle').value]||FONTS.gold}
 
 function goldGrad(y0,y1){const g=ctx.createLinearGradient(0,y0,0,y1);
 g.addColorStop(0,'#fff3b0');g.addColorStop(.35,'#ffd94d');g.addColorStop(.55,'#f5a623');
 g.addColorStop(.75,'#ffe98a');g.addColorStop(1,'#c47f12');return g}
-function redGrad(y0,y1){const g=ctx.createLinearGradient(0,y0,0,y1);
-g.addColorStop(0,'#e5383b');g.addColorStop(.5,'#ba181b');g.addColorStop(1,'#7f0d10');return g}
+function redGrad(y0,y1){const t=theme(),g=ctx.createLinearGradient(0,y0,0,y1);
+g.addColorStop(0,t.light);g.addColorStop(.5,t.main);g.addColorStop(1,t.dark);return g}
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
 ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function goldText(text,x,y,size,align='center'){
+const f=fontCfg();
 ctx.save();ctx.textAlign=align;ctx.textBaseline='middle';
-ctx.font='900 '+size+'px '+SERIF;
-ctx.shadowColor='rgba(90,40,0,.55)';ctx.shadowBlur=6;ctx.shadowOffsetY=5;
-ctx.lineWidth=Math.max(4,size/14);ctx.strokeStyle='#7a4a00';
+ctx.font=f.weight+' '+size+'px '+f.family;
+ctx.shadowColor='rgba(60,30,0,.55)';ctx.shadowBlur=6;ctx.shadowOffsetY=5;
+if(f.mode==='white'){ctx.lineWidth=Math.max(6,size/9);ctx.strokeStyle=theme().dark;
+ctx.strokeText(text,x,y);ctx.fillStyle='#ffffff';ctx.fillText(text,x,y)}
+else if(f.mode==='soft'){ctx.lineWidth=Math.max(5,size/11);ctx.strokeStyle='#ffffff';
+ctx.strokeText(text,x,y);ctx.fillStyle=theme().main;ctx.fillText(text,x,y)}
+else if(f.mode==='elegant'){ctx.lineWidth=Math.max(2,size/30);ctx.strokeStyle='rgba(122,74,0,.8)';
+ctx.strokeText(text,x,y);ctx.fillStyle=goldGrad(y-size/2,y+size/2);ctx.fillText(text,x,y)}
+else{ctx.lineWidth=Math.max(4,size/14);ctx.strokeStyle='#7a4a00';
 ctx.strokeText(text,x,y);
 ctx.fillStyle=goldGrad(y-size/2,y+size/2);ctx.fillText(text,x,y);
 ctx.shadowBlur=0;ctx.shadowOffsetY=0;
 ctx.fillStyle='rgba(255,255,255,.35)';
-ctx.fillText(text,x,y-size*0.06);
+ctx.fillText(text,x,y-size*0.06)}
 ctx.restore()}
-function fitSize(text,maxW,size){ctx.font='900 '+size+'px '+SERIF;
-while(ctx.measureText(text).width>maxW&&size>20){size-=4;ctx.font='900 '+size+'px '+SERIF}return size}
+function fitSize(text,maxW,size){const f=fontCfg();ctx.font=f.weight+' '+size+'px '+f.family;
+while(ctx.measureText(text).width>maxW&&size>20){size-=4;ctx.font=f.weight+' '+size+'px '+f.family}return size}
 function sparkle(x,y,s){ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(255,205,60,.95)';
 ctx.shadowColor='#ffcf4d';ctx.shadowBlur=18;ctx.beginPath();
 ctx.moveTo(0,-s);ctx.quadraticCurveTo(s*.16,-s*.16,s,0);ctx.quadraticCurveTo(s*.16,s*.16,0,s);
@@ -91,7 +143,7 @@ ctx.restore()}
 function silk(corner){
 ctx.save();
 const g=ctx.createLinearGradient(0,0,corner?W:0,300);
-g.addColorStop(0,'#8f0f12');g.addColorStop(.55,'#d42426');g.addColorStop(1,'#f3b13c');
+const t=theme();g.addColorStop(0,t.dark);g.addColorStop(.55,t.main);g.addColorStop(1,'#f3b13c');
 ctx.fillStyle=g;ctx.beginPath();
 if(!corner){ctx.moveTo(0,0);ctx.lineTo(430,0);ctx.bezierCurveTo(300,90,180,150,0,240)}
 else{ctx.moveTo(W,0);ctx.lineTo(W-430,0);ctx.bezierCurveTo(W-300,90,W-180,150,W,240)}
@@ -137,7 +189,7 @@ function draw(){
 ctx.clearRect(0,0,W,H);
 // background
 const bg=ctx.createRadialGradient(W/2,430,120,W/2,560,1050);
-bg.addColorStop(0,'#ffffff');bg.addColorStop(.55,'#fff6e3');bg.addColorStop(1,'#f3d9a4');
+const bt=theme();bg.addColorStop(0,bt.bg[0]);bg.addColorStop(.55,bt.bg[1]);bg.addColorStop(1,bt.bg[2]);
 ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
 silk(0);silk(1);
 // photo
@@ -149,7 +201,8 @@ ctx.save();rr(px,py,pw,ph,24);ctx.clip();
 if(img){const zoom=+$('zoom').value/100;
 const sc=Math.max(pw/img.width,ph/img.height)*zoom;
 const dw=img.width*sc,dh=img.height*sc;
-ctx.drawImage(img,px+(pw-dw)/2+offX,py+(ph-dh)/2+offY,dw,dh)}
+ctx.filter=FILTERS[$('photoStyle').value]||'none';
+ctx.drawImage(img,px+(pw-dw)/2+offX,py+(ph-dh)/2+offY,dw,dh);ctx.filter='none'}
 else{ctx.fillStyle='#f7ead2';ctx.fillRect(px,py,pw,ph);
 ctx.fillStyle='#9a7434';ctx.textAlign='center';ctx.font='900 54px '+SERIF;
 ctx.fillText('請上傳成交照片',W/2,py+ph/2-20);
@@ -159,7 +212,7 @@ ctx.restore();
 goldText('賀',118,104,168);
 laurel(468,116,1);laurel(1132,116,-1);
 goldText('成交',W/2,116,178);
-ctx.save();ctx.textAlign='center';ctx.fillStyle='#8a1414';
+ctx.save();ctx.textAlign='center';ctx.fillStyle=theme().store;
 ctx.font='900 44px '+SERIF;ctx.fillText('永慶不動產 花蓮吉安和平加盟店',W/2,238);ctx.restore();
 // side boxes
 sideBox(28,'開發',$('devStore').value||'永慶吉安和平店',$('devName').value||'業務');
@@ -169,7 +222,7 @@ sideBox(W-358,'行銷',$('saleStore').value||'永慶吉安和平店',$('saleName
 .forEach(([x,y,s])=>sparkle(x,y,s));
 ribbon($('prop').value||'賀成交');
 }
-['prop','devName','devStore','saleName','saleStore','zoom'].forEach(id=>$(id).addEventListener('input',draw));
+['prop','devName','devStore','saleName','saleStore','zoom','fontStyle','bgStyle','photoStyle'].forEach(id=>$(id).addEventListener('input',draw));
 $('photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
 const im=new Image();im.onload=()=>{img=im;offX=0;offY=0;$('zoom').value=100;draw()};
 im.src=URL.createObjectURL(f)});
