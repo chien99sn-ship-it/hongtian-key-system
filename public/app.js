@@ -148,7 +148,7 @@ function showTab(t,elOverride){
     const st=(od(p.keyRecord)||od(p.docRecord))?'overdue':(p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還')?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     return f==='all'||(f==='expiring'?exp:f==='out'?(st==='out'||st==='overdue'):st===f)}).length;
-    el.innerHTML=`<div style="position:sticky;top:64px;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
+    el.innerHTML=`<div style="position:sticky;top:70px;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
     <div class="tabs">
     <select id="agentFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
     <option value="">全部承辦人</option>
