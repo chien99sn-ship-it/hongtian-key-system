@@ -248,6 +248,9 @@ db.reviews.unshift({id:'rv'+Date.now(),code:prop.code,address:prop.address,agent
 type:'過期外借通報（'+b.name+'／'+b.store+'／'+b.phone+'）',text:'有人要外借過期物件：'+b.name+'（'+b.store+'）'+b.phone,
 proposed:{},status:'待審核',createdAt:new Date().toISOString()});save();
 return send(res,200,{ok:true,agentNotified:!!prop.agentLineId});}
+if(p==='/api/borrower-by-name'&&req.method==='GET'){const name=(u.searchParams.get('name')||'').trim();
+const r=[...db.records].reverse().find(x=>x.name===name);
+return send(res,200,r?{phone:r.phone,store:r.store}:{});}
 if(p==='/api/borrower-lookup'){const phone=u.query.phone;const r=[...db.records].reverse().find(x=>x.phone===phone);
 return send(res,200,r?{name:r.name,store:r.store}:{});}
 
