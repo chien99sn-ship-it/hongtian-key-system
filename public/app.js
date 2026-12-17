@@ -56,7 +56,9 @@ async function borrowPage(code){
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
   const rb=document.getElementById('returnBtn');
-  if(rb)rb.onclick=async()=>{try{await post('/api/return-request',{code});alert('已申請歸還，請交給店內人員確認');borrowPage(code)}catch(e){alert(e.message)}};
+  if(rb)rb.onclick=async()=>{try{await post('/api/return-request',{code});
+    app.innerHTML='<div class="card" style="text-align:center"><img src="/thanks.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🙏 謝謝帶看</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">收斡不斷！</p><p style="font-size:20px;font-weight:800">已申請歸還，請交給店內人員確認。</p><button onclick="borrowPage(\''+code+'\')">完成</button></div>';window.scrollTo(0,0)}
+    catch(e){alert(e.message)}};
 }
 
 // ---------- admin ----------
