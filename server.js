@@ -24,11 +24,11 @@ return recs[recs.length-1]||null;
 async function linePush(text,agentId){
 const token=db.settings.lineToken; if(!token)return;
 const targets=[...new Set([db.settings.secretaryId,agentId].filter(Boolean))];
-for(const to of targets){
+for(const to of targets){db.settings.lineCount=(db.settings.lineCount||0)+1;db.settings.lineMonth=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);
 try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'text',text}]})})}catch(e){console.error('LINE push failed',e.message)}
 }
 }
-async function linePushAgentOnly(text,to){const token=db.settings.lineToken;if(!token||!to)return;
+async function linePushAgentOnly(text,to){const token=db.settings.lineToken;if(!token||!to)return;db.settings.lineCount=(db.settings.lineCount||0)+1;db.settings.lineMonth=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);
 try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'text',text}]})})}catch(e){console.error('LINE push failed',e.message)}}
 function notify(event,p,rec){
 const item=rec?(rec.itemType==='doc'?'產調':'鑰匙'):'';
@@ -82,6 +82,13 @@ if(p.agentLineId)linePushAgentOnly(text,p.agentLineId);else linePush(text,null);
 }
 }
 }
+const twNow=new Date(now).toLocaleString('en-CA',{timeZone:'Asia/Taipei',hour12:false});
+const twDate=twNow.slice(0,10),twHour=Number(twNow.slice(12,14));
+if(twHour>=9&&db.settings.lastDigest!==twDate){db.settings.lastDigest=twDate;
+const out=db.records.filter(r=>r.status==='借出中').length;
+const pend=db.records.filter(r=>r.status==='待確認歸還').length;
+const exp7=db.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)<7*86400e3&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)>0).length;
+linePush(`☀️ 每日彙總 ${twDate}\n借出未還：${out} 件\n待確認歸還：${pend} 件\n委託 7 天內到期：${exp7} 件`,null);}
 save();
 }
 periodicCheck();setInterval(periodicCheck,3600e3);
@@ -206,7 +213,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc')}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員'})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核')});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員'})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核')});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=b.confirmedBy||'';save();
