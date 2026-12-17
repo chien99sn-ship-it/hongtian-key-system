@@ -103,6 +103,7 @@ async function homeInner(){
   </div>`:''}
   <div class="tabs no-print">
     <button onclick="showTab('cabinet')">鑰匙櫃</button>
+    <button onclick="showTab('outlist')">🔑 鑰匙在誰身上</button>
     <button onclick="showTab('pending')">待確認歸還</button>
     <button onclick="showTab('reviews')">待審核</button>
     <button onclick="showTab('records')">借還紀錄</button>
@@ -148,6 +149,21 @@ function showTab(t){
     </div>
     <div id="addBox"></div>
     <div class="grid" id="cabinetGrid">${s.properties.map(p=>cabinetCard(p)).join('')||'<div class="card">尚無物件，點上方「新增物件」開始。</div>'}</div>`;
+  }
+  if(t==='outlist'){
+    const codes=new Set(s.properties.map(p=>p.code));
+    const list=s.records.filter(r=>codes.has(r.code)&&(r.status==='借出中'||r.status==='待確認歸還'))
+      .sort((x,y)=>new Date(x.borrowedAt)-new Date(y.borrowedAt));
+    el.innerHTML='<div class="card"><h3>🔑 鑰匙／產調在誰身上（'+list.length+' 件）</h3></div>'+
+    (list.length?list.map(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
+      const hrs=(Date.now()-new Date(r.borrowedAt))/3600e3,over=r.status==='借出中'&&hrs>10;
+      const dur=hrs<1?Math.max(1,Math.round(hrs*60))+' 分鐘':hrs.toFixed(1).replace(/\.0$/,'')+' 小時';
+      const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.address||'').includes('花蓮')?p.address:'花蓮縣 '+(p.address||''));
+      return `<div class="card" style="${over?'border:3px solid #e03131':''}"><h3>${esc(r.code)} ${r.itemType==='doc'?'產調':'鑰匙'} <span class="badge ${over?'over':'out'}">${r.status}${over?'・逾時':''}</span></h3>
+      <p>${esc(p.address||'')}<br>承辦人：${esc(p.agent||'')}<br><b style="font-size:20px">在 ${esc(r.name)}（${esc(r.store)}）身上</b><br>電話：${esc(r.phone)}<br>借出：${new Date(r.borrowedAt).toLocaleString('zh-TW')}（已 ${dur}）</p>
+      <button class="ghost" onclick="location.href='tel:${esc(r.phone)}'">📞 打給借用人</button>
+      <button class="ghost" onclick="window.open('${map}','_blank')">🗺️ 物件地圖</button></div>`}).join('')
+      :'<div class="card">目前沒有借出中的鑰匙或產調，全部在店內。</div>');
   }
   if(t==='pending'){
     const list=s.records.filter(r=>r.status==='待確認歸還');
