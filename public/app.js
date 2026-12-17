@@ -129,6 +129,10 @@ function showTab(t){
     return f==='all'||(f==='expiring'?exp:f==='out'?(st==='out'||st==='overdue'):st===f)}).length;
     el.innerHTML=`<div style="position:sticky;top:0;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
     <div class="tabs">
+    <select id="agentFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
+    <option value="">全部承辦人</option>
+    ${[...new Set(s.properties.map(p=>p.agent).filter(Boolean))].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
+    </select>
     <button class="ghost" onclick="setFilter('all')">全部 ${_cnt('all')}</button>
     <button class="ghost" onclick="setFilter('in')">在店內 ${_cnt('in')}</button>
     <button class="ghost" onclick="setFilter('out')">借出中 ${_cnt('out')}</button>
@@ -221,7 +225,7 @@ function showTab(t){
 function cabinetCard(p){
   const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
   const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
-  return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-text="${esc(p.code+p.address+p.agent)}">
+  return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-agent="${esc(p.agent)}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${p.qrPrinted?'<span class="badge ok">QR已列印</span>':'<span class="badge over">QR未列印</span>'}${p.keyReturned?'<span class="badge ok">鑰匙已交還</span>':''}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}${p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
   <p>鑰匙（共 ${p.keyCount||1} 把${p.keyRecord?'，借出 1 把，剩 '+Math.max(0,(p.keyCount||1)-1)+' 把':''}）${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
@@ -249,8 +253,9 @@ let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
 function statGo(f){showTab('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
+  const af=document.getElementById('agentFilter');const agent=af?af.value:'';
   document.querySelectorAll('.prop-card').forEach(c=>{
-    const okQ=c.dataset.text.includes(q);
+    const okQ=c.dataset.text.includes(q)&&(!agent||c.dataset.agent===agent);
     const okF=_filter==='all'||(_filter==='expiring'?c.dataset.exp==='1':_filter==='out'?(c.dataset.state==='out'||c.dataset.state==='overdue'):c.dataset.state===_filter);
     c.style.display=okQ&&okF?'':'none'})}
 function filterRecords(){const q=document.getElementById('rq').value;
@@ -373,7 +378,7 @@ async function bookPage(){
   app.innerHTML=`<div class="card"><h2>弘天團隊 鑰匙預約</h2>
   <p style="font-weight:800;font-size:19px">出門前先查鑰匙在不在店內、哪個時段有人預約，避免白跑。</p>
   <input id="bq" placeholder="搜尋地址 / 編號 / 承辦人" oninput="filterBook()"></div>
-  <div id="bookList">${d.properties.map(p=>`<div class="card book-card" data-text="${esc(p.code+p.address+p.agent)}">
+  <div id="bookList">${d.properties.map(p=>`<div class="card book-card" data-agent="${esc(p.agent)}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} ${p.expired?'<span class="badge over">委託過期</span>':p.keyOut?'<span class="badge out">鑰匙已借出</span>':p.keyInStore?'<span class="badge ok">鑰匙在店內</span>':'<span class="badge over">鑰匙未在店內</span>'}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}</p>
   ${(p.reservations||[]).map(r=>`<p style="font-weight:800;color:#b26a00">📅 已預約：${esc(r.when)} ${esc(r.by)}</p>`).join('')}
