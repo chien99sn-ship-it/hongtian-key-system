@@ -58,7 +58,7 @@ async function homeInner(){
     <label>店內人員 PIN</label><input id="sp" type="password">
     <button id="setupBtn">設定完成</button></div>`;
     document.getElementById('setupBtn').onclick=async()=>{await post('/api/setup',{adminPin:ap.value,staffPin:sp.value});home()};return}
-  if(!token){app.innerHTML=`<div class="card"><h2>店內登入</h2><label>姓名（個人帳號才填）</label><input id="loginName" value="${esc(localStorage.getItem('loginName')||'')}" placeholder="例：子茜"><label>PIN</label><input id="pin" type="password">
+  if(!token){app.innerHTML=`<div class="card"><h2>店內登入</h2><input id="loginName" type="hidden" value=""><label>PIN</label><input id="pin" type="password">
     <button id="loginBtn">登入</button><p>借鑰匙的人不用登入，直接掃鑰匙上的 QR Code。</p></div>`;
     document.getElementById('loginBtn').onclick=async()=>{try{const d=await post('/api/login',{name:document.getElementById('loginName').value.trim(),pin:pin.value});localStorage.setItem('loginName',d.name||'');localStorage.setItem('confirmer',d.name||'');
       token=d.token;role=d.role;localStorage.setItem('token',token);localStorage.setItem('role',role);home()}catch(e){alert(e.message)}};return}
@@ -201,15 +201,9 @@ function showTab(t){
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
     <p>借出、確認歸還、逾時、委託到期會通知秘書與該物件承辦人（主管借出不通知；申請歸還不通知，秘書在後台確認）。</p></div>
-    <div class="card"><h3>個人帳號管理</h3>
-    <p>每位秘書/人員一個帳號（姓名＋PIN），多台設備可同時登入，處理紀錄會顯示是誰做的。</p>
-    <label>姓名</label><input id="u_name"><label>PIN</label><input id="u_pin" type="password">
-    <label>權限</label><select id="u_role"><option value="staff">店內人員</option><option value="admin">管理員</option></select>
-    <button onclick="saveUser()">新增/更新帳號</button>
-    <div id="userList"></div></div>
     <div class="card"><h3>處理紀錄</h3>
     ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div>`;
-    loadLineContacts();loadUsers();
+    loadLineContacts();
   }
 }
 function cabinetCard(p){
@@ -232,6 +226,7 @@ function cabinetCard(p){
   ${role==='admin'?`<button class="ghost" onclick="toggleEdit('${esc(p.code)}')">編輯</button>`:''}
   </div>
   <div class="btnrow">
+  ${role==='admin'?`<button class="ghost" onclick="copyProperty('${esc(p.code)}')">複製物件</button>`:''}
   </div>
   ${['已成交','委託結束'].includes(p.status)&&!p.keyReturned?`<button onclick="keyReturned('${esc(p.code)}')">🏠 鑰匙已交還屋主</button>`:''}
   ${role==='admin'?`<div style="text-align:center"><button class="danger small" onclick="deleteProperty('${esc(p.code)}')">刪除物件</button></div>`:''}
@@ -279,6 +274,11 @@ async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))r
 async function toggleLost(code,lost){if(!confirm(lost?'確定登記鑰匙遺失？會通知秘書與承辦補打。':'確定鑰匙已補打完成？'))return;
   try{await post('/api/key-lost',{code,lost});home()}catch(e){alert(e.message)}}
 async function cancelReserve(code,id){try{await post('/api/reserve',{code,cancel:true,id});home()}catch(e){alert(e.message)}}
+function copyProperty(code){const p=(window._state.properties||[]).find(x=>x.code===code);if(!p)return;
+  toggleAdd();const set=(id,v)=>{const e=document.getElementById('add_'+id);if(e)e.value=v||''};
+  set('address',p.address);set('agent',p.agent);set('price',p.price);set('keyCount',p.keyCount||1);
+  document.getElementById('addBox').scrollIntoView({behavior:'smooth'});
+  alert('已帶入舊物件資料，改編號後儲存即可')}
 function toggleMore(code){const b=document.getElementById('more_'+code);b.style.display=b.style.display==='none'?'block':'none'}
 function toggleAdd(){const b=document.getElementById('addBox');
   b.innerHTML=b.innerHTML?'':`<div class="card"><h3>新增物件</h3>${propForm(null,'add')}</div>`}
@@ -401,7 +401,6 @@ async function labelsPage(){
 const path=location.pathname;
 if(path.startsWith('/borrow/'))borrowPage(decodeURIComponent(path.slice(8)));
 else if(path==='/labels')labelsPage();
-else if(path==='/book')bookPage();
 else home();
 
 async function home(){try{await homeInner()}catch(e){localStorage.removeItem('token');localStorage.removeItem('role');token='';role='';try{await homeInner()}catch(e2){app.innerHTML='<div class="card">載入失敗，請重新整理頁面。</div>'}}}
