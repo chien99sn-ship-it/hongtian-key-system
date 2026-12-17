@@ -37,8 +37,6 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <input type="text" id="title" placeholder="例：賀成交" maxlength="6">
 <label>物件名稱（底部大字）</label>
 <input type="text" id="prop" placeholder="例：富裕別墅" maxlength="12">
-<label>成交日期（可不填）</label>
-<input type="text" id="dealDate" placeholder="例：2026.12.18" maxlength="14">
 <label>開發／行銷顯示</label>
 <select id="sideMode">
 <option value="both">開發＋行銷都顯示</option>
@@ -64,10 +62,10 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 </select>
 <label>模板／背景風格</label>
 <select id="bgStyle">
-<option value="tpl1">紅金經典（質感模板）</option>
-<option value="tpl2">黑金高級（質感模板）</option>
-<option value="tpl3">紅金城市（質感模板）</option>
-<option value="tpl4">帥氣卡通（質感模板）</option>
+<option value="tpl1">紅金經典・圖二效果</option>
+<option value="tpl2">黑金高級・圖二效果</option>
+<option value="tpl3">紅金城市・圖二效果</option>
+<option value="tpl4">帥氣卡通・圖二效果</option>
 <option value="tpl5">粉紅浪漫（質感模板）</option>
 <option value="tpl6">藍金質感（質感模板）</option>
 <option value="tpl7">紫金奢華（質感模板）</option>
@@ -320,14 +318,14 @@ sparkle(cx-120*sc,cy-70*sc,22*sc);sparkle(cx+118*sc,cy+40*sc,17*sc);
 
 
 const TEMPLATES={
-tpl1:{src:'/tpl1.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'light',ribbonText:'gold'},
-tpl2:{src:'/tpl2.webp',photo:[368,438,864,566],left:[42,386,272,420],right:[1286,386,272,420],ribbon:[470,1048,660,92],plaque:'dark',ribbonText:'darkred'},
-tpl3:{src:'/tpl3.webp',photo:[340,276,920,700],left:[44,452,252,300],right:[1304,452,252,300],ribbon:[470,1018,660,96],plaque:'red',ribbonText:'gold'},
-tpl4:{src:'/tpl4.webp',photo:[330,424,940,486],left:[92,1048,560,118],right:[948,1048,560,118],ribbon:[300,918,860,96],plaque:'bottom',ribbonText:'darkred'},
-tpl5:{src:'/tpl5.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'light',ribbonText:'gold'},
-tpl6:{src:'/tpl6.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'darkred'},
-tpl7:{src:'/tpl7.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'gold'},
-tpl8:{src:'/tpl8.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'darkred'}};
+tpl1:{src:'/frame1.png',photo:[405,330,790,688],left:[36,408,224,372],right:[1340,408,224,372],ribbon:[450,1018,700,118],plaque:'light',ribbonText:'gold'},
+tpl2:{src:'/frame2.png',photo:[368,438,864,566],left:[52,522,176,268],right:[1372,522,176,268],ribbon:[310,1046,560,104],plaque:'dark',ribbonText:'darkred'},
+tpl3:{src:'/frame3.png',photo:[340,276,920,700],left:[16,578,232,148],right:[1352,578,232,148],ribbon:[450,1052,700,110],plaque:'red',ribbonText:'gold'},
+tpl4:{src:'/frame4.png',photo:[330,424,940,486],left:[236,1064,186,112],right:[1404,1064,186,112],ribbon:[540,936,640,104],plaque:'bottom',ribbonText:'darkred'},
+tpl5:{src:'/tpl5o.png',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'light',ribbonText:'gold'},
+tpl6:{src:'/tpl6o.png',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'darkred'},
+tpl7:{src:'/tpl7o.png',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'gold'},
+tpl8:{src:'/tpl8o.png',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'darkred'}};
 const tplImgs={};
 Object.entries(TEMPLATES).forEach(([k,t])=>{const im=new Image();im.onload=()=>draw();im.src=t.src;tplImgs[k]=im});
 function plaqueText(box,title,store,name,mode){
@@ -352,17 +350,11 @@ if(name)goldText(name,cx,y+h*0.80,fitSize(name,w-36,62));
 ctx.restore()}
 function drawTemplate(t,forExport){
 ctx.clearRect(0,0,W,H);
-const bg=tplImgs[$('bgStyle').value];
-if(bg&&bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);
-else{ctx.fillStyle='#7f0d10';ctx.fillRect(0,0,W,H);
-ctx.fillStyle='#ffe9bd';ctx.textAlign='center';ctx.font='900 48px '+SERIF;
-ctx.fillText('模板載入中…',W/2,H/2)}
-const[px,py,pw,ph]=t.photo;
-ctx.save();rr(px,py,pw,ph,26);ctx.clip();
+// 照片滿版當背景（圖一原圖），模板框疊上去變圖二效果
 if(img){const zoom=+$('zoom').value/100;
-const sc=Math.max(pw/img.width,ph/img.height)*zoom;
+const sc=Math.max(W/img.width,H/img.height)*zoom;
 const dw=img.width*sc,dh=img.height*sc;
-const dx=px+(pw-dw)/2+offX,dy=py+(ph-dh)/2+offY;
+const dx=(W-dw)/2+offX,dy=(H-dh)/2+offY;
 const bv=+$('beauty').value/100;
 ctx.filter='brightness('+(1+bv*0.16)+') saturate('+(1+bv*0.18)+') contrast('+(1-bv*0.05)+')';
 ctx.drawImage(img,dx,dy,dw,dh);ctx.filter='none';
@@ -370,13 +362,15 @@ if(bv>0){ctx.save();ctx.globalAlpha=bv*0.5;
 ctx.filter='blur(8px) brightness(1.14) saturate(1.10)';
 ctx.drawImage(img,dx,dy,dw,dh);ctx.restore();ctx.filter='none';
 ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=bv*0.28;
-const glow=ctx.createRadialGradient(px+pw/2,py+ph*0.38,60,px+pw/2,py+ph*0.45,pw*0.72);
+const glow=ctx.createRadialGradient(W/2,H*0.38,60,W/2,H*0.45,W*0.72);
 glow.addColorStop(0,'rgba(255,244,214,1)');glow.addColorStop(1,'rgba(255,244,214,0)');
-ctx.fillStyle=glow;ctx.fillRect(px,py,pw,ph);ctx.restore()}}
-else{ctx.fillStyle='rgba(255,248,236,.92)';ctx.fillRect(px,py,pw,ph);
-ctx.fillStyle='#9a7434';ctx.textAlign='center';ctx.font='900 52px '+SERIF;
-ctx.fillText('請上傳成交照片',px+pw/2,py+ph/2)}
-ctx.restore();
+ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);ctx.restore()}}
+else{ctx.fillStyle='#fff6e3';ctx.fillRect(0,0,W,H)}
+const bg=tplImgs[$('bgStyle').value];
+if(bg&&bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);
+if(!img){ctx.fillStyle='#9a7434';ctx.textAlign='center';ctx.font='900 52px '+SERIF;
+ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=12;
+ctx.fillText('請上傳成交照片',W/2,H/2);ctx.shadowBlur=0}
 const sm=$('sideMode').value;
 if(sm==='both'||sm==='dev')plaqueText(t.left,'開發',$('devStore').value,$('devName').value,t.plaque);
 if(sm==='both'||sm==='sale')plaqueText(t.right,'行銷',$('saleStore').value,$('saleName').value,t.plaque);
@@ -388,9 +382,6 @@ ctx.font='900 '+fitSize($('prop').value,rw-60,92)+'px '+fontCfg().family;
 ctx.shadowColor='rgba(255,255,255,.6)';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
 ctx.fillStyle='#8f0f12';ctx.fillText($('prop').value,rx+rw/2,ry+rh/2);ctx.restore()}
 else goldText($('prop').value,rx+rw/2,ry+rh/2,fitSize($('prop').value,rw-60,92))}
-if($('dealDate').value){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
-ctx.font='900 34px '+SERIF;ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=6;
-ctx.fillStyle='#ffe9bd';ctx.fillText('📅 '+$('dealDate').value,W/2,ry-26);ctx.restore()}
 }
 
 function draw(forExport){
@@ -449,14 +440,9 @@ if(fill==='right'||fill==='both')chibi(W-185,815,fsc,$('fillStyleR').value,true,
 // sparkles
 [[70,700,34],[120,820,24],[1530,700,34],[1480,820,24],[330,190,20],[1270,190,20],[90,960,26],[1510,960,26]]
 .forEach(([x,y,s])=>sparkle(x,y,s));
-if($('dealDate').value){ctx.save();rr(W/2-170,952,340,52,26);
-ctx.fillStyle='rgba(255,253,244,.94)';ctx.fill();
-ctx.lineWidth=4;ctx.strokeStyle=goldGrad(952,1004);ctx.stroke();
-ctx.fillStyle=theme().store;ctx.textAlign='center';ctx.textBaseline='middle';
-ctx.font='900 32px '+SERIF;ctx.fillText('📅 '+$('dealDate').value,W/2,979);ctx.restore()}
 ribbon($('prop').value);
 }
-const FIELDS=['title','prop','dealDate','sideMode','devName','devStore','saleName','saleStore','fontStyle','bgStyle','fillSide','artStyle','fillStyleL','fillStyleR'];
+const FIELDS=['title','prop','sideMode','devName','devStore','saleName','saleStore','fontStyle','bgStyle','fillSide','artStyle','fillStyleL','fillStyleR'];
 try{const saved=JSON.parse(localStorage.getItem('dealPoster2')||'{}');
 FIELDS.forEach(id=>{if(saved[id]!==undefined)$(id).value=saved[id]})}catch(e){}
 [...FIELDS,'zoom','fillSize','beauty'].forEach(id=>$(id).addEventListener('input',()=>{
