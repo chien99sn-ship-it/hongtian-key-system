@@ -316,6 +316,10 @@ async function lineTest(){try{await post('/api/line-test',{});alert('測試通�
 // ---------- labels ----------
 async function printUnprinted(){window.print();
   if(window._unprintedCodes&&window._unprintedCodes.length){try{await post('/api/qr-printed',{codes:window._unprintedCodes,printed:true});setTimeout(()=>labelsPage(),800)}catch(e){}}}
+async function reprintSelected(){const codes=[...document.querySelectorAll('.reprint:checked')].map(x=>x.value);
+  if(!codes.length){alert('請先勾選要補印的物件');return}
+  if(!confirm('這些 QR 之前印過，確定要補印 '+codes.length+' 張？'))return;
+  try{await post('/api/qr-printed',{codes,printed:false});await labelsPage();setTimeout(()=>printUnprinted(),600)}catch(e){alert(e.message)}}
 async function resetPrinted(){if(!confirm('確定全部改回未列印？'))return;
   try{await post('/api/qr-printed',{codes:window._printedCodes,printed:false});labelsPage()}catch(e){alert(e.message)}}
 async function labelsPage(){
@@ -329,8 +333,10 @@ async function labelsPage(){
   <h3 class="no-print">未列印（${unprinted.length}）</h3>
   <div class="label-sheet" id="sheetUnprinted">${unprinted.map((p,i)=>card(p,i)).join('')||'<p>全部都列印過了。</p>'}</div>
   <div class="no-print"><h3>已列印（${printed.length}）</h3>
-  <div class="label-sheet">${printed.map((p,i)=>card(p,unprinted.length+i)).join('')||'<p>尚無。</p>'}</div>
-  ${printed.length?`<button class="ghost" onclick="resetPrinted()">全部改回未列印</button>`:''}</div>`;
+  <p style="font-weight:800;font-size:19px">遺失要補印：勾選要補印的，再按補印。</p>
+  <div class="label-sheet">${printed.map((p,i)=>`<label style="display:block"><input type="checkbox" class="reprint" value="${esc(p.code)}" style="width:26px;height:26px"> 補印${card(p,unprinted.length+i)}</label>`).join('')||'<p>尚無。</p>'}</div>
+  ${printed.length?`<button onclick="reprintSelected()">🖨️ 補印勾選的</button>
+  <button class="ghost" onclick="resetPrinted()">全部改回未列印</button>`:''}</div>`;
   window._unprintedCodes=unprinted.map(p=>p.code);window._printedCodes=printed.map(p=>p.code);
   s.properties.forEach((p,i)=>new QRCode(document.getElementById('qr'+i),
     {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:110,height:110}));
