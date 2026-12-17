@@ -11,6 +11,7 @@ async function borrowPage(code){
   const down=['屋主不賣','已成交','委託結束'].includes(p.status),expired=!!p.expired;
   app.innerHTML=`<div class="card"><h2>${esc(p.code)}</h2>
   <p>地址：${esc(p.address)}<br>承辦人：${esc(p.agent)}</p>
+  <button class="ghost" id="mapBtn">🗺️ 開地圖導航</button>
   <p>鑰匙：<span class="badge ${p.keyBorrowed?'out':p.keyInStore?'ok':'over'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'已借出':p.keyInStore?'在店內，可以借出':'未在店內，洽承辦'}</span></p>
   <p>產調：<span class="badge ${p.docBorrowed?'out':p.docPrinted?'ok':'over'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'已借出':p.docPrinted?'已列印，在店內':'未列印，不能外借'}</span></p>
   ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?`<p>此物件委託已過期，請洽詢秘書或承辦。想外借請填資料，一鍵通知秘書與承辦。</p>
@@ -25,6 +26,8 @@ async function borrowPage(code){
   <button id="borrowBtn">確認借出</button>
   ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?'<button class="ghost" id="returnBtn">申請歸還</button>':''}
   <p id="msg"></p><button class="ghost" onclick="location.href='/'">🏠 返回首頁</button>`}</div>`;
+  const mb=document.getElementById('mapBtn');
+  if(mb)mb.onclick=()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.address.includes('花蓮')?p.address:'花蓮縣 '+p.address)),'_blank');
   const nb=document.getElementById('notifyBtn');
   if(nb)nb.onclick=async()=>{try{const d=await post('/api/notify-agent-expired',{code,
     name:document.getElementById('n_name').value,phone:document.getElementById('n_phone').value,store:document.getElementById('n_store').value});
@@ -176,7 +179,12 @@ function showTab(t){
   if(t==='records'){
     const _rank=(key)=>{const m={};s.records.forEach(r=>{const k=key(r);if(k)m[k]=(m[k]||0)+1});
     return Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5)};
-    el.innerHTML=`<div class="card"><h3>借閱排行（每週一早上推播給業務）</h3>
+    const _m=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);
+    el.innerHTML=`<div class="card"><h3>📊 本月統計表單</h3>
+    <label>選擇月份</label><input id="repMonth" type="month" value="${_m}">
+    <button onclick="monthlyReport()">一鍵生成統計表單</button>
+    <div id="repBox"></div></div>
+    <div class="card"><h3>借閱排行（LINE 打「排行」查詢，不推播）</h3>
     <p><b>最常借的同業店家：</b>${_rank(r=>r.store).map(([k,v])=>esc(k)+' '+v+'次').join('、')||'尚無'}</p>
     <p><b>最常借的人：</b>${_rank(r=>r.name).map(([k,v])=>esc(k)+' '+v+'次').join('、')||'尚無'}</p>
     <p><b>最熱門物件：</b>${_rank(r=>r.code).map(([k,v])=>esc(k)+' '+v+'次').join('、')||'尚無'}</p></div>
@@ -349,6 +357,61 @@ async function importCsv(){const f=document.getElementById('csvFile').files[0];i
   const d=await post('/api/import',{rows});alert('匯入 '+d.imported+' 筆');home()}
 function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態\nA001,花蓮縣吉安鄉範例路1號,王小明,2027-12-31,委託中,,980萬,在店內,未列印\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='物件匯入範本.csv';a.click()}
+
+function monthlyData(){
+  const s=window._state,m=document.getElementById('repMonth').value;
+  const recs=s.records.filter(r=>new Date(r.borrowedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)===m);
+  const byProp={},byStore={},byName={};
+  recs.forEach(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
+    const k=r.code;byProp[k]=byProp[k]||{code:k,address:p.address||'',agent:p.agent||'',n:0,over:0};
+    byProp[k].n++;if(r.overdueNotified)byProp[k].over++;
+    byStore[r.store]=(byStore[r.store]||0)+1;byName[r.name]=(byName[r.name]||0)+1});
+  return {m,recs,byProp:Object.values(byProp).sort((x,y)=>y.n-x.n),
+    byStore:Object.entries(byStore).sort((x,y)=>y[1]-x[1]),
+    byName:Object.entries(byName).sort((x,y)=>y[1]-x[1])};
+}
+function monthlyReport(){
+  const d=monthlyData();window._monthly=d;
+  const over=d.recs.filter(r=>r.overdueNotified).length;
+  const back=d.recs.filter(r=>r.status==='已歸還').length;
+  const pend=d.recs.filter(r=>r.status==='待確認歸還').length;
+  const key=d.recs.filter(r=>r.itemType!=='doc').length,doc=d.recs.length-key;
+  document.getElementById('repBox').innerHTML=`
+  <h3 style="margin-top:16px">弘天團隊 ${esc(d.m)} 借閱統計表</h3>
+  <table><tr><th>項目</th><th>數量</th></tr>
+  <tr><td>借出總次數</td><td>${d.recs.length}</td></tr>
+  <tr><td>鑰匙／產調</td><td>${key}／${doc}</td></tr>
+  <tr><td>逾時次數</td><td>${over}</td></tr>
+  <tr><td>已歸還／待確認歸還</td><td>${back}／${pend}</td></tr></table>
+  <h4>各物件借出次數</h4>
+  <table><tr><th>物件</th><th>地址</th><th>承辦</th><th>借出</th><th>逾時</th></tr>
+  ${d.byProp.map(p=>`<tr><td>${esc(p.code)}</td><td>${esc(p.address)}</td><td>${esc(p.agent)}</td><td>${p.n}</td><td>${p.over}</td></tr>`).join('')||'<tr><td colspan="5">本月尚無借出紀錄</td></tr>'}</table>
+  <h4>同業排行</h4>
+  <p><b>店家：</b>${d.byStore.slice(0,10).map(([k,v])=>esc(k)+' '+v+'次').join('、')||'尚無'}</p>
+  <p><b>借用人：</b>${d.byName.slice(0,10).map(([k,v])=>esc(k)+' '+v+'次').join('、')||'尚無'}</p>
+  <button onclick="printMonthly()">🖨️ 列印表單</button>
+  <button class="ghost" onclick="downloadMonthly()">下載 Excel（CSV）</button>`;
+}
+function printMonthly(){
+  const d=window._monthly||monthlyData();const box=document.getElementById('repBox');
+  const w=window.open('','_blank');
+  w.document.write('<html><head><meta charset="utf-8"><title>弘天團隊 '+d.m+' 借閱統計表</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #999;padding:8px;text-align:left}button{display:none}</style></head><body>'+box.innerHTML+'</body></html>');
+  w.document.close();w.focus();setTimeout(()=>w.print(),300);
+}
+function downloadMonthly(){
+  const d=window._monthly||monthlyData();const s=window._state;
+  const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
+  let csv='弘天團隊 '+d.m+' 借閱統計表\n\n各物件借出次數\n物件編號,地址,承辦人,借出次數,逾時次數\n';
+  csv+=d.byProp.map(p=>[p.code,p.address,p.agent,p.n,p.over].map(q).join(',')).join('\n');
+  csv+='\n\n借出明細\n物件編號,地址,項目,借用人,電話,店名,狀態,借出時間,歸還時間\n';
+  csv+=d.recs.map(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
+    return [r.code,p.address||'',r.itemType==='doc'?'產調':'鑰匙',r.name,r.phone,r.store,r.status,
+    new Date(r.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}),
+    r.returnedAt?new Date(r.returnedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):''].map(q).join(',')}).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download='弘天借閱統計_'+d.m+'.csv';a.click();
+}
 async function exportCsv(){const r=await fetch('/api/export.csv',{headers:{Authorization:'Bearer '+token}});
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='借還紀錄.csv';a.click()}
 async function loadLineContacts(){try{const d=await api('/api/line-contacts');window._lineContacts=d.contacts;renderLineContacts()}catch(e){}}
