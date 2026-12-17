@@ -350,18 +350,19 @@ async function loadLineContacts(){try{const d=await api('/api/line-contacts');co
 el.innerHTML=d.contacts.length?d.contacts.map((c,i)=>`<div style="border-top:1px solid rgba(120,160,185,.3);padding:10px 0"><label>姓名/備註（誰是誰）</label><input id="contactName${i}" value="${esc(c.name||'')}" placeholder="例：秘書小美、承辦人阿明"><button class="ghost" onclick="saveContactName('${esc(c.id)}',${i})">儲存姓名</button>
 <label>身分</label><select onchange="setContactRole('${esc(c.id)}',this.value)">${['秘書','主管','業務','非公司人員'].map(r=>`<option${(window._secretaryId===c.id?'秘書':c.role||'非公司人員')===r?' selected':''}>${r}</option>`).join('')}</select><p>${c.type==='group'?'群組':c.type==='room'?'聊天室':'個人'} ID：<code>${esc(c.id)}</code><br><small>綁定時間：${new Date(c.lastSeenAt).toLocaleString('zh-TW')}</small> ${window._secretaryId===c.id?'<span class="badge ok">目前秘書</span>':`<button class="ghost" onclick="document.getElementById('secretaryId').value='${esc(c.id)}'">設為秘書</button>`} <button class="ghost" onclick="navigator.clipboard.writeText('${esc(c.id)}');alert('已複製，貼到承辦人 LINE ID')">複製</button> <button class="danger" onclick="deleteContact('${esc(c.id)}')">解綁此 ID</button></p></div>`).join(''):'尚無已綁定 ID。請秘書/承辦人加好友後傳「綁定」，再重新整理此頁。'}catch(e){}}
 async function saveContactName(id,i){try{await post('/api/line-contact-name',{id,name:document.getElementById('contactName'+i).value})}catch(e){alert(e.message)}}
+async function refreshTab(t){const y=window.scrollY;try{const s=await api('/api/state');window._state=s;window._contacts=s.contacts||[];window._secretaryId=s.settings.secretaryId||'';showTab(t);window.scrollTo(0,y)}catch(e){}}
 async function unbindSecretary(){if(!confirm('確定解綁秘書？解綁後秘書不會再收到 LINE 通知。'))return;
-try{await post('/api/line-unbind-secretary',{});alert('秘書已解綁');home()}catch(e){alert(e.message)}}
+try{await post('/api/line-unbind-secretary',{});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function deleteContact(id){if(!confirm('確定解綁此 ID？'))return;
-try{await post('/api/line-contact-delete',{id});alert('已解綁');home()}catch(e){alert(e.message)}}
+try{await post('/api/line-contact-delete',{id});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function clearLine(){if(!confirm('確定刪除全部 LINE 設定？Token、Secret、秘書、已綁定 ID、承辦 LINE 連結都會清除，之後不會再發 LINE 通知。'))return;
-try{await post('/api/line-clear',{});alert('LINE 設定已刪除');home()}catch(e){alert(e.message)}}
+try{await post('/api/line-clear',{});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function setContactRole(id,role){try{await post('/api/line-contact-role',{id,role})}catch(e){alert(e.message)}}
 async function loadUsers(){try{const d=await api('/api/users');const el=document.getElementById('userList');if(!el)return;
 el.innerHTML=d.users.length?d.users.map(u=>`<p><b>${esc(u.name)}</b>（${u.role==='admin'?'管理員':'店內人員'}）<button class="danger small" onclick="deleteUser('${esc(u.name)}')">刪除</button></p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
 async function saveUser(){try{await post('/api/user-save',{name:document.getElementById('u_name').value.trim(),pin:document.getElementById('u_pin').value,role:document.getElementById('u_role').value});alert('帳號已儲存');loadUsers()}catch(e){alert(e.message)}}
 async function deleteUser(name){if(!confirm('確定刪除帳號 '+name+'？'))return;try{await post('/api/user-delete',{name});loadUsers()}catch(e){alert(e.message)}}
-async function saveSettings(){await post('/api/settings',{lineToken:lineToken.value,lineSecret:lineSecret.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});alert('已儲存');home()}
+async function saveSettings(){try{await post('/api/settings',{lineToken:lineToken.value,lineSecret:lineSecret.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
 
 // ---------- labels ----------
