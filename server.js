@@ -133,16 +133,37 @@ const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.include
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&c.name===prop.agent)));
 const sender=db.lineContacts.find(c=>c.id===id);
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
-if(prop&&isInternal&&/^借\s/.test(text)&&/(鑰匙|產調)/.test(text)){
+if(/(狀態查詢|查詢狀態|查狀態|誰借|在誰身上|借出清單|借出中清單|目前借出|我的借出|我的物件狀態)/.test(text)){
+if(!isInternal){await lineReply(ev.replyToken,'狀態查詢只有內部人員可以使用，請先綁定並設定身分。')}
+else{
+const q=text.replace(/狀態查詢|查詢狀態|查狀態|誰借的|誰借走|誰借|在誰身上|借出清單|借出中清單|目前借出|我的借出|我的物件狀態/g,'').replace(/\s/g,'');
+const listAll=/借出清單|借出中清單|目前借出/.test(text)&&!q;
+const mine=/我的借出|我的物件狀態/.test(text);
+if(listAll||mine){
+const recs=db.records.filter(r=>['借出中','待確認歸還'].includes(r.status)&&db.properties.some(p=>p.code===r.code)&&(!mine||db.properties.some(p=>p.code===r.code&&(p.agentLineId===id||(sender.name&&p.agent===sender.name)))));
+if(!recs.length){await lineReply(ev.replyToken,mine?'🔎 你承辦的物件目前沒有鑰匙或產調借出中。':'🔎 目前沒有鑰匙或產調借出中，全部在店內。')}
+else{await lineReply(ev.replyToken,'🔎 '+(mine?'你承辦物件借出清單':'目前借出清單')+'（'+recs.length+' 件）\n'+recs.slice(0,20).map(r=>{const p=db.properties.find(x=>x.code===r.code)||{};const over=r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;return '・'+p.address+' '+(r.itemType==='doc'?'產調':'鑰匙')+'：'+r.status+(over?'（逾時）':'')+'，'+r.name+'（'+r.store+'）'+(r.phone?' '+r.phone:'')+'，'+new Date(r.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}).join('\n')+(recs.length>20?'\n還有 '+(recs.length-20)+' 件，請到後台查看。':''))}}
+else if(!q){await lineReply(ev.replyToken,'請打地址或物件編號加「狀態查詢」，例如：\n大馬路100號 狀態查詢\n也可以打「借出清單」看全部借出中。')}
+else{
+const matches=db.properties.filter(x=>x.code===q||q.includes(x.code)||(x.address&&x.address.replace(/\s/g,'').includes(q))||(x.address&&q.includes(x.address.replace(/\s/g,''))));
+if(!matches.length){await lineReply(ev.replyToken,'查不到「'+q+'」這個物件，請確認地址或物件編號。')}
+else{
+const fmt=(x)=>{
+const kr=keyState(x.code,'key'),dr=keyState(x.code,'doc');
+const ks=kr?kr.status+'，借用人：'+kr.name+'（'+kr.store+'）'+(kr.phone?' '+kr.phone:'')+'，借出：'+new Date(kr.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):((x.keyState||'在店內')==='未在店內'?'未在店內，洽承辦':'在店內，可以借出');
+const ds=dr?dr.status+'，借用人：'+dr.name+'（'+dr.store+'）'+(dr.phone?' '+dr.phone:'')+'，借出：'+new Date(dr.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):((x.docState||'已列印')==='未列印'?'未列印，不能外借':'已列印，在店內');
+const cnt=db.records.filter(r=>r.code===x.code&&r.itemType==='key').length;
+const cnt30=db.records.filter(r=>r.code===x.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length;
+return '物件：'+x.code+' '+x.address+'\n承辦人：'+(x.agent||'')+'\n物件狀態：'+x.status+'\n鑰匙：'+ks+'\n產調：'+ds+'\n鑰匙已借出：'+cnt+' 次（近30天 '+cnt30+' 次）'};
+await lineReply(ev.replyToken,'🔎 狀態查詢\n'+matches.slice(0,5).map(fmt).join('\n\n')+(matches.length>5?'\n\n還有 '+(matches.length-5)+' 筆，請打更完整地址。':''));}
+}}
+}
+else if(prop&&isInternal&&/^借\s/.test(text)&&/(鑰匙|產調)/.test(text)){
 const items=[];if(/鑰匙/.test(text))items.push('key');if(/產調/.test(text))items.push('doc');
 const blocked=items.find(t=>keyState(prop.code,t)||(t==='key'&&(prop.keyState||'在店內')!=='在店內')||(t==='doc'&&(prop.docState||'已列印')!=='已列印'));
 if(blocked){await lineReply(ev.replyToken,'無法借出：'+(blocked==='key'?'鑰匙':'產調')+'目前不可借（已借出／未在店內／未列印）。\n物件：'+prop.code+' '+prop.address)}
 else{const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:prop.code,itemType:t,name:sender.name||'內部人員',phone:'',store:'弘天團隊（內部）',status:'借出中',borrowedAt:new Date().toISOString()};db.records.push(r);return r});
 save();notifyBorrow(prop,recs);
-const bad=db.records.filter(r=>r.phone===b.phone&&r.overdueNotified).length;
-if(bad>=2)linePush(`⚠️ 黑名單提醒\n${b.name}（${b.store}）${b.phone} 過去逾時 ${bad} 次，剛借了 ${prop.code} ${prop.address}，請留意歸還。`,null);
-const weekCount=db.records.filter(r=>r.phone===b.phone&&b.phone&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length;
-if(weekCount>=5)linePush(`🔥 熱門借閱提醒\n${b.name}（${b.store}）一週內借了 ${weekCount} 次，剛借 ${prop.code} ${prop.address}，可能是熱門物件。`,prop.agentLineId);
 await lineReply(ev.replyToken,'🔑 已借出：'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示已借出，並通知承辦與秘書。')}
 }
 else if(prop&&isInternal&&/^(還|歸還)\s/.test(text)&&/(鑰匙|產調)/.test(text)){
