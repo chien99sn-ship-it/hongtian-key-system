@@ -61,7 +61,9 @@ if(to){if(opts.borrow&&c&&c.role==='主管')return;await pushOne(text,to);return
 const mgrs=(db.lineContacts||[]).filter(x=>x.role==='主管');
 for(const m of mgrs)await pushOne('⚠️ 承辦「'+(p.agent||'未設定')+'」未綁 LINE，改通知主管\n'+text,m.id);
 }
+const PAUSE_BORROW_PUSH=true; // 暫時不推播借出/歸還（Chen 測試借出介面中）
 function notify(event,p,rec){
+if(PAUSE_BORROW_PUSH&&(event==='borrow'||event==='return_ok'))return;
 const item=rec?(rec.itemType==='doc'?'產調':'鑰匙'):'';
 const map={borrow:'🔑 '+item+'借出',return_req:'↩️ '+item+'申請歸還',return_ok:'✅ '+item+'確認歸還',overdue:'⚠️ '+item+'逾時未還',expiring:'📅 委託即將到期'};
 const text=`${map[event]||event}\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}`+(rec?`\n${item}借用人：${rec.name}（${rec.store}）${rec.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}`:'')+(event==='expiring'?`\n委託期限：${p.commissionEnd}`:'');
@@ -69,6 +71,7 @@ if(event==='borrow')notifyAgent(p,text,{borrow:true});
 else if(event!=='return_req')notifyAgent(p,text);
 }
 function notifyBorrow(p,recs){
+if(PAUSE_BORROW_PUSH)return;
 const items=recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋');
 const r0=recs[0];
 const text=`🔑 ${items}借出\n物件：${p.code} ${p.address}\n承辦人：${p.agent||''}\n借用人：${r0.name}（${r0.store}）${r0.phone}\n時間：${new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}\n地圖：${mapLink(p)}`;
