@@ -228,7 +228,7 @@ function cabinetCard(p){
   return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-agent="${esc(p.agent)}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${p.qrPrinted?'<span class="badge ok">QR已列印</span>':'<span class="badge over">QR未列印</span>'}${p.keyReturned?'<span class="badge ok">鑰匙已交還</span>':''}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}${role==='admin'?'<br>委託期限：'+esc(p.commissionEnd||'-')+(p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''):''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
-  <p>鑰匙（共 ${p.keyCount||1} 把${p.keyRecord?'，借出 1 把，剩 '+Math.max(0,(p.keyCount||1)-1)+' 把':''}）${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
+  <p>鑰匙 ${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
   <p>產調${p.docDate?'（'+esc(p.docDate)+' 列印）':''} ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
   ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<input id="cf_${p.keyRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
@@ -273,7 +273,6 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
   <label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
   <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>委託價格（打數字即可，例：980）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
-  <label>鑰匙數量（幾把）</label><input id="${pre}_keyCount" type="number" min="1" value="${p?p.keyCount||1:1}">
   <label>鑰匙狀態</label><select id="${pre}_keyState">${['在店內','未在店內'].map(x=>`<option${p&&(p.keyState||'在店內')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>產調列印日期</label><input id="${pre}_docDate" type="date" value="${esc(p?p.docDate||'':'')}">
   <label>產調狀態</label><select id="${pre}_docState">${['已列印','未列印'].map(x=>`<option${p&&(p.docState||'已列印')===x?' selected':''}>${x}</option>`).join('')}</select>
@@ -284,7 +283,7 @@ function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=docume
 function agentValue(pre){const ag=document.getElementById(pre+'_agent');
   return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:g('address'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),keyCount:g('keyCount'),docDate:g('docDate')});
+  try{await post('/api/property',{code:g('code'),address:g('address'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))return;
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
@@ -293,7 +292,7 @@ async function toggleLost(code,lost){if(!confirm(lost?'確定登記鑰匙遺失�
 async function cancelReserve(code,id){try{await post('/api/reserve',{code,cancel:true,id});home()}catch(e){alert(e.message)}}
 function copyProperty(code){const p=(window._state.properties||[]).find(x=>x.code===code);if(!p)return;
   toggleAdd();const set=(id,v)=>{const e=document.getElementById('add_'+id);if(e)e.value=v||''};
-  set('address',p.address);set('agent',p.agent);set('price',p.price);set('keyCount',p.keyCount||1);
+  set('address',p.address);set('agent',p.agent);set('price',p.price);
   document.getElementById('addBox').scrollIntoView({behavior:'smooth'});
   alert('已帶入舊物件資料，改編號後儲存即可')}
 function closePage(){if(window.liff&&liff.closeWindow)liff.closeWindow();else window.close();setTimeout(()=>{location.href='/'},300)}
