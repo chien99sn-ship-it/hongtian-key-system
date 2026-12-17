@@ -24,7 +24,7 @@ async function borrowPage(code){
   <button type="button" id="pickKey" class="${(p.keyBorrowed||!p.keyInStore)?'ghost':''}" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}>借鑰匙${p.keyBorrowed?'（已借出）':!p.keyInStore?'（未在店內，洽承辦）':' ✓'}</button>
   <button type="button" id="pickDoc" class="ghost" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}>借產調${p.docBorrowed?'（已借出）':!p.docPrinted?'（未列印，不能外借）':''}</button><br>
   <button id="borrowBtn">確認借出</button>
-  ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?'<button class="ghost" id="returnBtn">申請歸還</button>':''}
+  ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?`<label>帶看回饋（可不選）</label><select id="feedback"><option value="">不填</option><option>買方有興趣</option><option>買方考慮中</option><option>買方會出價</option><option>買方沒興趣</option><option>價格太高</option><option>格局不合</option></select><button class="ghost" id="returnBtn">申請歸還</button>`:''}
   <p id="msg"></p><button class="ghost" onclick="location.href='/'">🏠 返回首頁</button>`}</div>`;
   const mb=document.getElementById('mapBtn');
   if(mb)mb.onclick=()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.address.includes('花蓮')?p.address:'花蓮縣 '+p.address)),'_blank');
@@ -59,7 +59,7 @@ async function borrowPage(code){
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
   const rb=document.getElementById('returnBtn');
-  if(rb)rb.onclick=async()=>{try{await post('/api/return-request',{code});
+  if(rb)rb.onclick=async()=>{try{await post('/api/return-request',{code,feedback:(document.getElementById('feedback')||{}).value||''});
     app.innerHTML='<div class="card" style="text-align:center"><img src="/thanks.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🙏 謝謝帶看</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">收斡不斷！</p><p style="font-size:20px;font-weight:800">已申請歸還，請交給店內人員確認。</p><button onclick="closePage()">完成</button></div>';window.scrollTo(0,0)}
     catch(e){alert(e.message)}};
 }
@@ -255,7 +255,7 @@ function cabinetCard(p){
   const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
   const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-agent="${esc(p.agent)}" data-text="${esc(p.code+p.address+p.agent)}">
-  <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${p.qrPrinted?'<span class="badge ok">QR已列印</span>':'<span class="badge over">QR未列印</span>'}${p.keyReturned?'<span class="badge ok">鑰匙已交還</span>':''}</h3>
+  <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${(p.weekCount||0)>=3?'<span class="badge over">🔥 本週熱門</span>':(p.weekCount||0)>=1?'<span class="badge out">本週有人帶看</span>':'<span class="badge">本週冷清</span>'}${p.qrPrinted?'<span class="badge ok">QR已列印</span>':'<span class="badge over">QR未列印</span>'}${p.keyReturned?'<span class="badge ok">鑰匙已交還</span>':''}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}${role==='admin'?'<br>委託期限：'+esc(p.commissionEnd||'-')+(p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''):''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
   <p>鑰匙已借出 ${p.borrowCount||0} 次（近30天 ${p.borrowCount30||0} 次）${p.lastBorrowedAt?'，最近 '+new Date(p.lastBorrowedAt).toLocaleDateString('zh-TW'):''}<br>鑰匙 ${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
   <p>產調${p.docDate?'（'+esc(p.docDate)+' 列印）':''} ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
@@ -263,6 +263,7 @@ function cabinetCard(p){
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
+  <button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button>
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
   </div>
   <div id="more_${esc(p.code)}" style="display:none">
@@ -278,6 +279,23 @@ function cabinetCard(p){
   </div>
   <div id="qrbox_${esc(p.code)}"></div><div id="editbox_${esc(p.code)}"></div></div>`;
 }
+async function copyOwnerReport(code){
+const s=window._state;const p=s.properties.find(x=>x.code===code);if(!p)return;
+const recs=s.records.filter(r=>r.code===code&&r.itemType==='key');
+const week=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<7*86400e3);
+const month=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<30*86400e3);
+const last=recs[0];const fb=recs.filter(r=>r.feedback).slice(0,3);
+const heat=week.length>=3?'🔥 本週熱門':week.length>=1?'本週有人帶看':'本週尚無帶看';
+const text='您好，跟您回報「'+p.address+'」帶看狀況：\n'
++'・本週帶看：'+week.length+' 組（'+heat+'）\n'
++'・近 30 天帶看：'+month.length+' 組\n'
++'・累計帶看：'+recs.length+' 組\n'
++(last?'・最近一次帶看：'+new Date(last.borrowedAt).toLocaleDateString('zh-TW')+'\n':'・目前尚無帶看紀錄\n')
++(fb.length?'・同業回饋：'+fb.map(r=>r.feedback).join('、')+'\n':'')
++(week.length===0?'・建議：近期帶看較少，可考慮調整價格或加強曝光，我再跟您討論。\n':'・目前持續有買方來看，我會繼續追蹤回饋。\n')
++'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產吉安和平加盟店 '+(p.agent||'');
+try{await navigator.clipboard.writeText(text);alert('屋主回報已複製，貼到 LINE 就能傳給屋主。')}
+catch(e){prompt('複製這段回報文字：',text)}}
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
 function statGo(f){showTab('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
