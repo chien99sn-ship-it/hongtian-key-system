@@ -136,7 +136,7 @@ function showTab(t){
       const ids=rs.map(x=>x.id).join(',');
       return `<div class="card"><h3>${esc(code)} ${items}</h3>
       <p>${esc(p.address||'')}<br>承辦人：${esc(p.agent||'')}<br>借用人：${esc(r.name)}（${esc(r.store)}）${esc(r.phone)}<br>借出：${new Date(r.borrowedAt).toLocaleString('zh-TW')}</p>
-      <label>確認人姓名</label><input id="cf_${r.id}" placeholder="填確認人姓名" value="${esc(localStorage.getItem('confirmer')||'')}">
+      <input id="cf_${r.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}">
       <button onclick="confirmReturnAll('${ids}','${r.id}')">都收到，確認歸還</button>
       ${rs.length>1?rs.map(x=>`<button class="ghost" onclick="confirmReturnOne('${x.id}','${r.id}')">只收到${x.itemType==='doc'?'產調':'鑰匙'}</button>`).join(''):''}
       <button class="danger" onclick="rejectReturnAll('${ids}')">還沒收到，退回借出中</button></div>`}).join('')
@@ -221,8 +221,8 @@ function cabinetCard(p){
   ${(p.reservations||[]).map(r=>`<p style="font-weight:800;color:#b26a00">📅 預約帶看：${esc(r.when)} ${esc(r.by)}${r.note?'（'+esc(r.note)+'）':''} <button class="ghost small" onclick="cancelReserve('${esc(p.code)}','${r.id}')">取消</button></p>`).join('')}
   <p>鑰匙（共 ${p.keyCount||1} 把${p.keyRecord?'，借出 1 把，剩 '+Math.max(0,(p.keyCount||1)-1)+' 把':''}）${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
   <p>產調${p.docDate?'（'+esc(p.docDate)+' 列印）':''} ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
-  ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.keyRecord.id}" placeholder="填確認人姓名" value="${esc(localStorage.getItem('confirmer')||'')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
-  ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.docRecord.id}" placeholder="填確認人姓名" value="${esc(localStorage.getItem('confirmer')||'')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
+  ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<input id="cf_${p.keyRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
+  ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
@@ -298,16 +298,16 @@ function showQr(code){const p=window._state.properties.find(x=>x.code===code);
   <div style="text-align:center"><button class="ghost" onclick="window.print()">列印此頁</button></div>`;
   new QRCode(document.getElementById('qr_'+code),{text:location.origin+'/borrow/'+encodeURIComponent(code),width:180,height:180})}
 async function confirmReturnOne(id,firstId){const el=document.getElementById('cf_'+firstId);const by=el?el.value.trim():'';
-  if(!by){alert('請先填確認人姓名');return}
-  try{localStorage.setItem('confirmer',by);await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
+  
+  try{localStorage.setItem('confirmer',by);await post('/api/return-confirm',{recordId:id,confirmedBy:by});home()}catch(e){alert(e.message)}}
 async function confirmReturnAll(ids,firstId){const el=document.getElementById('cf_'+firstId);const by=el?el.value.trim():'';
-  if(!by){alert('請先填確認人姓名');return}
-  try{localStorage.setItem('confirmer',by);for(const id of ids.split(','))await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
+  
+  try{localStorage.setItem('confirmer',by);for(const id of ids.split(','))await post('/api/return-confirm',{recordId:id,confirmedBy:by});home()}catch(e){alert(e.message)}}
 async function rejectReturnAll(ids){if(!confirm('確定還沒收到？狀態會退回借出中。'))return;
   try{for(const id of ids.split(','))await post('/api/return-reject',{recordId:id});alert('已退回借出中');home()}catch(e){alert(e.message)}}
 async function confirmReturn(id){const el=document.getElementById('cf_'+id);const by=el?el.value.trim():'';
-  if(!by){alert('請先填確認人姓名');return}
-  try{localStorage.setItem('confirmer',by);await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
+  
+  try{localStorage.setItem('confirmer',by);await post('/api/return-confirm',{recordId:id,confirmedBy:by});home()}catch(e){alert(e.message)}}
 async function rejectReturn(id){if(!confirm('確定還沒收到？狀態會退回借出中。'))return;
   try{await post('/api/return-reject',{recordId:id});alert('已退回借出中');home()}catch(e){alert(e.message)}}
 async function reviewAction(id,action){const by=document.getElementById('rv_'+id).value.trim();
