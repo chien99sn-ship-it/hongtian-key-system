@@ -14,6 +14,7 @@ async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text}]})})}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');return sessions.get(t)||null}
 function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
+function audit(req,action,detail){const s=auth(req);db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:s?s.name:'',action,detail});db.audit=db.audit.slice(0,500)}
 function propStatus(p){ // derive overdue commission
 return p.status||'委託中';
 }
@@ -158,11 +159,22 @@ if(db.settings.adminPinHash)return send(res,400,{error:'已設定過 PIN'});
 if(!b.adminPin||!b.staffPin)return send(res,400,{error:'請填管理員與店內人員 PIN'});
 db.settings.adminPinHash=hash(b.adminPin);db.settings.staffPinHash=hash(b.staffPin);save();return send(res,200,{ok:true});}
 if(p==='/api/login'&&req.method==='POST'){const b=await body(req);
-let role=null;
-if(hash(b.pin||'')===db.settings.adminPinHash)role='admin';
-else if(hash(b.pin||'')===db.settings.staffPinHash)role='staff';
-if(!role)return send(res,401,{error:'PIN 錯誤'});
-const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role});return send(res,200,{token,role});}
+let role=null,name=(b.name||'').trim();
+const user=(db.users||[]).find(u=>u.name===name&&u.pinHash===hash(b.pin||''));
+if(user)role=user.role;
+else if(!name&&hash(b.pin||'')===db.settings.adminPinHash){role='admin';name='管理員'}
+else if(!name&&hash(b.pin||'')===db.settings.staffPinHash){role='staff';name='店內人員'}
+if(!role)return send(res,401,{error:'姓名或 PIN 錯誤'});
+const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role,name});return send(res,200,{token,role,name});}
+if(p==='/api/users'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
+return send(res,200,{users:(db.users||[]).map(u=>({name:u.name,role:u.role}))});}
+if(p==='/api/user-save'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+if(!b.name||!b.pin)return send(res,400,{error:'請填姓名與 PIN'});
+db.users=db.users||[];const i=db.users.findIndex(u=>u.name===b.name.trim());
+const u={name:b.name.trim(),role:b.role==='admin'?'admin':'staff',pinHash:hash(b.pin)};
+if(i>=0)db.users[i]=u;else db.users.push(u);save();return send(res,200,{ok:true});}
+if(p==='/api/user-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+db.users=(db.users||[]).filter(u=>u.name!==b.name);save();return send(res,200,{ok:true});}
 
 // public borrow page data
 let m=p.match(/^\/api\/property\/([^/]+)$/);
@@ -213,15 +225,15 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc')}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員'})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核')});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員'})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
-r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=b.confirmedBy||'';save();
+r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=(auth(req)||{}).name||b.confirmedBy||'';audit(req,'確認歸還',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙'));save();
 const prop=db.properties.find(x=>x.code===r.code);if(prop)notify('return_ok',prop,r);
 return send(res,200,{ok:true});}
 if(p==='/api/return-reject'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
-r.status='借出中';save();return send(res,200,{ok:true});}
+r.status='借出中';audit(req,'退回借出中',r.code);save();return send(res,200,{ok:true});}
 if(p==='/api/reviews'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 return send(res,200,{reviews:db.reviews||[]});}
 if(p==='/api/review-action'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
@@ -237,10 +249,10 @@ if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){pr
 if(rv.proposed.note)prop.note=rv.proposed.note;
 if(rv.proposed.price)prop.price=rv.proposed.price;
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
-rv.status='已核准';rv.reviewedBy=b.by||'';rv.reviewedAt=new Date().toISOString();save();
+rv.status='已核准';rv.reviewedBy=(auth(req)||{}).name||b.by||'';audit(req,'審核核准',rv.code+' '+rv.type);rv.reviewedAt=new Date().toISOString();save();
 if(prop&&prop.agentLineId)linePushAgentOnly(`審核通過\n物件：${prop.code} ${prop.address}\n你的回報「${rv.text}」已核准，系統已更新狀態。`,prop.agentLineId);
 return send(res,200,{ok:true});}
-if(b.action==='reject'){rv.status='已退回';rv.reviewedBy=b.by||'';rv.reviewedAt=new Date().toISOString();save();
+if(b.action==='reject'){rv.status='已退回';rv.reviewedBy=(auth(req)||{}).name||b.by||'';audit(req,'審核退回',rv.code+' '+rv.type);rv.reviewedAt=new Date().toISOString();save();
 if(prop&&prop.agentLineId)linePushAgentOnly(`審核退回\n物件：${prop.code} ${prop.address}\n你的回報「${rv.text}」未通過，請確認後重新回報或洽秘書。`,prop.agentLineId);
 return send(res,200,{ok:true});}
 return send(res,400,{error:'未知動作'});}
@@ -254,7 +266,7 @@ keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false)};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
-save();return send(res,200,{ok:true});}
+audit(req,i>=0?'編輯物件':'新增物件',prop.code+' '+prop.address);save();return send(res,200,{ok:true});}
 if(p==='/api/qr-printed'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 for(const code of (b.codes||[])){const pr=db.properties.find(x=>x.code===code);if(pr)pr.qrPrinted=!!b.printed}
 save();return send(res,200,{ok:true});}
