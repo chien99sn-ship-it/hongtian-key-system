@@ -62,13 +62,21 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <option value="elegant">優雅細明</option>
 <option value="white">白字描邊</option>
 </select>
-<label>整體背景風格</label>
+<label>模板／背景風格</label>
 <select id="bgStyle">
-<option value="red">紅金喜慶</option>
-<option value="blue">藍金質感</option>
-<option value="pink">粉紅浪漫</option>
-<option value="black">黑金高級</option>
-<option value="green">綠金清新</option>
+<option value="tpl1">紅金經典（質感模板）</option>
+<option value="tpl2">黑金高級（質感模板）</option>
+<option value="tpl3">紅金城市（質感模板）</option>
+<option value="tpl4">帥氣卡通（質感模板）</option>
+<option value="tpl5">粉紅浪漫（質感模板）</option>
+<option value="tpl6">藍金質感（質感模板）</option>
+<option value="tpl7">紫金奢華（質感模板）</option>
+<option value="tpl8">綠金清新（質感模板）</option>
+<option value="red">手繪紅金</option>
+<option value="blue">手繪藍金</option>
+<option value="pink">手繪粉紅</option>
+<option value="black">手繪黑金</option>
+<option value="green">手繪綠金</option>
 </select>
 <label>自動補人（買賣方分開簽、照片少一邊時）</label>
 <select id="fillSide">
@@ -107,6 +115,8 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <label>照片大小</label>
 <input type="range" id="zoom" min="100" max="220" value="100">
 <p class="hint">照片位置不對：直接在圖上拖曳移動，滑桿調整大小。</p>
+<button type="button" id="randomStyle" style="background:linear-gradient(180deg,#7b2ff7,#4a148c)">🎲 隨機換風格</button>
+<label style="display:flex;align-items:center;gap:10px;font-size:18px"><input type="checkbox" id="autoRandom" checked style="width:26px;height:26px">每次生成自動換風格（每張不一樣）</label>
 <button id="download">⬇️ 一鍵生成成交圖</button>
 <p class="hint" id="saveHint" style="display:none">生成好了👇 長按下面圖片選「儲存影像」，或點圖片開啟後儲存。</p>
 <img id="result" style="display:none;width:100%;border-radius:14px;border:3px solid #e9c46a;margin-top:8px">
@@ -308,7 +318,84 @@ ctx.restore();
 sparkle(cx-120*sc,cy-70*sc,22*sc);sparkle(cx+118*sc,cy+40*sc,17*sc);
 }
 
+
+const TEMPLATES={
+tpl1:{src:'/tpl1.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'light',ribbonText:'gold'},
+tpl2:{src:'/tpl2.webp',photo:[368,438,864,566],left:[42,386,272,420],right:[1286,386,272,420],ribbon:[470,1048,660,92],plaque:'dark',ribbonText:'darkred'},
+tpl3:{src:'/tpl3.webp',photo:[340,276,920,700],left:[44,452,252,300],right:[1304,452,252,300],ribbon:[470,1018,660,96],plaque:'red',ribbonText:'gold'},
+tpl4:{src:'/tpl4.webp',photo:[330,424,940,486],left:[92,1048,560,118],right:[948,1048,560,118],ribbon:[300,918,860,96],plaque:'bottom',ribbonText:'darkred'},
+tpl5:{src:'/tpl5.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'light',ribbonText:'gold'},
+tpl6:{src:'/tpl6.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'darkred'},
+tpl7:{src:'/tpl7.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'gold'},
+tpl8:{src:'/tpl8.webp',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'darkred'}};
+const tplImgs={};
+Object.entries(TEMPLATES).forEach(([k,t])=>{const im=new Image();im.onload=()=>draw();im.src=t.src;tplImgs[k]=im});
+function plaqueText(box,title,store,name,mode){
+const[x,y,w,h]=box,cx=x+w/2;
+ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+if(mode==='bottom'){
+const label=title+'：'+(name||'');
+goldText(label,cx,y+h/2-16,fitSize(label,w-50,54));
+if(store){ctx.fillStyle='#ffe9bd';ctx.font='800 '+fitSize(store,w-60,34)+'px '+SERIF;
+ctx.fillText(store,cx,y+h/2+38)}
+ctx.restore();return}
+const titleColor=mode==='light'?'#a31219':'#ffd94d';
+const storeColor=mode==='light'?'#3a2410':mode==='red'?'#ffffff':'#ffe9bd';
+ctx.fillStyle=titleColor;ctx.font='900 '+fitSize(title,w-40,64)+'px '+fontCfg().family;
+ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=4;ctx.shadowOffsetY=3;
+ctx.fillText(title,cx,y+h*0.20);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+if(store){ctx.fillStyle=storeColor;ctx.font='900 '+fitSize(store,w-30,38)+'px '+SERIF;
+ctx.fillText(store,cx,y+h*0.42)}
+ctx.fillStyle=storeColor;ctx.font='900 34px '+SERIF;
+ctx.fillText('業務：',cx,y+h*0.58);
+if(name)goldText(name,cx,y+h*0.80,fitSize(name,w-36,62));
+ctx.restore()}
+function drawTemplate(t,forExport){
+ctx.clearRect(0,0,W,H);
+const bg=tplImgs[$('bgStyle').value];
+if(bg&&bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);
+else{ctx.fillStyle='#7f0d10';ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#ffe9bd';ctx.textAlign='center';ctx.font='900 48px '+SERIF;
+ctx.fillText('模板載入中…',W/2,H/2)}
+const[px,py,pw,ph]=t.photo;
+ctx.save();rr(px,py,pw,ph,26);ctx.clip();
+if(img){const zoom=+$('zoom').value/100;
+const sc=Math.max(pw/img.width,ph/img.height)*zoom;
+const dw=img.width*sc,dh=img.height*sc;
+const dx=px+(pw-dw)/2+offX,dy=py+(ph-dh)/2+offY;
+const bv=+$('beauty').value/100;
+ctx.filter='brightness('+(1+bv*0.16)+') saturate('+(1+bv*0.18)+') contrast('+(1-bv*0.05)+')';
+ctx.drawImage(img,dx,dy,dw,dh);ctx.filter='none';
+if(bv>0){ctx.save();ctx.globalAlpha=bv*0.5;
+ctx.filter='blur(8px) brightness(1.14) saturate(1.10)';
+ctx.drawImage(img,dx,dy,dw,dh);ctx.restore();ctx.filter='none';
+ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=bv*0.28;
+const glow=ctx.createRadialGradient(px+pw/2,py+ph*0.38,60,px+pw/2,py+ph*0.45,pw*0.72);
+glow.addColorStop(0,'rgba(255,244,214,1)');glow.addColorStop(1,'rgba(255,244,214,0)');
+ctx.fillStyle=glow;ctx.fillRect(px,py,pw,ph);ctx.restore()}}
+else{ctx.fillStyle='rgba(255,248,236,.92)';ctx.fillRect(px,py,pw,ph);
+ctx.fillStyle='#9a7434';ctx.textAlign='center';ctx.font='900 52px '+SERIF;
+ctx.fillText('請上傳成交照片',px+pw/2,py+ph/2)}
+ctx.restore();
+const sm=$('sideMode').value;
+if(sm==='both'||sm==='dev')plaqueText(t.left,'開發',$('devStore').value,$('devName').value,t.plaque);
+if(sm==='both'||sm==='sale')plaqueText(t.right,'行銷',$('saleStore').value,$('saleName').value,t.plaque);
+if(sm==='merge')plaqueText(t.left,'開發＋行銷',$('devStore').value,$('devName').value,t.plaque);
+const[rx,ry,rw,rh]=t.ribbon;
+if($('prop').value){
+if(t.ribbonText==='darkred'){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.font='900 '+fitSize($('prop').value,rw-60,92)+'px '+fontCfg().family;
+ctx.shadowColor='rgba(255,255,255,.6)';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
+ctx.fillStyle='#8f0f12';ctx.fillText($('prop').value,rx+rw/2,ry+rh/2);ctx.restore()}
+else goldText($('prop').value,rx+rw/2,ry+rh/2,fitSize($('prop').value,rw-60,92))}
+if($('dealDate').value){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.font='900 34px '+SERIF;ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=6;
+ctx.fillStyle='#ffe9bd';ctx.fillText('📅 '+$('dealDate').value,W/2,ry-26);ctx.restore()}
+}
+
 function draw(forExport){
+const _tpl=TEMPLATES[$('bgStyle').value];
+if(_tpl)return drawTemplate(_tpl,forExport);
 ctx.clearRect(0,0,W,H);
 // background
 const bg=ctx.createRadialGradient(W/2,430,120,W/2,560,1050);
@@ -377,7 +464,7 @@ try{const o={};FIELDS.forEach(f=>o[f]=$(f).value);
 localStorage.setItem('dealPoster2',JSON.stringify(o))}catch(e){}
 draw()}));
 $('photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
-const im=new Image();im.onload=()=>{img=im;offX=0;offY=0;$('zoom').value=100;draw()};
+const im=new Image();im.onload=()=>{img=im;offX=0;offY=0;$('zoom').value=100;if($('autoRandom').checked)randomStyle();else draw()};
 im.src=URL.createObjectURL(f)});
 // drag photo
 let drag=null;
@@ -389,7 +476,18 @@ cv.addEventListener('pointermove',e=>{if(!drag)return;const k=W/cv.getBoundingCl
 offX=drag.ox+(e.clientX-drag.x)*k;offY=drag.oy+(e.clientY-drag.y)*k;draw()});
 cv.addEventListener('pointerup',()=>drag=null);
 
-$('download').addEventListener('click',()=>{draw(true);
+function randomStyle(){
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+$('bgStyle').value=pick(['tpl1','tpl2','tpl3','tpl4','tpl5','tpl6','tpl7','tpl8','tpl1','tpl2','tpl3','tpl4','red','blue','pink','black','green']);
+$('fontStyle').value=pick(['gold','gold','bold','round','elegant','white']);
+$('artStyle').value=pick(['q','manga','handsome','elegant']);
+$('fillSide').value=pick(['both','both','left','right']);
+$('fillStyleL').value=pick(['boy','girl','suit','cap','glasses']);
+$('fillStyleR').value=pick(['boy','girl','suit','cap','glasses']);
+$('beauty').value=45+Math.floor(Math.random()*40);
+draw()}
+$('randomStyle').addEventListener('click',randomStyle);
+$('download').addEventListener('click',()=>{if($('autoRandom').checked)randomStyle();draw(true);
 cv.toBlob(blob=>{const url=URL.createObjectURL(blob);
 const imgEl=$('result');imgEl.src=url;imgEl.style.display='block';
 $('saveHint').style.display='block';
