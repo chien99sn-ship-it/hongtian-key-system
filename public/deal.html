@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>弘天團隊 成交圖一鍵生成</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#fff8ec,#fdeeda 45%,#f7e3c2);color:#3a2410}
+header{padding:18px 20px 6px;text-align:center}
+header h1{margin:0;font-size:30px;font-weight:900;color:#8a1414}
+header p{margin:6px 0 0;font-size:17px;font-weight:700;color:#7a5a2e}
+main{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;padding:16px;max-width:1400px;margin:0 auto}
+.panel{background:rgba(255,255,255,.82);border:2px solid #e8c98a;border-radius:20px;padding:18px;width:340px;box-shadow:0 10px 30px rgba(140,90,20,.15)}
+.panel label{display:block;font-size:17px;font-weight:800;margin:14px 0 6px}
+.panel input[type=text]{width:100%;padding:12px 14px;font-size:19px;font-weight:700;border:2px solid #d9b877;border-radius:12px;background:#fff}
+.panel input[type=file]{width:100%;font-size:16px;padding:10px;border:2px dashed #c99b4a;border-radius:12px;background:#fffdf6}
+.panel input[type=range]{width:100%}
+button{width:100%;margin-top:16px;padding:16px;font-size:21px;font-weight:900;color:#fff8e1;background:linear-gradient(180deg,#d42426,#8f0f12);border:3px solid #e9c46a;border-radius:16px;cursor:pointer;box-shadow:0 6px 16px rgba(150,20,20,.35)}
+button:active{transform:scale(.98)}
+.hint{font-size:15px;font-weight:700;color:#8a6a35;line-height:1.5}
+.stage{flex:1;min-width:320px;max-width:920px}
+canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120,70,10,.30);touch-action:none;cursor:grab;background:#fff}
+</style>
+</head>
+<body>
+<header>
+<h1>🏆 弘天團隊 成交圖一鍵生成</h1>
+<p>上傳成交照片，填好名字，一鍵下載成交圖</p>
+</header>
+<main>
+<section class="panel">
+<label>1. 上傳成交照片</label>
+<input type="file" id="photo" accept="image/*">
+<label>物件名稱（底部大字）</label>
+<input type="text" id="prop" value="富裕別墅" maxlength="12">
+<label>開發業務</label>
+<input type="text" id="devName" value="王靜雪經理" maxlength="10">
+<label>開發店名</label>
+<input type="text" id="devStore" value="永慶吉安和平店" maxlength="12">
+<label>行銷業務</label>
+<input type="text" id="saleName" value="陳妍邑" maxlength="10">
+<label>行銷店名</label>
+<input type="text" id="saleStore" value="永慶吉安和平店" maxlength="12">
+<label>照片大小</label>
+<input type="range" id="zoom" min="100" max="220" value="100">
+<p class="hint">照片位置不對：直接在圖上拖曳移動，滑桿調整大小。</p>
+<button id="download">⬇️ 一鍵下載成交圖</button>
+</section>
+<section class="stage"><canvas id="cv" width="1600" height="1200"></canvas></section>
+</main>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=1600,H=1200;
+let img=null,offX=0,offY=0;
+const $=id=>document.getElementById(id);
+const SERIF='"Noto Serif TC","Songti TC","PMingLiU",serif';
+
+function goldGrad(y0,y1){const g=ctx.createLinearGradient(0,y0,0,y1);
+g.addColorStop(0,'#fff3b0');g.addColorStop(.35,'#ffd94d');g.addColorStop(.55,'#f5a623');
+g.addColorStop(.75,'#ffe98a');g.addColorStop(1,'#c47f12');return g}
+function redGrad(y0,y1){const g=ctx.createLinearGradient(0,y0,0,y1);
+g.addColorStop(0,'#e5383b');g.addColorStop(.5,'#ba181b');g.addColorStop(1,'#7f0d10');return g}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
+ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function goldText(text,x,y,size,align='center'){
+ctx.save();ctx.textAlign=align;ctx.textBaseline='middle';
+ctx.font='900 '+size+'px '+SERIF;
+ctx.shadowColor='rgba(90,40,0,.55)';ctx.shadowBlur=6;ctx.shadowOffsetY=5;
+ctx.lineWidth=Math.max(4,size/14);ctx.strokeStyle='#7a4a00';
+ctx.strokeText(text,x,y);
+ctx.fillStyle=goldGrad(y-size/2,y+size/2);ctx.fillText(text,x,y);
+ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ctx.fillStyle='rgba(255,255,255,.35)';
+ctx.fillText(text,x,y-size*0.06);
+ctx.restore()}
+function fitSize(text,maxW,size){ctx.font='900 '+size+'px '+SERIF;
+while(ctx.measureText(text).width>maxW&&size>20){size-=4;ctx.font='900 '+size+'px '+SERIF}return size}
+function sparkle(x,y,s){ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(255,205,60,.95)';
+ctx.shadowColor='#ffcf4d';ctx.shadowBlur=18;ctx.beginPath();
+ctx.moveTo(0,-s);ctx.quadraticCurveTo(s*.16,-s*.16,s,0);ctx.quadraticCurveTo(s*.16,s*.16,0,s);
+ctx.quadraticCurveTo(-s*.16,s*.16,-s,0);ctx.quadraticCurveTo(-s*.16,-s*.16,0,-s);ctx.fill();ctx.restore()}
+function laurel(cx,cy,dir){
+ctx.save();ctx.translate(cx,cy);ctx.scale(dir,1);
+for(let i=0;i<7;i++){const a=-1.15+i*0.34,x=Math.sin(a)*78,y=-Math.cos(a)*105+40;
+ctx.save();ctx.translate(x,y);ctx.rotate(a+0.7);
+const g=ctx.createLinearGradient(0,-26,0,26);g.addColorStop(0,'#ffe98a');g.addColorStop(1,'#c98a12');
+ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,13,30,0,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle='rgba(122,74,0,.6)';ctx.lineWidth=2;ctx.stroke();ctx.restore()}
+ctx.restore()}
+function silk(corner){
+ctx.save();
+const g=ctx.createLinearGradient(0,0,corner?W:0,300);
+g.addColorStop(0,'#8f0f12');g.addColorStop(.55,'#d42426');g.addColorStop(1,'#f3b13c');
+ctx.fillStyle=g;ctx.beginPath();
+if(!corner){ctx.moveTo(0,0);ctx.lineTo(430,0);ctx.bezierCurveTo(300,90,180,150,0,240)}
+else{ctx.moveTo(W,0);ctx.lineTo(W-430,0);ctx.bezierCurveTo(W-300,90,W-180,150,W,240)}
+ctx.closePath();ctx.fill();
+ctx.strokeStyle='rgba(255,215,110,.9)';ctx.lineWidth=6;ctx.stroke();
+ctx.restore()}
+function sideBox(x,title,store,name){
+const w=330;
+ctx.save();ctx.shadowColor='rgba(120,60,0,.35)';ctx.shadowBlur=16;ctx.shadowOffsetY=6;
+// cream card
+rr(x,300,w,205,22);const cg=ctx.createLinearGradient(0,300,0,505);
+cg.addColorStop(0,'#fffdf4');cg.addColorStop(1,'#ffe9bd');ctx.fillStyle=cg;ctx.fill();
+ctx.shadowBlur=0;ctx.lineWidth=5;ctx.strokeStyle='#d9a93c';ctx.stroke();
+// title plaque
+rr(x+35,258,w-70,86,18);ctx.fillStyle=redGrad(258,344);ctx.fill();
+ctx.lineWidth=6;ctx.strokeStyle=goldGrad(258,344);ctx.stroke();
+goldText(title,x+w/2,302,58);
+ctx.fillStyle='#2b1a08';ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.font='900 '+fitSize(store,w-36,40)+'px '+SERIF;ctx.fillText(store,x+w/2,392);
+ctx.font='900 36px '+SERIF;ctx.fillText('業務：',x+w/2,442);
+// name plaque
+rr(x+12,505,w-24,104,20);ctx.fillStyle=redGrad(505,609);ctx.fill();
+ctx.lineWidth=6;ctx.strokeStyle=goldGrad(505,609);ctx.stroke();
+goldText(name,x+w/2,558,fitSize(name,w-60,64));
+ctx.restore()}
+function ribbon(text){
+const y=1012,h=150;
+ctx.save();ctx.shadowColor='rgba(100,30,0,.45)';ctx.shadowBlur=20;ctx.shadowOffsetY=8;
+// side folds
+for(const dir of[-1,1]){ctx.beginPath();const cx=W/2+dir*560;
+ctx.moveTo(cx,y+22);ctx.lineTo(cx+dir*190,y+52);ctx.lineTo(cx+dir*150,y+h/2);
+ctx.lineTo(cx+dir*190,y+h-22);ctx.lineTo(cx,y+h-8);ctx.closePath();
+ctx.fillStyle=redGrad(y,y+h);ctx.fill();ctx.lineWidth=5;ctx.strokeStyle='#e9c46a';ctx.stroke()}
+// main band
+rr(W/2-590,y,1180,h,42);ctx.fillStyle=redGrad(y,y+h);ctx.fill();
+ctx.shadowBlur=0;ctx.lineWidth=8;ctx.strokeStyle=goldGrad(y,y+h);ctx.stroke();
+rr(W/2-566,y+16,1132,h-32,32);ctx.lineWidth=3;ctx.strokeStyle='rgba(255,230,160,.75)';ctx.stroke();
+laurel(W/2-470,y+h/2,1);laurel(W/2+470,y+h/2,-1);
+goldText(text,W/2,y+h/2+4,fitSize(text,760,108));
+ctx.restore()}
+
+function draw(){
+ctx.clearRect(0,0,W,H);
+// background
+const bg=ctx.createRadialGradient(W/2,430,120,W/2,560,1050);
+bg.addColorStop(0,'#ffffff');bg.addColorStop(.55,'#fff6e3');bg.addColorStop(1,'#f3d9a4');
+ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+silk(0);silk(1);
+// photo
+const px=370,py=292,pw=860,ph=700;
+ctx.save();rr(px-10,py-10,pw+20,ph+20,30);
+ctx.shadowColor='rgba(120,70,10,.4)';ctx.shadowBlur=26;ctx.shadowOffsetY=10;
+ctx.fillStyle=goldGrad(py,py+ph);ctx.fill();ctx.restore();
+ctx.save();rr(px,py,pw,ph,24);ctx.clip();
+if(img){const zoom=+$('zoom').value/100;
+const sc=Math.max(pw/img.width,ph/img.height)*zoom;
+const dw=img.width*sc,dh=img.height*sc;
+ctx.drawImage(img,px+(pw-dw)/2+offX,py+(ph-dh)/2+offY,dw,dh)}
+else{ctx.fillStyle='#f7ead2';ctx.fillRect(px,py,pw,ph);
+ctx.fillStyle='#9a7434';ctx.textAlign='center';ctx.font='900 54px '+SERIF;
+ctx.fillText('請上傳成交照片',W/2,py+ph/2-20);
+ctx.font='700 34px '+SERIF;ctx.fillText('照片會自動放進中間',W/2,py+ph/2+48)}
+ctx.restore();
+// title
+goldText('賀',118,104,168);
+laurel(468,116,1);laurel(1132,116,-1);
+goldText('成交',W/2,116,178);
+ctx.save();ctx.textAlign='center';ctx.fillStyle='#8a1414';
+ctx.font='900 44px '+SERIF;ctx.fillText('永慶不動產 花蓮吉安和平加盟店',W/2,238);ctx.restore();
+// side boxes
+sideBox(28,'開發',$('devStore').value||'永慶吉安和平店',$('devName').value||'業務');
+sideBox(W-358,'行銷',$('saleStore').value||'永慶吉安和平店',$('saleName').value||'業務');
+// sparkles
+[[70,700,34],[120,820,24],[1530,700,34],[1480,820,24],[330,190,20],[1270,190,20],[90,960,26],[1510,960,26]]
+.forEach(([x,y,s])=>sparkle(x,y,s));
+ribbon($('prop').value||'賀成交');
+}
+['prop','devName','devStore','saleName','saleStore','zoom'].forEach(id=>$(id).addEventListener('input',draw));
+$('photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+const im=new Image();im.onload=()=>{img=im;offX=0;offY=0;$('zoom').value=100;draw()};
+im.src=URL.createObjectURL(f)});
+// drag photo
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,ox:offX,oy:offY};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const k=W/cv.getBoundingClientRect().width;
+offX=drag.ox+(e.clientX-drag.x)*k;offY=drag.oy+(e.clientY-drag.y)*k;draw()});
+cv.addEventListener('pointerup',()=>drag=null);
+$('download').addEventListener('click',()=>{draw();
+const a=document.createElement('a');
+a.download='成交圖_'+($('prop').value||'賀成交')+'.png';
+a.href=cv.toDataURL('image/png');a.click()});
+draw();
+</script>
+</body>
+</html>
