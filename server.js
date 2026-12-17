@@ -124,6 +124,8 @@ const blocked=items.find(t=>keyState(prop.code,t)||(t==='key'&&(prop.keyState||'
 if(blocked){await lineReply(ev.replyToken,'無法借出：'+(blocked==='key'?'鑰匙':'產調')+'目前不可借（已借出／未在店內／未列印）。\n物件：'+prop.code+' '+prop.address)}
 else{const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:prop.code,itemType:t,name:sender.name||'內部人員',phone:'',store:'弘天團隊（內部）',status:'借出中',borrowedAt:new Date().toISOString()};db.records.push(r);return r});
 save();notifyBorrow(prop,recs);
+const bad=db.records.filter(r=>r.phone===b.phone&&r.overdueNotified).length;
+if(bad>=2)linePush(`⚠️ 黑名單提醒\n${b.name}（${b.store}）${b.phone} 過去逾時 ${bad} 次，剛借了 ${prop.code} ${prop.address}，請留意歸還。`,null);
 await lineReply(ev.replyToken,'🔑 已借出：'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示已借出，並通知承辦與秘書。')}
 }
 else if(prop&&isInternal&&/^(還|歸還)\s/.test(text)&&/(鑰匙|產調)/.test(text)){
@@ -194,10 +196,13 @@ if(!b.name||!b.phone||!b.store)return send(res,400,{error:'請填姓名、電話
 const items=[]; if(b.borrowKey!==false)items.push('key'); if(b.borrowDoc)items.push('doc');
 if(!items.length)return send(res,400,{error:'請至少勾選鑰匙或產調'});
 for(const t of items)if(keyState(b.code,t))return send(res,400,{error:(t==='key'?'鑰匙':'產調')+'已借出中'});
+if(items.includes('key')&&prop.keyLost)return send(res,400,{error:'鑰匙遺失補打中，請洽秘書或承辦'});
 if(items.includes('key')&&(prop.keyState||'在店內')!=='在店內')return send(res,400,{error:'鑰匙未在店內，請洽承辦'});
 if(items.includes('doc')&&(prop.docState||'已列印')!=='已列印')return send(res,400,{error:'產調未列印，不能外借'});
 const recs=items.map(t=>{const r={id:crypto.randomUUID(),code:b.code,itemType:t,name:b.name,phone:b.phone,store:b.store,status:'借出中',borrowedAt:new Date().toISOString()};db.records.push(r);return r});
 save();notifyBorrow(prop,recs);
+const bad=db.records.filter(r=>r.phone===b.phone&&r.overdueNotified).length;
+if(bad>=2)linePush(`⚠️ 黑名單提醒\n${b.name}（${b.store}）${b.phone} 過去逾時 ${bad} 次，剛借了 ${prop.code} ${prop.address}，請留意歸還。`,null);
 return send(res,200,{ok:true,records:recs});}
 if(p==='/api/return-request'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
@@ -263,10 +268,31 @@ const old=i>=0?db.properties[i]:null;
 const prop={code:b.code,address:b.address,agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
 price:b.price!==undefined?(b.price&&!/萬$|元$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
-docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false)};
+docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false),keyCount:b.keyCount!==undefined?Number(b.keyCount)||1:(old?old.keyCount||1:1),keyLost:old?!!old.keyLost:false,reservations:old?old.reservations||[]:[],docDate:b.docDate!==undefined?b.docDate:(old?old.docDate||'':''),keyReturned:old?!!old.keyReturned:false};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
-audit(req,i>=0?'編輯物件':'新增物件',prop.code+' '+prop.address);save();return send(res,200,{ok:true});}
+audit(req,i>=0?'編輯物件':'新增物件',prop.code+' '+prop.address);save();
+const dup=db.properties.find(x=>x.code!==prop.code&&x.address.trim()===prop.address.trim()&&!['已成交','委託結束','屋主不賣'].includes(x.status));
+if(dup)linePush(`⚠️ 地址重複提醒\n地址：${prop.address}\n新物件：${prop.code}（承辦 ${prop.agent||''}）\n舊物件：${dup.code}（承辦 ${dup.agent||''}）\n同地址但委託編號不同，請秘書確認是否需要更新編號或承辦人。`,null);
+if(['已成交','委託結束'].includes(prop.status)&&(!old||old.status!==prop.status)&&!prop.keyReturned){
+const text=`🏠 物件${prop.status}，請交還鑰匙\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent||''}\n請把鑰匙還給屋主，交還後在系統標記「鑰匙已交還」。`;
+if(prop.agentLineId)linePushAgentOnly(text,prop.agentLineId);linePush(text,null);}
+return send(res,200,{ok:true});}
+if(p==='/api/key-lost'&&req.method==='POST'){const sess=requireRole(req,res,['admin','staff']);if(!sess)return;const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到物件'});
+prop.keyLost=!!b.lost;audit(req,b.lost?'鑰匙遺失登記':'鑰匙已補打',prop.code+' '+prop.address);save();
+if(b.lost){const text=`🔑 鑰匙遺失\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent||''}\n登記人：${sess.name}\n請補打鑰匙，補好後在系統取消遺失。`;
+if(prop.agentLineId)linePushAgentOnly(text,prop.agentLineId);linePush(text,null);}
+return send(res,200,{ok:true});}
+if(p==='/api/reserve'&&req.method==='POST'){const sess=requireRole(req,res,['admin','staff']);if(!sess)return;const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到物件'});
+prop.reservations=prop.reservations||[];
+if(b.cancel)prop.reservations=prop.reservations.filter(r=>r.id!==b.id);
+else prop.reservations.push({id:'rs'+Date.now(),by:sess.name,when:b.when||'',note:b.note||''});
+audit(req,b.cancel?'取消預約帶看':'預約帶看',prop.code+' '+(b.when||''));save();return send(res,200,{ok:true});}
+if(p==='/api/key-returned'&&req.method==='POST'){const sess=requireRole(req,res,['admin','staff']);if(!sess)return;const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到物件'});
+prop.keyReturned=!!b.returned;audit(req,b.returned?'鑰匙已交還屋主':'取消鑰匙交還',prop.code+' '+prop.address);save();return send(res,200,{ok:true});}
 if(p==='/api/qr-printed'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 for(const code of (b.codes||[])){const pr=db.properties.find(x=>x.code===code);if(pr)pr.qrPrinted=!!b.printed}
 save();return send(res,200,{ok:true});}
