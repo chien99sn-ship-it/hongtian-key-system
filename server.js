@@ -143,7 +143,7 @@ const ambiguous=propMatches.length>1;
 
 if(/^(指令|說明|幫助|help)$/i.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'指令說明只有內部人員可以使用，請先綁定並設定身分。');
-else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・查借用人 王小明、查地址 大馬\n・我的待審核、本月統計、今日彙總\n・大馬路100號 承辦改王小明（主管／秘書直接改，業務送審核）\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調');
+else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・查借用人 王小明、查地址 大馬\n・我的待審核、本月統計、上月統計、今日彙總\n・大馬路100號 承辦改王小明（主管／秘書直接改，業務送審核）\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調');
 }
 else if(/^(待確認|待確認歸還|待審核|排行|借閱排行)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
@@ -180,7 +180,7 @@ await lineReply(ev.replyToken,'已送秘書審核\n物件：'+prop.address+'\n�
 }
 }
 
-else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出|我的待審核|本月統計|今日彙總|每日彙總)$/.test(text)||/^(查借用人|查地址)\s*/.test(text)){
+else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出|我的待審核|本月統計|上月統計|今日彙總|每日彙總)$/.test(text)||/^(查借用人|查地址)\s*/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
 else if(text==='今日彙總'||text==='每日彙總'){
 const now=Date.now();
@@ -213,13 +213,15 @@ await lineReply(ev.replyToken,recs.length?'🔑 今日借出（'+recs.length+' �
 const list=(db.reviews||[]).filter(r=>(sender.name&&r.agent===sender.name)||db.properties.some(p=>p.code===r.code&&p.agentLineId===id));
 const pend=list.filter(r=>r.status==='待審核');
 await lineReply(ev.replyToken,list.length?'📋 你的審核進度（待審核 '+pend.length+' 件）\n'+list.slice(0,15).map(r=>'・'+r.address+'：'+r.type+'，'+r.status).join('\n'):'📋 你目前沒有送審紀錄。');
-}else if(text==='本月統計'){
-const m=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);
+}else if(text==='本月統計'||text==='上月統計'){
+const _now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
+if(text==='上月統計')_now.setMonth(_now.getMonth()-1);
+const m=_now.getFullYear()+'-'+String(_now.getMonth()+1).padStart(2,'0');
 const recs=db.records.filter(r=>new Date(r.borrowedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)===m);
 const over=recs.filter(r=>r.overdueNotified).length;
 const cnt={};recs.forEach(r=>{const pr=db.properties.find(x=>x.code===r.code);const k=pr?pr.address:r.code;cnt[k]=(cnt[k]||0)+1});
 const hot=Object.entries(cnt).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>k+' '+v+'次').join('、')||'尚無';
-await lineReply(ev.replyToken,'📊 本月統計（'+m+'）\n借出：'+recs.length+' 次\n逾時：'+over+' 次\n最熱門物件：'+hot);
+await lineReply(ev.replyToken,'📊 '+(text==='上月統計'?'上月統計':'本月統計')+'（'+m+'）\n借出：'+recs.length+' 次\n逾時：'+over+' 次\n最熱門物件：'+hot);
 }else if(/^查地址/.test(text)){
 const q=text.replace(/^查地址\s*/,'').trim().replace(/\s/g,'');
 const list=q?db.properties.filter(x=>(x.address&&x.address.replace(/\s/g,'').includes(q))||x.code.includes(q)):[];
