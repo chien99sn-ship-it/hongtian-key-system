@@ -58,9 +58,9 @@ async function homeInner(){
     <label>店內人員 PIN</label><input id="sp" type="password">
     <button id="setupBtn">設定完成</button></div>`;
     document.getElementById('setupBtn').onclick=async()=>{await post('/api/setup',{adminPin:ap.value,staffPin:sp.value});home()};return}
-  if(!token){app.innerHTML=`<div class="card"><h2>店內登入</h2><label>PIN</label><input id="pin" type="password">
+  if(!token){app.innerHTML=`<div class="card"><h2>店內登入</h2><label>姓名（個人帳號才填）</label><input id="loginName" value="${esc(localStorage.getItem('loginName')||'')}" placeholder="例：子茜"><label>PIN</label><input id="pin" type="password">
     <button id="loginBtn">登入</button><p>借鑰匙的人不用登入，直接掃鑰匙上的 QR Code。</p></div>`;
-    document.getElementById('loginBtn').onclick=async()=>{try{const d=await post('/api/login',{pin:pin.value});
+    document.getElementById('loginBtn').onclick=async()=>{try{const d=await post('/api/login',{name:document.getElementById('loginName').value.trim(),pin:pin.value});localStorage.setItem('loginName',d.name||'');localStorage.setItem('confirmer',d.name||'');
       token=d.token;role=d.role;localStorage.setItem('token',token);localStorage.setItem('role',role);home()}catch(e){alert(e.message)}};return}
   const s=await api('/api/state');
   const now=Date.now();
@@ -164,7 +164,8 @@ function showTab(t){
   if(t==='manage'){
     el.innerHTML=`<div class="card"><h3>新增/編輯物件</h3>
     <label>物件編號</label><input id="m_code"><label>地址</label><input id="m_address">
-    <label>承辦人（輸入已綁定姓名會自動連結 LINE）</label><input id="m_agent" list="agentNames" oninput="autoLinkAgent()"><datalist id="agentNames">${agentOptions('')}</datalist>
+    <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect('m_agent','',"agentPick('m')")}
+    <input id="m_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
@@ -193,8 +194,16 @@ function showTab(t){
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
-    <p>借出、確認歸還、逾時、委託到期會通知秘書與該物件承辦人（主管借出不通知；申請歸還不通知，秘書在後台確認）。</p></div>`;
-    loadLineContacts();
+    <p>借出、確認歸還、逾時、委託到期會通知秘書與該物件承辦人（主管借出不通知；申請歸還不通知，秘書在後台確認）。</p></div>
+    <div class="card"><h3>個人帳號管理</h3>
+    <p>每位秘書/人員一個帳號（姓名＋PIN），多台設備可同時登入，處理紀錄會顯示是誰做的。</p>
+    <label>姓名</label><input id="u_name"><label>PIN</label><input id="u_pin" type="password">
+    <label>權限</label><select id="u_role"><option value="staff">店內人員</option><option value="admin">管理員</option></select>
+    <button onclick="saveUser()">新增/更新帳號</button>
+    <div id="userList"></div></div>
+    <div class="card"><h3>處理紀錄</h3>
+    ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div>`;
+    loadLineContacts();loadUsers();
   }
 }
 function cabinetCard(p){
@@ -230,13 +239,15 @@ function filterCabinet(){const q=document.getElementById('q').value;
     c.style.display=okQ&&okF?'':'none'})}
 function filterRecords(){const q=document.getElementById('rq').value;
   document.querySelectorAll('.rec-row').forEach(r=>r.style.display=r.dataset.text.includes(q)?'':'none')}
-function agentOptions(sel){return (window._contacts||[]).filter(c=>c.name&&['業務','主管'].includes(c.role)).map(c=>`<option value="${esc(c.name)}"${c.name===sel?' selected':''}>`).join('')}
+function agentOptions(sel){const names=[...new Set([...(window._contacts||[]).filter(c=>c.name&&['業務','主管'].includes(c.role)).map(c=>c.name),...(window._state?window._state.properties.map(p=>p.agent).filter(Boolean):[])])];
+return names.map(n=>`<option value="${esc(n)}"${n===sel?' selected':''}>${esc(n)}</option>`).join('')}
+function agentSelect(id,sel,onchange){return `<select id="${id}" onchange="${onchange}"><option value="">請選擇承辦人</option>${agentOptions(sel)}${sel&&!agentOptions(sel).includes('value="'+esc(sel)+'"')?`<option value="${esc(sel)}" selected>${esc(sel)}</option>`:''}<option value="__custom__">其他（手動輸入）</option></select>`}
 function autoLinkAgent(){const c=(window._contacts||[]).find(x=>x.name&&x.name===m_agent.value.trim());
   if(c)m_agentLineId.value=c.id}
 function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_code" value="${esc(p?p.code:'')}">
   <label>地址</label><input id="${pre}_address" value="${esc(p?p.address:'')}">
-  <label>承辦人（輸入已綁定姓名自動連結 LINE）</label><input id="${pre}_agent" list="${pre}_names" value="${esc(p?p.agent:'')}" oninput="autoLink('${pre}')">
-  <datalist id="${pre}_names">${agentOptions(p?p.agent:'')}</datalist>
+  <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect(pre+'_agent',p?p.agent:'',"agentPick('"+pre+"')")}
+  <input id="${pre}_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
   <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
   <label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
   <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
@@ -244,10 +255,13 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
   <label>鑰匙狀態</label><select id="${pre}_keyState">${['在店內','未在店內'].map(x=>`<option${p&&(p.keyState||'在店內')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>產調狀態</label><select id="${pre}_docState">${['已列印','未列印'].map(x=>`<option${p&&(p.docState||'已列印')===x?' selected':''}>${x}</option>`).join('')}</select>
   <button onclick="saveInline('${pre}')">儲存</button>`}
-function autoLink(pre){const ag=document.getElementById(pre+'_agent'),li=document.getElementById(pre+'_line');
-  const c=(window._contacts||[]).find(x=>x.name&&x.name===ag.value.trim());if(c)li.value=c.id}
+function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=document.getElementById(pre+'_agentCustom'),li=document.getElementById(pre+'_line');
+  cu.style.display=ag.value==='__custom__'?'':'none';
+  const c=(window._contacts||[]).find(x=>x.name&&x.name===ag.value);li.value=c?c.id:''}
+function agentValue(pre){const ag=document.getElementById(pre+'_agent');
+  return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:g('address'),agent:g('agent'),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState')});
+  try{await post('/api/property',{code:g('code'),address:g('address'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 function toggleMore(code){const b=document.getElementById('more_'+code);b.style.display=b.style.display==='none'?'block':'none'}
 function toggleAdd(){const b=document.getElementById('addBox');
@@ -282,9 +296,9 @@ async function reviewAction(id,action){const by=document.getElementById('rv_'+id
   const correctedPrice=document.getElementById('rvp_'+id).value;
   try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus,correctedPrice});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
-  m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';
+  m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';document.getElementById('m_agent').innerHTML='<option value="">請選擇承辦人</option>'+agentOptions(p.agent)+'<option value="__custom__">其他（手動輸入）</option>';document.getElementById('m_agent').value=p.agent;
   m_end.value=p.commissionEnd||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
-async function saveProperty(){await post('/api/property',{code:m_code.value,address:m_address.value,agent:m_agent.value,
+async function saveProperty(){await post('/api/property',{code:m_code.value,address:m_address.value,agent:agentValue('m'),
   agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
 async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
   await post('/api/property-delete',{code});home()}
@@ -310,6 +324,10 @@ try{await post('/api/line-contact-delete',{id});alert('已解綁');home()}catch(
 async function clearLine(){if(!confirm('確定刪除全部 LINE 設定？Token、Secret、秘書、已綁定 ID、承辦 LINE 連結都會清除，之後不會再發 LINE 通知。'))return;
 try{await post('/api/line-clear',{});alert('LINE 設定已刪除');home()}catch(e){alert(e.message)}}
 async function setContactRole(id,role){try{await post('/api/line-contact-role',{id,role})}catch(e){alert(e.message)}}
+async function loadUsers(){try{const d=await api('/api/users');const el=document.getElementById('userList');if(!el)return;
+el.innerHTML=d.users.length?d.users.map(u=>`<p><b>${esc(u.name)}</b>（${u.role==='admin'?'管理員':'店內人員'}）<button class="danger small" onclick="deleteUser('${esc(u.name)}')">刪除</button></p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
+async function saveUser(){try{await post('/api/user-save',{name:document.getElementById('u_name').value.trim(),pin:document.getElementById('u_pin').value,role:document.getElementById('u_role').value});alert('帳號已儲存');loadUsers()}catch(e){alert(e.message)}}
+async function deleteUser(name){if(!confirm('確定刪除帳號 '+name+'？'))return;try{await post('/api/user-delete',{name});loadUsers()}catch(e){alert(e.message)}}
 async function saveSettings(){await post('/api/settings',{lineToken:lineToken.value,lineSecret:lineSecret.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});alert('已儲存');home()}
 async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
 
