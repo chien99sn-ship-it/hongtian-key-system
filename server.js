@@ -109,6 +109,7 @@ if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels')){
 return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8'),'text/html; charset=utf-8');
 }
 if(req.method==='GET'&&p==='/app.js')return send(res,200,fs.readFileSync(path.join(__dirname,'public','app.js'),'utf8'),'text/javascript; charset=utf-8');
+if(req.method==='GET'&&p==='/thanks.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','thanks.gif')))}
 if(req.method==='GET'&&p==='/cheer.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.gif')))}
 if(req.method==='GET'&&p==='/cheer.mp4'){res.writeHead(200,{'Content-Type':'video/mp4'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.mp4')))}
 if(req.method==='GET'&&p==='/cheer.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.png')))}
