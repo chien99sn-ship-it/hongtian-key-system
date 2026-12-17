@@ -156,7 +156,13 @@ function showTab(t){
       :'<div class="card">目前沒有待審核的承辦回報。</div>';
   }
   if(t==='records'){
-    el.innerHTML=`<div class="card"><input id="rq" placeholder="搜尋物件 / 借用人 / 電話" oninput="filterRecords()"><button onclick="exportCsv()">匯出 CSV</button>
+    const _rank=(key)=>{const m={};s.records.forEach(r=>{const k=key(r);if(k)m[k]=(m[k]||0)+1});
+    return Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5)};
+    el.innerHTML=`<div class="card"><h3>借閱排行（每週一早上推播給業務）</h3>
+    <p><b>最常借的同業店家：</b>${_rank(r=>r.store).map(([k,v])=>esc(k)+' '+v+'次').join('、')||'尚無'}</p>
+    <p><b>最常借的人：</b>${_rank(r=>r.name).map(([k,v])=>esc(k)+' '+v+'次').join('、')||'尚無'}</p>
+    <p><b>最熱門物件：</b>${_rank(r=>r.code).map(([k,v])=>esc(k)+' '+v+'次').join('、')||'尚無'}</p></div>
+    <div class="card"><input id="rq" placeholder="搜尋物件 / 借用人 / 電話" oninput="filterRecords()"><button onclick="exportCsv()">匯出 CSV</button>
     <table><tr><th>物件</th><th>項目</th><th>借用人</th><th>狀態</th><th>借出</th><th>歸還</th><th>確認人</th></tr>
     ${s.records.map(r=>`<tr class="rec-row" data-text="${esc(r.code+r.name+r.phone+r.store)}"><td>${esc(r.code)}</td><td>${r.itemType==='doc'?'產調':'鑰匙'}</td><td>${esc(r.name)}（${esc(r.store)}）<br>${esc(r.phone)}</td>
     <td>${esc(r.status)}</td><td>${new Date(r.borrowedAt).toLocaleString('zh-TW')}</td><td>${r.returnedAt?new Date(r.returnedAt).toLocaleString('zh-TW'):''}</td><td>${esc(r.confirmedBy||'')}</td></tr>`).join('')}</table></div>`;
