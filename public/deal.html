@@ -68,6 +68,15 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <option value="retro">復古懷舊</option>
 <option value="dream">夢幻柔光</option>
 </select>
+<label>自動美肌程度</label>
+<input type="range" id="beauty" min="0" max="100" value="45">
+<label>標記保持原樣的人</label>
+<button type="button" id="markMode" style="margin-top:0;background:linear-gradient(180deg,#f5a623,#c47f12)">✏️ 開始標記（點照片上的人）</button>
+<label>標記圈大小</label>
+<input type="range" id="markSize" min="40" max="260" value="120">
+<button type="button" id="markUndo" style="background:#fff;color:#8a1414">↩️ 取消上一個標記</button>
+<button type="button" id="markClear" style="background:#fff;color:#8a1414">清除全部標記</button>
+<p class="hint">被圈起來的人保持原樣，不套濾鏡、不美肌；沒標記的部分自動美肌＋套人物風格。</p>
 <label>照片大小</label>
 <input type="range" id="zoom" min="100" max="220" value="100">
 <p class="hint">照片位置不對：直接在圖上拖曳移動，滑桿調整大小。</p>
@@ -78,7 +87,7 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <script>
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const W=1600,H=1200;
-let img=null,offX=0,offY=0;
+let img=null,offX=0,offY=0,marks=[],marking=false;
 const $=id=>document.getElementById(id);
 const SERIF='"Noto Serif TC","Songti TC","PMingLiU",serif';
 const THEMES={
@@ -185,7 +194,7 @@ laurel(W/2-470,y+h/2,1);laurel(W/2+470,y+h/2,-1);
 goldText(text,W/2,y+h/2+4,fitSize(text,760,108));
 ctx.restore()}
 
-function draw(){
+function draw(forExport){
 ctx.clearRect(0,0,W,H);
 // background
 const bg=ctx.createRadialGradient(W/2,430,120,W/2,560,1050);
@@ -201,8 +210,30 @@ ctx.save();rr(px,py,pw,ph,24);ctx.clip();
 if(img){const zoom=+$('zoom').value/100;
 const sc=Math.max(pw/img.width,ph/img.height)*zoom;
 const dw=img.width*sc,dh=img.height*sc;
+const dx=px+(pw-dw)/2+offX,dy=py+(ph-dh)/2+offY;
 ctx.filter=FILTERS[$('photoStyle').value]||'none';
-ctx.drawImage(img,px+(pw-dw)/2+offX,py+(ph-dh)/2+offY,dw,dh);ctx.filter='none'}
+ctx.drawImage(img,dx,dy,dw,dh);ctx.filter='none';
+// 自動美肌：柔光疊加（標記區稍後還原原圖）
+const bv=+$('beauty').value/100;
+if(bv>0){ctx.save();ctx.globalAlpha=bv*0.55;
+ctx.filter='blur(7px) brightness(1.10) saturate(1.12)';
+ctx.drawImage(img,dx,dy,dw,dh);ctx.restore();ctx.filter='none'}
+// 標記的人保持原樣：羽化橢圓還原未修圖
+for(const m of marks){
+// 羽化還原：暫存畫布 + 漸層遮罩，邊緣不生硬
+const tw=Math.ceil(m.r*2),th=Math.ceil(m.r*2.5);
+const tc=document.createElement('canvas');tc.width=tw;tc.height=th;
+const tctx=tc.getContext('2d');
+tctx.drawImage(img,dx-(m.x-m.r),dy-(m.y-m.r*1.25),dw,dh);
+tctx.globalCompositeOperation='destination-in';
+tctx.save();tctx.translate(tw/2,th/2);tctx.scale(1,1.25);
+const mg=tctx.createRadialGradient(0,0,m.r*0.55,0,0,m.r);
+mg.addColorStop(0,'rgba(0,0,0,1)');mg.addColorStop(1,'rgba(0,0,0,0)');
+tctx.fillStyle=mg;tctx.beginPath();tctx.arc(0,0,m.r,0,Math.PI*2);tctx.fill();tctx.restore();
+ctx.drawImage(tc,m.x-m.r,m.y-m.r*1.25);
+if(!forExport){ctx.save();ctx.setLineDash([12,9]);ctx.lineWidth=5;
+ctx.strokeStyle='#ffcf4d';ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=6;
+ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*1.25,0,0,Math.PI*2);ctx.stroke();ctx.restore()}}}
 else{ctx.fillStyle='#f7ead2';ctx.fillRect(px,py,pw,ph);
 ctx.fillStyle='#9a7434';ctx.textAlign='center';ctx.font='900 54px '+SERIF;
 ctx.fillText('請上傳成交照片',W/2,py+ph/2-20);
@@ -222,20 +253,29 @@ sideBox(W-358,'行銷',$('saleStore').value||'永慶吉安和平店',$('saleName
 .forEach(([x,y,s])=>sparkle(x,y,s));
 ribbon($('prop').value||'賀成交');
 }
-['prop','devName','devStore','saleName','saleStore','zoom','fontStyle','bgStyle','photoStyle'].forEach(id=>$(id).addEventListener('input',draw));
+['prop','devName','devStore','saleName','saleStore','zoom','fontStyle','bgStyle','photoStyle','beauty'].forEach(id=>$(id).addEventListener('input',draw));
 $('photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
-const im=new Image();im.onload=()=>{img=im;offX=0;offY=0;$('zoom').value=100;draw()};
+const im=new Image();im.onload=()=>{img=im;offX=0;offY=0;marks=[];$('zoom').value=100;draw()};
 im.src=URL.createObjectURL(f)});
 // drag photo
 let drag=null;
-cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,ox:offX,oy:offY};cv.setPointerCapture(e.pointerId)});
+function cvPos(e){const r=cv.getBoundingClientRect();
+return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);
+if(marking){const p=cvPos(e);marks.push({x:p.x,y:p.y,r:+$('markSize').value});draw();return}
+drag={x:e.clientX,y:e.clientY,ox:offX,oy:offY}});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const k=W/cv.getBoundingClientRect().width;
 offX=drag.ox+(e.clientX-drag.x)*k;offY=drag.oy+(e.clientY-drag.y)*k;draw()});
 cv.addEventListener('pointerup',()=>drag=null);
-$('download').addEventListener('click',()=>{draw();
+$('markMode').addEventListener('click',()=>{marking=!marking;
+$('markMode').textContent=marking?'✅ 標記中…點照片上的人（再按結束）':'✏️ 開始標記（點照片上的人）';
+cv.style.cursor=marking?'crosshair':'grab'});
+$('markUndo').addEventListener('click',()=>{marks.pop();draw()});
+$('markClear').addEventListener('click',()=>{marks=[];draw()});
+$('download').addEventListener('click',()=>{draw(true);
 const a=document.createElement('a');
 a.download='成交圖_'+($('prop').value||'賀成交')+'.png';
-a.href=cv.toDataURL('image/png');a.click()});
+a.href=cv.toDataURL('image/png');a.click();draw()});
 draw();
 </script>
 </body>
