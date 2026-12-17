@@ -66,9 +66,9 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <option value="tpl2">黑金高級・圖二效果</option>
 <option value="tpl3">紅金城市・圖二效果</option>
 <option value="tpl4">帥氣卡通・圖二效果</option>
-<option value="tpl5">粉紅浪漫（質感模板）</option>
-<option value="tpl6">藍金質感（質感模板）</option>
-<option value="tpl7">紫金奢華（質感模板）</option>
+<option value="tpl5">吉卜力風・圖二效果</option>
+<option value="tpl6">兩津勘吉風・圖二效果</option>
+<option value="tpl7">七龍珠風・圖二效果</option>
 <option value="tpl8">綠金清新（質感模板）</option>
 <option value="red">手繪紅金</option>
 <option value="blue">手繪藍金</option>
@@ -89,6 +89,12 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <option value="manga">漫畫風</option>
 <option value="handsome">帥氣卡通</option>
 <option value="elegant">優雅女生</option>
+<option value="ghibli">吉卜力風</option>
+<option value="ryotsu">兩津勘吉風</option>
+<option value="dbz">七龍珠風</option>
+<option value="maruko">櫻桃小丸子風</option>
+<option value="shin">蠟筆小新風</option>
+<option value="ceo">霸總風</option>
 </select>
 <label>左邊人物</label>
 <select id="fillStyleL">
@@ -322,9 +328,9 @@ tpl1:{src:'/frame1.png',photo:[405,330,790,688],left:[36,408,224,372],right:[134
 tpl2:{src:'/frame2.png',photo:[368,438,864,566],left:[52,522,176,268],right:[1372,522,176,268],ribbon:[310,1046,560,104],plaque:'dark',ribbonText:'darkred'},
 tpl3:{src:'/frame3.png',photo:[340,276,920,700],left:[16,578,232,148],right:[1352,578,232,148],ribbon:[450,1052,700,110],plaque:'red',ribbonText:'gold'},
 tpl4:{src:'/frame4.png',photo:[330,424,940,486],left:[236,1064,186,112],right:[1404,1064,186,112],ribbon:[540,936,640,104],plaque:'bottom',ribbonText:'darkred'},
-tpl5:{src:'/tpl5o.png',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'light',ribbonText:'gold'},
-tpl6:{src:'/tpl6o.png',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'darkred'},
-tpl7:{src:'/tpl7o.png',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'gold'},
+tpl5:{src:'/frame5.png',photo:[405,330,790,688],left:[36,408,224,372],right:[1340,408,224,372],ribbon:[450,1018,700,118],plaque:'light',ribbonText:'gold'},
+tpl6:{src:'/frame6.png',photo:[405,330,790,688],left:[36,408,224,372],right:[1340,408,224,372],ribbon:[450,1018,700,118],plaque:'light',ribbonText:'gold'},
+tpl7:{src:'/frame7.png',photo:[405,330,790,688],left:[36,408,224,372],right:[1340,408,224,372],ribbon:[450,1018,700,118],plaque:'light',ribbonText:'gold'},
 tpl8:{src:'/tpl8o.png',photo:[405,330,790,688],left:[78,318,282,392],right:[1240,318,282,392],ribbon:[470,1046,660,96],plaque:'dark',ribbonText:'darkred'}};
 const tplImgs={};
 Object.entries(TEMPLATES).forEach(([k,t])=>{const im=new Image();im.onload=()=>draw();im.src=t.src;tplImgs[k]=im});
@@ -473,6 +479,9 @@ $('fillStyleR').value=pick(['boy','girl','suit','cap','glasses']);
 $('beauty').value=45+Math.floor(Math.random()*40);
 draw()}
 $('randomStyle').addEventListener('click',randomStyle);
+const ART_FRAME={ghibli:'tpl5',ryotsu:'tpl6',dbz:'tpl7',maruko:'tpl8',shin:'tpl9',ceo:'tpl10',q:'tpl1',manga:'tpl2',handsome:'tpl4',elegant:'tpl3'};
+$('artStyle').addEventListener('change',e=>{const f=ART_FRAME[e.target.value];
+if(f&&document.querySelector('#bgStyle option[value="'+f+'"]'))$('bgStyle').value=f;draw()});
 $('download').addEventListener('click',()=>{if($('autoRandom').checked)randomStyle();draw(true);
 cv.toBlob(blob=>{const url=URL.createObjectURL(blob);
 const imgEl=$('result');imgEl.src=url;imgEl.style.display='block';
