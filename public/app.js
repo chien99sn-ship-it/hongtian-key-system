@@ -135,7 +135,7 @@ function showTab(t){
       const ids=rs.map(x=>x.id).join(',');
       return `<div class="card"><h3>${esc(code)} ${items}</h3>
       <p>${esc(p.address||'')}<br>承辦人：${esc(p.agent||'')}<br>借用人：${esc(r.name)}（${esc(r.store)}）${esc(r.phone)}<br>借出：${new Date(r.borrowedAt).toLocaleString('zh-TW')}</p>
-      <label>確認人姓名</label><input id="cf_${r.id}" placeholder="填確認人姓名">
+      <label>確認人姓名</label><input id="cf_${r.id}" placeholder="填確認人姓名" value="${esc(localStorage.getItem('confirmer')||'')}">
       <button onclick="confirmReturnAll('${ids}','${r.id}')">都收到，確認歸還</button>
       ${rs.length>1?rs.map(x=>`<button class="ghost" onclick="confirmReturnOne('${x.id}','${r.id}')">只收到${x.itemType==='doc'?'產調':'鑰匙'}</button>`).join(''):''}
       <button class="danger" onclick="rejectReturnAll('${ids}')">還沒收到，退回借出中</button></div>`}).join('')
@@ -185,6 +185,7 @@ function showTab(t){
     <p>Webhook URL（貼到 LINE Developers 的 Messaging API 設定並開啟 Use webhook）：<br><b>${location.origin}/line/webhook</b></p>
     <p>秘書與承辦人加官方帳號好友後，傳一句「綁定」，ID 就會出現在下面，不用自己找。</p>
     <div id="lineContacts">載入已綁定 ID…</div>
+    <p style="font-size:20px;font-weight:800">本月 LINE 已發送：${s.settings.lineCount||0} / 200 則${(s.settings.lineCount||0)>=160?' <b style="color:#c00">快到免費額度上限</b>':''}</p>
     <p style="font-size:20px;font-weight:800">目前秘書：${s.settings.secretaryId?esc(((s.contacts||[]).find(c=>c.id===s.settings.secretaryId)||{}).name||'已綁定（未標姓名）'):'未設定'}</p>
     <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
     ${s.settings.secretaryId?'<button class="danger" onclick="unbindSecretary()">解綁秘書</button>':'<p>目前未綁定秘書。</p>'}
@@ -200,11 +201,11 @@ function cabinetCard(p){
   const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}</h3>
-  <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
+  <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}<br>委託期限：${esc(p.commissionEnd||'-')}${p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
   <p>鑰匙 ${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
   <p>產調 ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
-  ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.keyRecord.id}" placeholder="填確認人姓名"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
-  ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.docRecord.id}" placeholder="填確認人姓名"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
+  ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.keyRecord.id}" placeholder="填確認人姓名" value="${esc(localStorage.getItem('confirmer')||'')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
+  ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<label>確認人姓名</label><input id="cf_${p.docRecord.id}" placeholder="填確認人姓名" value="${esc(localStorage.getItem('confirmer')||'')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
   <div id="more_${esc(p.code)}" style="display:none">
@@ -258,15 +259,15 @@ function showQr(code){const p=window._state.properties.find(x=>x.code===code);
   new QRCode(document.getElementById('qr_'+code),{text:location.origin+'/borrow/'+encodeURIComponent(code),width:180,height:180})}
 async function confirmReturnOne(id,firstId){const el=document.getElementById('cf_'+firstId);const by=el?el.value.trim():'';
   if(!by){alert('請先填確認人姓名');return}
-  try{await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
+  try{localStorage.setItem('confirmer',by);await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
 async function confirmReturnAll(ids,firstId){const el=document.getElementById('cf_'+firstId);const by=el?el.value.trim():'';
   if(!by){alert('請先填確認人姓名');return}
-  try{for(const id of ids.split(','))await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
+  try{localStorage.setItem('confirmer',by);for(const id of ids.split(','))await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
 async function rejectReturnAll(ids){if(!confirm('確定還沒收到？狀態會退回借出中。'))return;
   try{for(const id of ids.split(','))await post('/api/return-reject',{recordId:id});alert('已退回借出中');home()}catch(e){alert(e.message)}}
 async function confirmReturn(id){const el=document.getElementById('cf_'+id);const by=el?el.value.trim():'';
   if(!by){alert('請先填確認人姓名');return}
-  try{await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
+  try{localStorage.setItem('confirmer',by);await post('/api/return-confirm',{recordId:id,confirmedBy:by});alert('已確認歸還');home()}catch(e){alert(e.message)}}
 async function rejectReturn(id){if(!confirm('確定還沒收到？狀態會退回借出中。'))return;
   try{await post('/api/return-reject',{recordId:id});alert('已退回借出中');home()}catch(e){alert(e.message)}}
 async function reviewAction(id,action){const by=document.getElementById('rv_'+id).value.trim();
