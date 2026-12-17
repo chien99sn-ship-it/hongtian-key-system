@@ -80,6 +80,7 @@ async function homeInner(){
   const pending=_recs.filter(r=>r.status==='待確認歸還');
   const out=_recs.filter(r=>r.status==='借出中');
   const expiring=s.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-now<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>now);
+  const unbound=s.properties.filter(p=>p.agent&&['委託中','已延期'].includes(p.status)&&!p.agentLineId&&!(s.contacts||[]).some(c=>c.name&&c.name===p.agent));
   const expired=s.properties.filter(p=>p.status==='已過期'||(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<now&&['委託中','已延期'].includes(p.status)));
   window._contacts=s.contacts||[];window._secretaryId=s.settings.secretaryId||'';
   app.innerHTML=`
@@ -90,11 +91,12 @@ async function homeInner(){
     <div class="card stat" style="cursor:pointer" onclick="statGo('overdue')"><b>${overdue.length}</b>逾時未還</div>
     <div class="card stat" style="cursor:pointer" onclick="showTab('reviews')"><b>${(s.reviews||[]).length}</b>待審核</div>
   </div>
-  ${(overdue.length||pending.length||(role==='admin'&&(expiring.length||expired.length)))?`<div class="card"><h3>提醒</h3>
+  ${(overdue.length||pending.length||(role==='admin'&&(expiring.length||expired.length||unbound.length)))?`<div class="card"><h3>提醒</h3>
   ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
   ${pending.map(r=>`<p style="cursor:pointer" onclick="showTab('pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
   ${role==='admin'?expiring.map(p=>`<p><span class="badge out">委託將到期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join(''):''}
   ${role==='admin'?expired.map(p=>`<p><span class="badge over">委託已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）</p>`).join(''):''}
+  ${role==='admin'&&unbound.length?`<p><span class="badge over">承辦未綁 LINE</span> ${unbound.length} 件物件通知不到承辦：${unbound.slice(0,10).map(p=>esc(p.agent)+'（'+esc(p.address)+'）').join('、')}${unbound.length>10?' 等':''}</p>`:''}
   </div>`:''}
   <div class="tabs no-print">
     <button onclick="showTab('cabinet')">鑰匙櫃</button>
