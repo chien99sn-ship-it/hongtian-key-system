@@ -33,8 +33,19 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <section class="panel">
 <label>1. 上傳成交照片</label>
 <input type="file" id="photo" accept="image/*">
+<label>標題</label>
+<input type="text" id="title" value="賀成交" maxlength="6">
 <label>物件名稱（底部大字）</label>
 <input type="text" id="prop" value="富裕別墅" maxlength="12">
+<label>成交日期（可不填）</label>
+<input type="text" id="dealDate" placeholder="例：2026.12.18" maxlength="14">
+<label>開發／行銷顯示</label>
+<select id="sideMode">
+<option value="both">開發＋行銷都顯示</option>
+<option value="dev">只顯示開發</option>
+<option value="sale">只顯示行銷</option>
+<option value="merge">同一人（開發＋行銷）</option>
+</select>
 <label>開發業務</label>
 <input type="text" id="devName" value="王靜雪經理" maxlength="10">
 <label>開發店名</label>
@@ -84,14 +95,24 @@ canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(120
 <option value="right">補右邊</option>
 <option value="both">兩邊都補</option>
 </select>
-<label>補的人物款式</label>
-<select id="fillStyle">
+<label>左邊人物款式</label>
+<select id="fillStyleL">
 <option value="boy">Q版男生</option>
 <option value="girl">Q版女生</option>
 <option value="suit">西裝業務</option>
 <option value="cap">紅帽口罩</option>
 <option value="glasses">眼鏡男生</option>
 </select>
+<label>右邊人物款式</label>
+<select id="fillStyleR">
+<option value="glasses">眼鏡男生</option>
+<option value="boy">Q版男生</option>
+<option value="girl">Q版女生</option>
+<option value="suit">西裝業務</option>
+<option value="cap">紅帽口罩</option>
+</select>
+<label>補人大小</label>
+<input type="range" id="fillSize" min="80" max="170" value="128">
 <label>照片大小</label>
 <input type="range" id="zoom" min="100" max="220" value="100">
 <p class="hint">照片位置不對：直接在圖上拖曳移動，滑桿調整大小。</p>
@@ -319,24 +340,40 @@ ctx.fillText('請上傳成交照片',W/2,py+ph/2-20);
 ctx.font='700 34px '+SERIF;ctx.fillText('照片會自動放進中間',W/2,py+ph/2+48)}
 ctx.restore();
 // title
-goldText('賀',118,104,168);
+const ttl=$('title').value||'賀成交';
+if(ttl.length<=3){goldText(ttl[0],118,104,168);
 laurel(468,116,1);laurel(1132,116,-1);
-goldText('成交',W/2,116,178);
+goldText(ttl.slice(1)||'成交',W/2,116,178)}
+else{laurel(300,116,1);laurel(1300,116,-1);
+goldText(ttl,W/2,116,fitSize(ttl,880,168))}
 ctx.save();ctx.textAlign='center';ctx.fillStyle=theme().store;
 ctx.font='900 44px '+SERIF;ctx.fillText('永慶不動產 花蓮吉安和平加盟店',W/2,238);ctx.restore();
 // side boxes
-sideBox(28,'開發',$('devStore').value||'永慶吉安和平店',$('devName').value||'業務');
-sideBox(W-358,'行銷',$('saleStore').value||'永慶吉安和平店',$('saleName').value||'業務');
+const sm=$('sideMode').value;
+if(sm==='both'||sm==='dev')sideBox(28,'開發',$('devStore').value||'永慶吉安和平店',$('devName').value||'業務');
+if(sm==='both'||sm==='sale')sideBox(W-358,'行銷',$('saleStore').value||'永慶吉安和平店',$('saleName').value||'業務');
+if(sm==='merge')sideBox(28,'開發＋行銷',$('devStore').value||'永慶吉安和平店',$('devName').value||'業務');
 // 自動補人：填補照片少一邊的空位
-const fill=$('fillSide').value,fstyle=$('fillStyle').value;
-if(fill==='left'||fill==='both')chibi(185,815,1.28,fstyle,false);
-if(fill==='right'||fill==='both')chibi(W-185,815,1.28,fstyle,true);
+const fill=$('fillSide').value,fsc=+$('fillSize').value/100;
+if(fill==='left'||fill==='both')chibi(185,815,fsc,$('fillStyleL').value,false);
+if(fill==='right'||fill==='both')chibi(W-185,815,fsc,$('fillStyleR').value,true);
 // sparkles
 [[70,700,34],[120,820,24],[1530,700,34],[1480,820,24],[330,190,20],[1270,190,20],[90,960,26],[1510,960,26]]
 .forEach(([x,y,s])=>sparkle(x,y,s));
+if($('dealDate').value){ctx.save();rr(W/2-170,952,340,52,26);
+ctx.fillStyle='rgba(255,253,244,.94)';ctx.fill();
+ctx.lineWidth=4;ctx.strokeStyle=goldGrad(952,1004);ctx.stroke();
+ctx.fillStyle=theme().store;ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.font='900 32px '+SERIF;ctx.fillText('📅 '+$('dealDate').value,W/2,979);ctx.restore()}
 ribbon($('prop').value||'賀成交');
 }
-['prop','devName','devStore','saleName','saleStore','zoom','fontStyle','bgStyle','photoStyle','beauty','fillSide','fillStyle'].forEach(id=>$(id).addEventListener('input',draw));
+const FIELDS=['title','prop','dealDate','sideMode','devName','devStore','saleName','saleStore','fontStyle','bgStyle','photoStyle','fillSide','fillStyleL','fillStyleR'];
+try{const saved=JSON.parse(localStorage.getItem('dealPoster')||'{}');
+FIELDS.forEach(id=>{if(saved[id]!==undefined)$(id).value=saved[id]})}catch(e){}
+[...FIELDS,'zoom','beauty','fillSize'].forEach(id=>$(id).addEventListener('input',()=>{
+try{const o={};FIELDS.forEach(f=>o[f]=$(f).value);
+localStorage.setItem('dealPoster',JSON.stringify(o))}catch(e){}
+draw()}));
 $('photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
 const im=new Image();im.onload=()=>{img=im;offX=0;offY=0;marks=[];$('zoom').value=100;draw()};
 im.src=URL.createObjectURL(f)});
