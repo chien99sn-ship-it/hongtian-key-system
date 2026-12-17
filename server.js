@@ -36,6 +36,7 @@ async function linePush(text,agentId){
 if(agentId)await pushOne(text,agentId);
 }
 async function linePushAgentOnly(text,to){await pushOne(text,to)}
+function markSold(prop){if(prop&&prop.status==='已成交'&&!prop.soldAt){prop.soldAt=new Date().toISOString();prop.soldViewings=db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length}}
 function ownerReport(p){
 const recs=db.records.filter(r=>r.code===p.code&&r.itemType==='key');
 const week=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<7*86400e3);
@@ -451,7 +452,7 @@ if(b.action==='approve'){
 if(prop&&rv.proposed){if(b.correctedStatus)rv.proposed.status=b.correctedStatus;
 if(b.correctedPrice)rv.proposed.price=/萬$/.test(String(b.correctedPrice).trim())?b.correctedPrice:String(b.correctedPrice).trim()+'萬';
 if(b.correctedEnd)rv.proposed.commissionEnd=b.correctedEnd;
-if(rv.proposed.status)prop.status=rv.proposed.status;
+if(rv.proposed.status)prop.status=rv.proposed.status;markSold(prop);
 if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false;prop.expiryNotifiedDays=(prop.expiryNotifiedDays||[]).filter(x=>!x.endsWith(':'+prop.commissionEnd));if(prop.status==='已過期'&&new Date(prop.commissionEnd+'T23:59:59+08:00')>=Date.now())prop.status='已延期'}
 if(rv.proposed.note)prop.note=rv.proposed.note;
 if(rv.proposed.price)prop.price=rv.proposed.price;
@@ -474,7 +475,12 @@ keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false),keyCount:b.keyCount!==undefined?Number(b.keyCount)||1:(old?old.keyCount||1:1),keyLost:old?!!old.keyLost:false,reservations:old?old.reservations||[]:[],docDate:b.docDate!==undefined?b.docDate:(old?old.docDate||'':''),keyReturned:old?!!old.keyReturned:false};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
-audit(req,i>=0?'編輯物件':'新增物件',prop.code+' '+prop.address);save();
+const _saved=db.properties.find(x=>x.code===prop.code);markSold(_saved);
+audit(req,i>=0?'編輯物件':'新增物件',prop.code+' '+prop.address);
+if(old&&old.price!==prop.price)audit(req,'改價格',prop.code+' '+prop.address+'：'+(old.price||'未填')+' → '+(prop.price||'未填'));
+if(old&&old.status!==prop.status)audit(req,'改狀態',prop.code+' '+prop.address+'：'+old.status+' → '+prop.status);
+if(old&&old.agent!==prop.agent)audit(req,'改承辦人',prop.code+' '+prop.address+'：'+(old.agent||'')+' → '+(prop.agent||''));
+save();
 const dup=db.properties.find(x=>x.code!==prop.code&&x.address.trim()===prop.address.trim()&&!['已成交','委託結束','屋主不賣'].includes(x.status));
 if(dup)linePush(`⚠️ 地址重複提醒\n地址：${prop.address}\n新物件：${prop.code}（承辦 ${prop.agent||''}）\n舊物件：${dup.code}（承辦 ${dup.agent||''}）\n同地址但委託編號不同，請秘書確認是否需要更新編號或承辦人。`,null);
 if(['已成交','委託結束'].includes(prop.status)&&(!old||old.status!==prop.status)&&!prop.keyReturned){
@@ -500,7 +506,7 @@ if(p==='/api/qr-printed'&&req.method==='POST'){if(!requireRole(req,res,['admin',
 for(const code of (b.codes||[])){const pr=db.properties.find(x=>x.code===code);if(pr)pr.qrPrinted=!!b.printed}
 save();return send(res,200,{ok:true});}
 if(p==='/api/property-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
-db.properties=db.properties.filter(x=>x.code!==b.code);db.records=db.records.filter(r=>r.code!==b.code);db.reviews=(db.reviews||[]).filter(r=>r.code!==b.code);save();return send(res,200,{ok:true});}
+const _del=db.properties.find(x=>x.code===b.code);audit(req,'刪除物件',b.code+' '+(_del?_del.address:''));db.properties=db.properties.filter(x=>x.code!==b.code);db.records=db.records.filter(r=>r.code!==b.code);db.reviews=(db.reviews||[]).filter(r=>r.code!==b.code);save();return send(res,200,{ok:true});}
 if(p==='/api/import'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const rows=b.rows||[];let n=0;
 for(const r of rows){if(!r.code||!r.address)continue;
