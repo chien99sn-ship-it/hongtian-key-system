@@ -43,7 +43,7 @@ async function borrowPage(code){
   if(bb)bb.onclick=async()=>{try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
     try{localStorage.setItem('borrower',JSON.stringify({name:nameEl(),phone:phone.value,store:document.getElementById('store').value}))}catch(e){}
-    document.getElementById('msg').innerHTML='<div style="text-align:center"><video src="/cheer.mp4" autoplay muted playsinline style="width:240px;border-radius:20px"></video><p style="font-size:28px;font-weight:900;color:#e65100">🎉 祝你成交，冒泡連連！</p><p>借出完成，逾時 10 小時將提醒歸還。</p></div>';setTimeout(()=>borrowPage(code),3500)}
+    app.innerHTML='<div class="card" style="text-align:center"><video src="/cheer.mp4" autoplay muted playsinline loop style="width:280px;max-width:90%;border-radius:20px"></video><p style="font-size:30px;font-weight:900;color:#e65100">🎉 祝你成交，冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="borrowPage(\''+code+'\')">完成</button></div>';window.scrollTo(0,0)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
   const rb=document.getElementById('returnBtn');
@@ -92,7 +92,8 @@ async function homeInner(){
     <button onclick="showTab('records')">借還紀錄</button>
     ${role==='admin'?'<button onclick="showTab(\'manage\')">物件管理/匯入</button><button onclick="showTab(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" style="flex:0 0 auto;padding:10px 16px;font-size:15px" onclick="logout()">登出</button>
-  </div><div id="tab"></div>`;
+  </div><div id="tab"></div>
+  <button onclick="home();window.scrollTo(0,0)" style="position:fixed;right:16px;bottom:20px;z-index:99;width:auto;padding:14px 20px;border-radius:999px;font-size:18px;box-shadow:0 4px 16px rgba(0,0,0,.25)">🏠 返回首頁</button>`;
   const _rank=p=>{const od=r=>r&&r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3;
 if(od(p.keyRecord)||od(p.docRecord))return 0;
 if((p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還'))return 1;
