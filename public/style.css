@@ -82,3 +82,8 @@ button{padding:14px 18px;font-size:18px}
 .prop-card>*{flex:0 1 auto;max-width:100%}
 .prop-card>p,.prop-card>h3,.prop-card>div{flex:1 1 100%}
 .prop-card>button{flex:1 1 42%;padding:13px 8px;font-size:17px;margin:2px 0}
+
+@media (min-width:641px){
+main{max-width:780px}
+.grid{grid-template-columns:1fr}
+}
