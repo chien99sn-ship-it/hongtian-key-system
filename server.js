@@ -282,7 +282,8 @@ const menuReply={
 '聯絡我們':'📞 聯絡我們\n弘天不動產 永慶吉安和平店／重劃和平加盟店\n弘天團隊\n地址：花蓮縣吉安鄉和平路一段6號\n電話：03-8460888'};
 await lineReply(ev.replyToken,menuReply[text]);}
 else if(/^(物件拍攝登記|拍攝登記|物件登記|登記|影音登記)$/.test(text)){
-await lineReply(ev.replyToken,'📸 弘天影音組｜物件拍攝登記\nhttps://property-photo-desk-xm.mufan42.chatgpt.site\n點連結填寫登記即可。');}
+if(!isInternal)await lineReply(ev.replyToken,'這是內部功能，請先綁定並設定身分。');
+else await lineReply(ev.replyToken,'📸 弘天影音組｜物件拍攝登記\nhttps://property-photo-desk-xm.mufan42.chatgpt.site\n點連結填寫登記即可。');}
 else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出|我的待審核|本月統計|上月統計|今日彙總|每日彙總|本週回報|久未帶看)$/.test(text)||/^屋主回報\s*/.test(text)||/^(查借用人|查地址)\s*/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
 else if(/^屋主回報\s*/.test(text)){
