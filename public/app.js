@@ -328,6 +328,7 @@ const text='您好，跟您回報「'+p.address+'」帶看狀況：\n'
 +'・累計帶看：'+recs.length+' 組\n'
 +(last?'・最近一次帶看：'+new Date(last.borrowedAt).toLocaleDateString('zh-TW')+'\n':'・目前尚無帶看紀錄\n')
 +(fb.length?'・同業回饋：'+fb.map(r=>r.feedback).join('、')+'\n':'')
++(()=>{const c={};recs.filter(r=>r.feedback).forEach(r=>c[r.feedback]=(c[r.feedback]||0)+1);const t=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return t?'・⚠️ 最多人反應：'+t[0]+'（'+t[1]+' 組）\n':''})()
 +(week.length===0?'・建議：近期帶看較少，可考慮調整價格或加強曝光，我再跟您討論。\n':'・目前持續有買方來看，我會繼續追蹤回饋。\n')
 +'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產'+storeOf(p)+'加盟店 弘天團隊 '+(p.agent||'');
 try{await navigator.clipboard.writeText(text);alert('屋主回報已複製，貼到 LINE 就能傳給屋主。')}
@@ -360,6 +361,10 @@ x.textAlign='right';x.fillStyle='#2e1f08';x.font='900 60px sans-serif';x.fillTex
 y+=112});
 x.textAlign='center';x.fillStyle='#8a5a12';x.font='900 56px "Noto Serif TC",serif';
 x.fillText('同 業 回 饋 明 細',540,y+42);y+=105;
+const _fc={};recs.filter(r=>r.feedback).forEach(r=>_fc[r.feedback]=(_fc[r.feedback]||0)+1);
+const _top=Object.entries(_fc).sort((x,y)=>y[1]-x[1])[0];
+if(_top){x.fillStyle='#c62828';x.font='900 54px sans-serif';
+x.fillText('⚠️ 最多人反應：'+_top[0]+'（'+_top[1]+' 組）',540,y+30);y+=100}
 if(fb.length){
 fb.forEach(r=>{
 x.fillStyle='rgba(255,255,255,.88)';x.beginPath();x.roundRect(120,y-54,840,90,24);x.fill();
