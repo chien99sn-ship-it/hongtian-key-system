@@ -53,7 +53,7 @@ return '您好，跟您回報「'+p.address+'」帶看狀況：\n'
 +(fb.length?'・同業回饋：'+fb.map(r=>r.feedback).join('、')+'\n':'')
 +(()=>{const c={};recs.filter(r=>r.feedback).forEach(r=>c[r.feedback]=(c[r.feedback]||0)+1);const t=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return t?'・⚠️ 最多人反應：'+t[0]+'（'+t[1]+' 組）\n':''})()
 +(week.length===0?'・建議：近期帶看較少，可考慮調整價格或加強曝光，我再跟您討論。\n':'・目前持續有買方來看，我會繼續追蹤回饋。\n')
-+'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產'+storeOf(p)+'加盟店 弘天團隊 '+(p.agent||'');}
++'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產花蓮'+storeOf(p)+'加盟店 弘天團隊 '+(p.agent||'');}
 function mapLink(p){const q=(p.address||'').includes('花蓮')?p.address:'花蓮縣 '+(p.address||'');return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)}
 function agentContact(p){return (db.lineContacts||[]).find(c=>c.id===p.agentLineId)||(db.lineContacts||[]).find(c=>c.name&&p.agent&&c.name===p.agent)||null}
 async function notifyAgent(p,text,opts={}){
@@ -278,10 +278,10 @@ else if(prop&&isInternal&&/(價格|多少錢|誰承辦|承辦是誰)/.test(text)
 await lineReply(ev.replyToken,'🏠 '+prop.address+'\n承辦人：'+(prop.agent||'')+'\n委託價格：'+(prop.price||'未填')+'\n物件狀態：'+prop.status+((sender.role==='秘書'||sender.role==='主管'||prop.agentLineId===id||(sender.name&&prop.agent===sender.name))?'\n委託期限：'+(prop.commissionEnd||'未填'):''));
 }
 
-else if(/(狀態查詢|查詢狀態|查狀態|誰借|在誰身上|借出清單|借出中清單|目前借出|我的借出|我的物件狀態)/.test(text)){
+else if(/(狀態查詢|查詢狀態|查狀態|誰借|在誰身上|鑰匙在哪|產調在哪|鑰匙狀態|查鑰匙|在哪裡|在哪|借出清單|借出中清單|目前借出|我的借出|我的物件狀態)/.test(text)){
 if(!isInternal){await lineReply(ev.replyToken,'狀態查詢只有內部人員可以使用，請先綁定並設定身分。')}
 else{
-const q=text.replace(/狀態查詢|查詢狀態|查狀態|誰借的|誰借走|誰借|在誰身上|借出清單|借出中清單|目前借出|我的借出|我的物件狀態/g,'').replace(/\s/g,'');
+const q=text.replace(/狀態查詢|查詢狀態|查狀態|誰借的|誰借走|誰借|在誰身上|鑰匙在哪裡|鑰匙在哪|產調在哪裡|產調在哪|鑰匙狀態|查鑰匙|在哪裡|在哪|鑰匙|產調|借出清單|借出中清單|目前借出|我的借出|我的物件狀態/g,'').replace(/\s/g,'');
 const listAll=/借出清單|借出中清單|目前借出/.test(text)&&!q;
 const mine=/我的借出|我的物件狀態/.test(text);
 if(listAll||mine){
@@ -319,7 +319,7 @@ const items=[];if(/鑰匙/.test(text))items.push('key');if(/產調/.test(text))i
 const recs=items.map(t=>keyState(prop.code,t)).filter(r=>r&&r.status==='借出中');
 if(!recs.length){await lineReply(ev.replyToken,'無法歸還：目前沒有借出中的'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'。\n物件：'+prop.code+' '+prop.address)}
 else{for(const r of recs){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString()}save();
-await lineReply(ev.replyToken,'↩️ 已申請歸還：'+recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示待確認歸還，請秘書確認後完成歸還。')}}
+await lineReply(ev.replyToken,'↩️ 已申請歸還：'+recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示待確認歸還，請店內人員確認後完成歸還。')}}
 else if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
 let types=[],proposed={};
 let dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/)||text.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日?/);
@@ -552,9 +552,24 @@ const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{er
 c.name=String(b.name||'').slice(0,30);save();return send(res,200,{ok:true});}
 if(p==='/api/line-test'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
 if(!db.settings.lineToken)return send(res,400,{error:'尚未填入 LINE Channel access token'});
-if(!db.settings.secretaryId)return send(res,400,{error:'尚未設定秘書，無法測試推播'});
-const ok=await pushOne('LINE 通知測試成功',db.settings.secretaryId);
+const testTo=db.settings.secretaryId||((db.lineContacts||[]).find(c=>c.role==='主管')||{}).id||((db.lineContacts||[]).find(c=>c.role==='業務')||{}).id;
+if(!testTo)return send(res,400,{error:'尚未綁定主管或業務，無法測試推播'});
+const ok=await pushOne('LINE 通知測試成功',testTo);
 return send(res,ok?200:502,ok?{ok:true}:{error:db.settings.lineLastError||'推播失敗'});}
+if(p==='/api/weekly-image'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
+const to=prop.agentLineId||((db.lineContacts||[]).find(c=>c.name&&c.name===prop.agent)||{}).id;
+if(!to)return send(res,400,{error:'承辦尚未綁 LINE，無法傳送'});
+const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
+const dir=path.join(path.dirname(DB),'weekly');fs.mkdirSync(dir,{recursive:true});
+const fn=Date.now()+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
+const url='https://hongtian-key-system.fly.dev/weekly/'+fn;
+const token=db.settings.lineToken;if(!token)return send(res,400,{error:'尚未填入 LINE token'});
+try{const r=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});
+if(r.ok){const mo=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);if(db.settings.lineMonth!==mo){db.settings.lineMonth=mo;db.settings.lineCount=0}db.settings.lineCount=(db.settings.lineCount||0)+1;save();return send(res,200,{ok:true})}
+return send(res,502,{error:'LINE 推播失敗'})}catch(e){return send(res,502,{error:e.message})}}
+if(req.method==='GET'&&p.startsWith('/weekly/')){const fn=path.basename(p);const fp=path.join(path.dirname(DB),'weekly',fn);
+if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
 if(p==='/api/export.csv'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const head='物件編號,項目,借用人,電話,店名,狀態,借出時間,歸還時間,確認人\n';
 const csv=head+db.records.map(r=>[r.code,r.itemType==='doc'?'產調':'鑰匙',r.name,r.phone,r.store,r.status,r.borrowedAt,r.returnedAt||'',r.confirmedBy||''].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
