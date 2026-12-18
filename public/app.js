@@ -154,6 +154,9 @@ function showTab(t,elOverride){
     <option value="">全部承辦人</option>
     ${[...new Set(s.properties.map(p=>p.agent).filter(Boolean))].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
     </select>
+    <select id="storeFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
+    <option value="">全部店別</option><option value="吉安和平">吉安和平</option><option value="重劃和平">重劃和平</option>
+    </select>
     <button class="ghost" onclick="setFilter('all')">全部 ${_cnt('all')}</button>
     <button class="ghost" onclick="setFilter('in')">在店內 ${_cnt('in')}</button>
     <button class="ghost" onclick="setFilter('out')">借出中 ${_cnt('out')}</button>
@@ -286,9 +289,9 @@ function showTab(t,elOverride){
 function cabinetCard(p){
   const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
   const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
-  return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-agent="${esc(p.agent)}" data-text="${esc(p.code+p.address+p.agent)}">
+  return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-agent="${esc(p.agent)}" data-store="${esc(p.store||'吉安和平')}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${(p.weekCount||0)>=3?'<span class="badge over">🔥 本週熱門</span>':(p.weekCount||0)>=1?'<span class="badge out">本週有人帶看</span>':'<span class="badge">本週冷清</span>'}${p.qrPrinted?'<span class="badge ok">QR已列印</span>':'<span class="badge over">QR未列印</span>'}${p.keyReturned?'<span class="badge ok">鑰匙已交還</span>':''}</h3>
-  <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}${role==='admin'?'<br>委託期限：'+esc(p.commissionEnd||'-')+(p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''):''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
+  <p>${esc(p.address)}<br>🏪 ${esc(p.store||'吉安和平')}店　承辦人：${esc(p.agent)}${role==='admin'?'<br>委託期限：'+esc(p.commissionEnd||'-')+(p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''):''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
   <p>鑰匙已借出 ${p.borrowCount||0} 次（近30天 ${p.borrowCount30||0} 次）${p.lastBorrowedAt?'，最近 '+new Date(p.lastBorrowedAt).toLocaleDateString('zh-TW'):''}<br>鑰匙 ${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='未在店內'?'over':'ok')+'">'+(p.keyState==='未在店內'?'未在店內，洽承辦':'在店內，可以借出')+'</span>'}</p>
   <p>產調${p.docDate?'（'+esc(p.docDate)+' 列印）':''} ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='未列印'?'over':'ok')+'">'+(p.docState==='未列印'?'未列印，不能外借':'已列印，在店內')+'</span>'}</p>
   ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<input id="cf_${p.keyRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
@@ -333,55 +336,57 @@ const s=window._state;const p=s.properties.find(x=>x.code===code);if(!p)return;
 const recs=s.records.filter(r=>r.code===code&&r.itemType==='key');
 const month=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<30*86400e3);
 const week=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<7*86400e3);
-const fb=recs.filter(r=>r.feedback).slice(0,4);
+const fb=recs.filter(r=>r.feedback).slice(0,3);
+const img=new Image();
+img.onload=()=>{
 const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
-const g=x.createLinearGradient(0,0,0,1350);g.addColorStop(0,'#0b3d2e');g.addColorStop(1,'#14532d');
-x.fillStyle=g;x.fillRect(0,0,1080,1350);
-x.strokeStyle='#d4af37';x.lineWidth=10;x.strokeRect(36,36,1008,1278);
-x.textAlign='center';x.fillStyle='#f5d67b';
-x.font='900 72px "Noto Serif TC",serif';x.fillText('屋主月報',540,160);
-x.fillStyle='#ffffff';x.font='800 46px sans-serif';
-const addr=p.address.length>18?p.address.slice(0,18):p.address;
-x.fillText(addr,540,250);
-x.font='700 36px sans-serif';x.fillStyle='#cdeac0';
-x.fillText(new Date().toLocaleDateString('zh-TW')+' 帶看彙報',540,320);
+x.drawImage(img,0,0,1080,1350);
+x.textAlign='center';
+x.fillStyle='#8a5a12';x.font='900 84px "Noto Serif TC","Songti TC",serif';
+x.fillText('屋 主 月 報',540,300);
+x.fillStyle='#c47b12';x.fillRect(390,340,300,4);
+x.fillStyle='#3d2b12';x.font='800 50px sans-serif';
+x.fillText(p.address.length>17?p.address.slice(0,17):p.address,540,430);
+x.fillStyle='#8a6d3b';x.font='700 36px sans-serif';
+x.fillText(new Date().toLocaleDateString('zh-TW')+'　帶看彙報',540,495);
 const rows=[['本週帶看',week.length+' 組'],['近 30 天帶看',month.length+' 組'],['累計帶看',recs.length+' 組'],
 ['最近帶看',recs[0]?new Date(recs[0].borrowedAt).toLocaleDateString('zh-TW'):'尚無'],
 ['委託價格',p.price||'洽承辦']];
-let y=470;x.textAlign='left';
-rows.forEach(([k,v])=>{x.fillStyle='rgba(255,255,255,.12)';x.beginPath();x.roundRect(110,y-58,860,92,20);x.fill();
-x.fillStyle='#cdeac0';x.font='800 40px sans-serif';x.fillText(k,150,y);
-x.fillStyle='#ffffff';x.font='900 46px sans-serif';x.textAlign='right';x.fillText(v,930,y);x.textAlign='left';y+=130});
-x.fillStyle='#f5d67b';x.font='900 42px sans-serif';x.textAlign='center';
-x.fillText('同業回饋',540,y+20);y+=90;
-x.fillStyle='#ffffff';x.font='700 38px sans-serif';
-(fb.length?fb.map(r=>r.feedback):['持續追蹤買方回饋中']).forEach(t=>{x.fillText('・'+t,540,y);y+=62});
-x.fillStyle='#f5d67b';x.font='800 36px sans-serif';
-x.fillText('永慶不動產花蓮吉安和平加盟店',540,1240);
-x.fillStyle='#ffffff';x.font='700 34px sans-serif';
-x.fillText('弘天團隊 '+(p.agent||''),540,1295);
+let y=610;
+rows.forEach(([k,v])=>{
+x.fillStyle='rgba(255,255,255,.72)';x.beginPath();x.roundRect(150,y-56,780,88,22);x.fill();
+x.strokeStyle='rgba(196,123,18,.45)';x.lineWidth=2;x.stroke();
+x.textAlign='left';x.fillStyle='#7a5a22';x.font='800 40px sans-serif';x.fillText(k,205,y+4);
+x.textAlign='right';x.fillStyle='#2e1f08';x.font='900 48px sans-serif';x.fillText(v,875,y+6);
+y+=118});
+x.textAlign='center';x.fillStyle='#8a5a12';x.font='900 44px "Noto Serif TC",serif';
+x.fillText('同 業 回 饋',540,y+26);y+=92;
+x.fillStyle='#3d2b12';x.font='700 40px sans-serif';
+(fb.length?fb.map(r=>r.feedback):['持續追蹤買方回饋中']).forEach(t=>{x.fillText('・ '+t,540,y);y+=60});
 const url=c.toDataURL('image/png');
 const box=document.getElementById('qrbox_'+code);
-if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主月報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"></div>';
-box.scrollIntoView({behavior:'smooth'})}}
+if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主月報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"><p style="font-weight:800;color:#8a5a12">永慶不動產花蓮吉安和平加盟店・弘天團隊 '+(p.agent||'')+'</p></div>';
+box.scrollIntoView({behavior:'smooth'})}};
+img.src='/month-tpl.webp';}
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
 function statGo(f){jumpTo('sec-cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
-  const af=document.getElementById('agentFilter');const agent=af?af.value:'';
+  const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
   document.querySelectorAll('.prop-card').forEach(c=>{
-    const okQ=c.dataset.text.includes(q)&&(!agent||c.dataset.agent===agent);
+    const okQ=c.dataset.text.includes(q)&&(!agent||c.dataset.agent===agent)&&(!store||c.dataset.store===store);
     const okF=_filter==='all'||(_filter==='expiring'?c.dataset.exp==='1':_filter==='out'?(c.dataset.state==='out'||c.dataset.state==='overdue'):c.dataset.state===_filter);
     c.style.display=okQ&&okF?'':'none'})}
 function filterRecords(){const q=document.getElementById('rq').value;
   document.querySelectorAll('.rec-row').forEach(r=>r.style.display=r.dataset.text.includes(q)?'':'none')}
 function agentOptions(sel){const names=[...new Set([...(window._contacts||[]).filter(c=>c.name&&['業務','主管'].includes(c.role)).map(c=>c.name),...(window._state?window._state.properties.map(p=>p.agent).filter(Boolean):[])])];
-return names.map(n=>`<option value="${esc(n)}"${n===sel?' selected':''}>${esc(n)}</option>`).join('')}
+return names.map(n=>{const c=(window._contacts||[]).find(x=>x.name===n);return `<option value="${esc(n)}"${n===sel?' selected':''}>${esc(n)}${c&&c.store?'（'+esc(c.store)+'）':''}</option>`}).join('')}
 function agentSelect(id,sel,onchange){return `<select id="${id}" onchange="${onchange}"><option value="">請選擇承辦人</option>${agentOptions(sel)}${sel&&!agentOptions(sel).includes('value="'+esc(sel)+'"')?`<option value="${esc(sel)}" selected>${esc(sel)}</option>`:''}<option value="__custom__">其他（手動輸入）</option></select>`}
 function autoLinkAgent(){const c=(window._contacts||[]).find(x=>x.name&&x.name===m_agent.value.trim());
   if(c)m_agentLineId.value=c.id}
 function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_code" value="${esc(p?p.code:'')}">
   <label>地址</label><input id="${pre}_address" value="${esc(p?p.address:'')}">
+  <label>店別</label><select id="${pre}_store">${['吉安和平','重劃和平'].map(x=>`<option${(p?p.store||'吉安和平':'吉安和平')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect(pre+'_agent',p?p.agent:'',"agentPick('"+pre+"')")}
   <input id="${pre}_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
   <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
@@ -398,7 +403,7 @@ function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=docume
 function agentValue(pre){const ag=document.getElementById(pre+'_agent');
   return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:g('address'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
+  try{await post('/api/property',{code:g('code'),address:g('address'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))return;
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
@@ -519,7 +524,7 @@ async function exportCsv(){const r=await fetch('/api/export.csv',{headers:{Autho
 async function loadLineContacts(){try{const d=await api('/api/line-contacts');window._lineContacts=d.contacts;renderLineContacts()}catch(e){}}
 function renderLineContacts(){const el=document.getElementById('lineContacts');if(!el)return;const q=(document.getElementById('contactSearch')?.value||'').trim();const rf=document.getElementById('contactRoleFilter')?.value||'全部';const list=(window._lineContacts||[]).map((c,i)=>({...c,_i:i})).filter(c=>{const role=window._secretaryId===c.id?'秘書':c.role||'非公司人員';return (rf==='全部'||role===rf)&&(!q||(c.name||'').includes(q)||c.id.includes(q))});
 el.innerHTML=list.length?list.map((c)=>{const i=c._i;return `<div style="border-top:1px solid rgba(120,160,185,.3);padding:10px 0"><label>姓名/備註（誰是誰）</label><input id="contactName${i}" value="${esc(c.name||'')}" placeholder="例：秘書小美、承辦人阿明"><button class="ghost" onclick="saveContactName('${esc(c.id)}',${i})">儲存姓名</button>
-<label>身分</label><select onchange="setContactRole('${esc(c.id)}',this.value)">${['秘書','主管','業務','非公司人員'].map(r=>`<option${(window._secretaryId===c.id?'秘書':c.role||'非公司人員')===r?' selected':''}>${r}</option>`).join('')}</select><p>${c.type==='group'?'群組':c.type==='room'?'聊天室':'個人'} ID：<code>${esc(c.id)}</code><br><small>綁定時間：${new Date(c.lastSeenAt).toLocaleString('zh-TW')}</small> ${window._secretaryId===c.id?'<span class="badge ok">目前秘書</span>':`<button class="ghost" onclick="document.getElementById('secretaryId').value='${esc(c.id)}'">設為秘書</button>`} <button class="ghost" onclick="navigator.clipboard.writeText('${esc(c.id)}');alert('已複製，貼到承辦人 LINE ID')">複製</button> <button class="danger" onclick="deleteContact('${esc(c.id)}')">解綁此 ID</button></p></div>`}).join(''):'找不到符合的名單，請換關鍵字或身分。'}
+<label>身分</label><select onchange="setContactRole('${esc(c.id)}',this.value)">${['秘書','主管','業務','非公司人員'].map(r=>`<option${(window._secretaryId===c.id?'秘書':c.role||'非公司人員')===r?' selected':''}>${r}</option>`).join('')}</select><label>店別</label><select onchange="setContactStore('${esc(c.id)}',this.value)"><option value="">未設定</option>${['吉安和平','重劃和平'].map(r=>`<option${c.store===r?' selected':''}>${r}</option>`).join('')}</select><p>${c.type==='group'?'群組':c.type==='room'?'聊天室':'個人'} ID：<code>${esc(c.id)}</code><br><small>綁定時間：${new Date(c.lastSeenAt).toLocaleString('zh-TW')}</small> ${window._secretaryId===c.id?'<span class="badge ok">目前秘書</span>':`<button class="ghost" onclick="document.getElementById('secretaryId').value='${esc(c.id)}'">設為秘書</button>`} <button class="ghost" onclick="navigator.clipboard.writeText('${esc(c.id)}');alert('已複製，貼到承辦人 LINE ID')">複製</button> <button class="danger" onclick="deleteContact('${esc(c.id)}')">解綁此 ID</button></p></div>`}).join(''):'找不到符合的名單，請換關鍵字或身分。'}
 async function saveContactName(id,i){try{await post('/api/line-contact-name',{id,name:document.getElementById('contactName'+i).value})}catch(e){alert(e.message)}}
 async function refreshTab(t){const y=window.scrollY;try{const s=await api('/api/state');window._state=s;window._contacts=s.contacts||[];window._secretaryId=s.settings.secretaryId||'';showTab(t);window.scrollTo(0,y)}catch(e){}}
 async function unbindSecretary(){if(!confirm('確定解綁秘書？解綁後秘書不會再收到 LINE 通知。'))return;
@@ -529,6 +534,7 @@ try{await post('/api/line-contact-delete',{id});await refreshTab('settings')}cat
 async function clearLine(){if(!confirm('確定刪除全部 LINE 設定？Token、Secret、秘書、已綁定 ID、承辦 LINE 連結都會清除，之後不會再發 LINE 通知。'))return;
 try{await post('/api/line-clear',{});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function setContactRole(id,role){try{await post('/api/line-contact-role',{id,role})}catch(e){alert(e.message)}}
+async function setContactStore(id,store){try{await post('/api/line-contact-role',{id,store})}catch(e){alert(e.message)}}
 async function loadUsers(){try{const d=await api('/api/users');const el=document.getElementById('userList');if(!el)return;
 el.innerHTML=d.users.length?d.users.map(u=>`<p><b>${esc(u.name)}</b>（${u.role==='admin'?'管理員':'店內人員'}）<button class="danger small" onclick="deleteUser('${esc(u.name)}')">刪除</button></p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
 async function saveUser(){try{await post('/api/user-save',{name:document.getElementById('u_name').value.trim(),pin:document.getElementById('u_pin').value,role:document.getElementById('u_role').value});alert('帳號已儲存');loadUsers()}catch(e){alert(e.message)}}
@@ -550,7 +556,7 @@ async function bookPage(){
   app.innerHTML=`<div class="card"><h2>弘天團隊 鑰匙預約</h2>
   <p style="font-weight:800;font-size:19px">出門前先查鑰匙在不在店內、哪個時段有人預約，避免白跑。</p>
   <input id="bq" placeholder="搜尋地址 / 編號 / 承辦人" oninput="filterBook()"></div>
-  <div id="bookList">${d.properties.map(p=>`<div class="card book-card" data-agent="${esc(p.agent)}" data-text="${esc(p.code+p.address+p.agent)}">
+  <div id="bookList">${d.properties.map(p=>`<div class="card book-card" data-agent="${esc(p.agent)}" data-store="${esc(p.store||'吉安和平')}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} ${p.expired?'<span class="badge over">委託過期</span>':p.keyOut?'<span class="badge out">鑰匙已借出</span>':p.keyInStore?'<span class="badge ok">鑰匙在店內</span>':'<span class="badge over">鑰匙未在店內</span>'}</h3>
   <p>${esc(p.address)}<br>承辦人：${esc(p.agent)}</p>
   ${(p.reservations||[]).map(r=>`<p style="font-weight:800;color:#b26a00">📅 已預約：${esc(r.when)} ${esc(r.by)}</p>`).join('')}
