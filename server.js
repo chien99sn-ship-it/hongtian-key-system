@@ -242,6 +242,14 @@ await lineReply(ev.replyToken,'✅ 已訂閱新物件通知'+'\n有新上架物�
 else if(/取消訂閱/.test(text)&&!isInternal){
 db.subscribers=(db.subscribers||[]).filter(x=>x!==id);save();
 await lineReply(ev.replyToken,'已取消訂閱，謝謝你。');}
+else if(isInternal&&(db.lineContacts||[]).some(c=>c.name&&c.name.length>=2&&text===c.name)){
+const c=(db.lineContacts||[]).find(x=>x.name===text);
+const mine=db.properties.filter(p=>p.agent===c.name&&['委託中','已延期'].includes(p.status));
+const borrowed=mine.filter(p=>keyState(p.code,'key')||keyState(p.code,'doc'));
+const expiring=mine.filter(p=>p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<14*86400e3&&new Date(p.commissionEnd)>Date.now());
+let msg='👤 '+c.name+'（'+(c.role||'')+(c.store?'・'+c.store:'')+'）'+'\n承辦物件：'+mine.length+' 件｜被借走：'+borrowed.length+' 件｜14天內到期：'+expiring.length+' 件';
+if(mine.length)msg+='\n\n'+mine.slice(0,15).map(p=>{const k=keyState(p.code,'key');return '・'+p.address+' '+(p.type||'')+' '+(p.price||'')+' 鑰匙'+(k?k.status+'（'+k.name+'）':'在店內')}).join('\n');
+if(c.card)await lineReplyImage(ev.replyToken,c.card,msg);else await lineReply(ev.replyToken,msg);}
 else if(!isInternal&&(db.lineContacts||[]).some(c=>c.name&&c.name.length>=2&&text.includes(c.name)&&['業務','主管'].includes(c.role))){
 const c=(db.lineContacts||[]).find(x=>x.name&&text.includes(x.name)&&['業務','主管'].includes(x.role));
 db.guestSeek=db.guestSeek||{};db.guestSeek[id]=c.name;save();
