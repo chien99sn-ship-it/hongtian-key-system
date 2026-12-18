@@ -263,12 +263,12 @@ function showTab(t,elOverride){
 <label>鄉鎮市區</label><input id="${pre}_landTown" value="${esc(p?p.landTown||'':'')}" placeholder="例：吉安鄉">
 <label>地段</label><input id="${pre}_landSection" value="${esc(p?p.landSection||'':'')}" placeholder="例：吉安段">
 <label>地號</label><input id="${pre}_landNo" value="${esc(p?p.landNo||'':'')}" placeholder="例：123-4">
-<label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="m_price">
+<label>建坪</label><input id="${pre}_buildPing" value="${esc(p?p.buildPing||'':'')}" placeholder="例：35.5"><label>地坪</label><input id="${pre}_landPing" value="${esc(p?p.landPing||'':'')}" placeholder="例：28"><label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="m_price">
     <label>鑰匙狀態</label><select id="m_keyState"><option>在店內</option><option>未在店內</option></select>
     <label>產調狀態</label><select id="m_docState"><option>已列印</option><option>未列印</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
     <div class="card"><h3>Excel/CSV 匯入</h3>
-    <p>CSV 欄位：物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,縣市,鄉鎮市區,地段,地號（Excel 請另存 CSV 後上傳；空白欄位不會覆蓋原資料）</p>
+    <p>CSV 欄位：物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號（Excel 請另存 CSV 後上傳；空白欄位不會覆蓋原資料）</p>
     <input type="file" id="csvFile" accept=".csv"><button onclick="importCsv()">匯入</button>
     <button class="ghost" onclick="downloadTemplate()">下載範本</button></div>
     <div class="card"><h3>QR 標籤列印</h3><a href="/labels"><button>開啟標籤列印頁</button></a></div>`;
@@ -467,7 +467,7 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
 <label>鄉鎮市區</label><input id="${pre}_landTown" value="${esc(p?p.landTown||'':'')}" placeholder="例：吉安鄉">
 <label>地段</label><input id="${pre}_landSection" value="${esc(p?p.landSection||'':'')}" placeholder="例：吉安段">
 <label>地號</label><input id="${pre}_landNo" value="${esc(p?p.landNo||'':'')}" placeholder="例：123-4">
-<label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
+<label>建坪</label><input id="${pre}_buildPing" value="${esc(p?p.buildPing||'':'')}" placeholder="例：35.5"><label>地坪</label><input id="${pre}_landPing" value="${esc(p?p.landPing||'':'')}" placeholder="例：28"><label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
   <label>鑰匙狀態</label><select id="${pre}_keyState">${['在店內','未在店內'].map(x=>`<option${p&&(p.keyState||'在店內')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>產調列印日期</label><input id="${pre}_docDate" type="date" value="${esc(p?p.docDate||'':'')}">
   <label>產調狀態</label><select id="${pre}_docState">${['已列印','未列印'].map(x=>`<option${p&&(p.docState||'已列印')===x?' selected':''}>${x}</option>`).join('')}</select>
@@ -478,7 +478,7 @@ function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=docume
 function agentValue(pre){const ag=document.getElementById(pre+'_agent');
   return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),layout:g('layout'),feature:g('feature'),landCounty:g('landCounty'),landTown:g('landTown'),landSection:g('landSection'),landNo:g('landNo'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
+  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),layout:g('layout'),feature:g('feature'),buildPing:g('buildPing'),landPing:g('landPing'),landCounty:g('landCounty'),landTown:g('landTown'),landSection:g('landSection'),landNo:g('landNo'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))return;
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
@@ -535,9 +535,9 @@ function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?
   return lines.slice(1).map(l=>{const cells=l.split(',');const o={};head.forEach((h,i)=>o[h]=(cells[i]||'').trim());return o})}
 async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選 CSV 檔');
   const rows=parseCsv(await f.text()).map(r=>({code:r['物件編號']||r.code,address:r['地址']||r.address,agent:r['承辦人']||r.agent,
-    commissionEnd:r['委託期限']||r.commissionEnd,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局'],feature:r['特色'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}));
+    commissionEnd:r['委託期限']||r.commissionEnd,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局'],feature:r['特色'],buildPing:r['建坪'],landPing:r['地坪'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}));
   const d=await post('/api/import',{rows});alert('匯入 '+d.imported+' 筆');home()}
-function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,縣市,鄉鎮市區,地段,地號\nA001,花蓮縣吉安鄉範例路1號,王小明,2027-12-31,委託中,,980萬,在店內,未列印,透天,吉安和平,3房2廳,近車站,,,,\nA002,花蓮縣吉安鄉範例段,王小明,2027-12-31,委託中,,500萬,未在店內,未列印,農地,吉安和平,,臨路,花蓮縣,吉安鄉,範例段,123-4\n';
+function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號\nA001,花蓮縣吉安鄉範例路1號,王小明,2027-12-31,委託中,,980萬,在店內,未列印,透天,吉安和平,3房2廳,近車站,,,,\nA002,花蓮縣吉安鄉範例段,王小明,2027-12-31,委託中,,500萬,未在店內,未列印,農地,吉安和平,,臨路,花蓮縣,吉安鄉,範例段,123-4\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='物件匯入範本.csv';a.click()}
 
 function monthlyData(){
