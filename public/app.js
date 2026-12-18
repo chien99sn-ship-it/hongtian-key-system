@@ -344,8 +344,10 @@ img.onload=()=>{
 const c=document.createElement('canvas');c.width=1080;c.height=1600;const x=c.getContext('2d');
 x.drawImage(img,0,0,1080,1600);
 x.textAlign='center';
-x.fillStyle='#8a5a12';x.font='900 92px "Noto Serif TC","Songti TC",serif';
-x.fillText('屋 主 週 報',540,250);
+x.fillStyle='rgba(255,255,255,.92)';x.beginPath();x.roundRect(215,150,650,140,36);x.fill();
+x.strokeStyle='#c47b12';x.lineWidth=5;x.stroke();
+x.fillStyle='#5d3a00';x.font='900 96px "Noto Serif TC","Songti TC",serif';
+x.fillText('屋 主 週 報',540,252);
 x.fillStyle='#c47b12';x.fillRect(380,288,320,6);
 x.fillStyle='#3d2b12';x.font='900 60px sans-serif';
 x.fillText(p.address.length>16?p.address.slice(0,16):p.address,540,375);
