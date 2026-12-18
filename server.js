@@ -265,8 +265,8 @@ else{
 await lineReply(ev.replyToken,'🔎 正在上網比對「'+addr+'」，查好推播給你。');
 (async()=>{try{
 const prompt='請用 Google 搜尋查這個地址的公開資訊：凶宅、兇殺、非自然死亡、法拍、漏水糾紛、實價登錄行情。地址：'+addr+'。只能根據搜尋結果回答，不要編造。格式：\n⚠️ 特別注意：（有就列，沒有寫查無公開紀錄）\n💰 行情參考：（查到才寫）\n最後提醒：網路查不到不代表沒有，開發時請向屋主與鄰居確認。';
-for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash']){
-const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}]})});
+for(const model of ['gemini-3.5-flash-lite']){
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:400}})});
 const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
 if(out){await pushOne('🔎 上網比對結果\n'+addr+'\n'+out.slice(0,800),id);break}}
 }catch(e){await pushOne('上網比對失敗，請稍後再試。',id)}})();}}}
