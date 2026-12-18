@@ -95,3 +95,6 @@ main{max-width:780px}
 .prop-card>div{display:flex;flex-wrap:wrap;gap:8px}
 .prop-card>div>button{flex:1 1 42%;margin:2px 0;padding:13px 8px;font-size:17px}
 .card{overflow:hidden}
+
+#app{display:flex;flex-direction:column}
+#app>.tabs{order:-1}

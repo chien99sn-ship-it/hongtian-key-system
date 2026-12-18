@@ -87,16 +87,16 @@ async function homeInner(){
   const expired=s.properties.filter(p=>p.status==='已過期'||(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<now&&['委託中','已延期'].includes(p.status)));
   window._contacts=s.contacts||[];window._secretaryId=s.settings.secretaryId||'';
   app.innerHTML=`
-  <div class="stats">
+  <div class="page" data-page="home"><div class="stats">
     <div class="card stat" style="cursor:pointer" onclick="statGo('all')"><b>${s.properties.length}</b>物件</div>
     <div class="card stat" style="cursor:pointer" onclick="statGo('out')"><b>${out.length}</b>借出中</div>
-    <div class="card stat" style="cursor:pointer" onclick="jumpTo('sec-pending')"><b>${pending.length}</b>待確認歸還</div>
+    <div class="card stat" style="cursor:pointer" onclick="goPage('pending')"><b>${pending.length}</b>待確認歸還</div>
     <div class="card stat" style="cursor:pointer" onclick="statGo('overdue')"><b>${overdue.length}</b>逾時未還</div>
-    <div class="card stat" style="cursor:pointer" onclick="document.getElementById('tab-reviews').style.display='block';jumpTo('tab-reviews')"><b>${(s.reviews||[]).length}</b>待審核</div>
+    <div class="card stat" style="cursor:pointer" onclick="goPage('reviews')"><b>${(s.reviews||[]).length}</b>待審核</div>
   </div>
   ${(overdue.length||pending.length||(role==='admin'&&(expiring.length||expired.length||unbound.length)))?`<div class="card"><h3>提醒</h3>
   ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
-  ${pending.map(r=>`<p style="cursor:pointer" onclick="jumpTo('sec-pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
+  ${pending.map(r=>`<p style="cursor:pointer" onclick="goPage('pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
   ${role==='admin'?expiring.map(p=>`<p style="background:#fff3b0;border:2px solid #f0b429;border-radius:12px;padding:10px 14px"><span class="badge out">⚠️ 委託 7 天內到期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join(''):''}
   ${role==='admin'?expired.map(p=>`<p><span class="badge over">委託已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）</p>`).join(''):''}
   ${role==='admin'&&unbound.length?`<p><span class="badge over">承辦未綁 LINE</span> ${unbound.length} 件物件通知不到承辦：${unbound.slice(0,10).map(p=>esc(p.agent)+'（'+esc(p.address)+'）').join('、')}${unbound.length>10?' 等':''}</p>`:''}
@@ -104,23 +104,24 @@ async function homeInner(){
   ${(()=>{const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
   const tb=_recs.filter(r=>new Date(r.borrowedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today);
   return `<div class="card"><h3>📋 今日彙總</h3><p style="font-size:20px;font-weight:800">今天借出 ${tb.length} 件・還沒還 ${out.length} 件・待確認歸還 ${pending.length} 件・逾時 ${overdue.length} 件${role==='admin'?'・委託 7 天內到期 '+expiring.length+' 件':''}</p></div>`})()}
-  <div class="tabs no-print" style="position:sticky;top:0;z-index:20">
-    <button onclick="jumpTo('sec-cabinet')">鑰匙櫃</button>
+  </div>
+  <div class="tabs no-print" style="position:sticky;top:0;z-index:20"><button data-page="home" onclick="goPage('home')">🏠 首頁</button>
+    <button data-page="cabinet" onclick="goPage('cabinet')">鑰匙櫃</button>
     <button onclick="window.open('https://property-photo-desk-xm.mufan42.chatgpt.site','_blank')">📸 物件拍攝登記</button>
-    <button onclick="jumpTo('sec-outlist')">🔑 在誰身上</button>
-    <button onclick="jumpTo('sec-pending')">待確認歸還</button>
-    <button onclick="jumpTo('sec-ranking')">🏆 本週排行榜</button>
-    <button onclick="jumpTo('sec-records')">借還紀錄</button>
-    ${role==='admin'?'<button onclick="jumpTo(\'sec-manage\')">物件管理</button><button onclick="jumpTo(\'sec-settings\')">LINE 設定</button>':''}
+    <button data-page="outlist" onclick="goPage('outlist')">🔑 在誰身上</button>
+    <button data-page="pending" onclick="goPage('pending')">待確認歸還</button>
+    <button data-page="ranking" onclick="goPage('ranking')">🏆 本週排行榜</button>
+    <button data-page="records" onclick="goPage('records')">借還紀錄</button>
+    ${role==='admin'?'<button data-page=\"manage\" onclick="goPage(\'manage\')">物件管理</button><button data-page=\"settings\" onclick="goPage(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" style="flex:0 0 auto;padding:10px 16px;font-size:15px" onclick="logout()">登出</button>
   </div>
-  <div id="sec-cabinet"></div>
-  <h2 id="sec-outlist" style="margin:28px 4px 8px">🔑 鑰匙在誰身上</h2><div id="tab-outlist"></div>
-  <h2 id="sec-pending" style="margin:28px 4px 8px">待確認歸還</h2><div id="tab-pending"></div>
-  <div id="sec-ranking"></div><div id="tab-ranking"></div>
-  <h2 id="sec-records" style="margin:28px 4px 8px">借還紀錄</h2><div id="tab-records"></div>
-  ${role==='admin'?'<h2 id="sec-manage" style="margin:28px 4px 8px">物件管理／匯入</h2><div id="tab-manage"></div><h2 id="sec-settings" style="margin:28px 4px 8px">LINE 設定</h2><div id="tab-settings"></div>':''}
-  <div id="tab-reviews" style="display:none"></div>
+  <div class="page" data-page="cabinet" style="display:none"><div id="sec-cabinet"></div></div>
+  <div class="page" data-page="outlist" style="display:none"><h2 style="margin:16px 4px 8px">🔑 鑰匙在誰身上</h2><div id="tab-outlist"></div></div>
+  <div class="page" data-page="pending" style="display:none"><h2 style="margin:16px 4px 8px">待確認歸還</h2><div id="tab-pending"></div></div>
+  <div class="page" data-page="ranking" style="display:none"><div id="tab-ranking"></div></div>
+  <div class="page" data-page="records" style="display:none"><h2 style="margin:16px 4px 8px">借還紀錄</h2><div id="tab-records"></div></div>
+  ${role==='admin'?'<div class="page" data-page="manage" style="display:none"><h2 style="margin:16px 4px 8px">物件管理／匯入</h2><div id="tab-manage"></div></div><div class="page" data-page="settings" style="display:none"><h2 style="margin:16px 4px 8px">LINE 設定</h2><div id="tab-settings"></div></div>':''}
+  <div class="page" data-page="reviews" style="display:none"><h2 style="margin:16px 4px 8px">待審核</h2><div id="tab-reviews"></div></div>
   <button onclick="home();window.scrollTo(0,0)" style="position:fixed;right:16px;bottom:20px;z-index:99;width:auto;padding:14px 20px;border-radius:999px;font-size:18px;box-shadow:0 4px 16px rgba(0,0,0,.25)">🏠 返回首頁</button>`;
   const _rank=p=>{const od=r=>r&&r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3;
 if(od(p.keyRecord)||od(p.docRecord))return 0;
@@ -397,7 +398,10 @@ await post('/api/weekly-image',{code:btn.dataset.code,image:window._weeklyUrl});
 btn.textContent='✅ 已傳到承辦 LINE'}catch(e){btn.disabled=false;btn.textContent='📩 傳到承辦 LINE';alert(e.message)}}
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
-function statGo(f){jumpTo('sec-cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
+function goPage(pg){document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
+document.querySelectorAll('.tabs button[data-page]').forEach(b=>{b.style.background=b.dataset.page===pg?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.page===pg?'#fff':''});
+window.scrollTo(0,0)}
+function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
   document.querySelectorAll('.prop-card').forEach(c=>{
@@ -475,7 +479,7 @@ async function reviewAction(id,action){const by=document.getElementById('rv_'+id
   const correctedStatus=document.getElementById('rvs_'+id).value;
   const correctedPrice=document.getElementById('rvp_'+id).value;
   try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus,correctedPrice});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
-function editProperty(code){const p=window._state.properties.find(x=>x.code===code);showTab('manage');
+function editProperty(code){const p=window._state.properties.find(x=>x.code===code);goPage('manage');showTab('manage');
   m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';document.getElementById('m_agent').innerHTML='<option value="">請選擇承辦人</option>'+agentOptions(p.agent)+'<option value="__custom__">其他（手動輸入）</option>';document.getElementById('m_agent').value=p.agent;
   m_end.value=p.commissionEnd||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
 async function saveProperty(){await post('/api/property',{code:m_code.value,address:m_address.value,agent:agentValue('m'),
