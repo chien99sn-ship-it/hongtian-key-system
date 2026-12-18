@@ -202,7 +202,9 @@ await lineReply(ev.replyToken,'已送秘書審核\n物件：'+prop.address+'\n�
 }
 }
 
-else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出|我的待審核|本月統計|上月統計|今日彙總|每日彙總|本週回報|久未帶看)$/||/^屋主回報\s*/.test(text).test(text)||/^(查借用人|查地址)\s*/.test(text)){
+else if(/^(物件拍攝登記|拍攝登記|物件登記|登記|影音登記)$/.test(text)){
+await lineReply(ev.replyToken,'📸 弘天影音組｜物件拍攝登記\nhttps://property-photo-desk-xm.mufan42.chatgpt.site\n點連結填寫登記即可。');}
+else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出|我的待審核|本月統計|上月統計|今日彙總|每日彙總|本週回報|久未帶看)$/.test(text)||/^屋主回報\s*/.test(text)||/^(查借用人|查地址)\s*/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
 else if(/^屋主回報\s*/.test(text)){
 const q=text.replace(/^屋主回報\s*/,'').trim();
@@ -278,9 +280,6 @@ else if(prop&&isInternal&&/(價格|多少錢|誰承辦|承辦是誰)/.test(text)
 await lineReply(ev.replyToken,'🏠 '+prop.address+'\n承辦人：'+(prop.agent||'')+'\n委託價格：'+(prop.price||'未填')+'\n物件狀態：'+prop.status+((sender.role==='秘書'||sender.role==='主管'||prop.agentLineId===id||(sender.name&&prop.agent===sender.name))?'\n委託期限：'+(prop.commissionEnd||'未填'):''));
 }
 
-else if(/^(物件拍攝登記|拍攝登記|物件登記|登記|影音登記)$/.test(text)){
-if(!isInternal){await lineReply(ev.replyToken,'物件拍攝登記只有內部人員可以使用，請先綁定並設定身分。')}
-else await lineReply(ev.replyToken,'📸 弘天影音組｜物件拍攝登記\nhttps://property-photo-desk-xm.mufan42.chatgpt.site\n點連結填寫登記即可。');}
 else if(/(狀態查詢|查詢狀態|查狀態|誰借|在誰身上|鑰匙在哪|產調在哪|鑰匙狀態|查鑰匙|在哪裡|在哪|借出清單|借出中清單|目前借出|我的借出|我的物件狀態)/.test(text)){
 if(!isInternal){await lineReply(ev.replyToken,'狀態查詢只有內部人員可以使用，請先綁定並設定身分。')}
 else{
