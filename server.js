@@ -36,6 +36,9 @@ if(out)break;lastErr=model+' '+JSON.stringify(d).slice(0,200)}
 if(out){db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'AI',action:'AI回覆',detail:text+' → '+out.slice(0,200)});db.audit=db.audit.slice(0,500);save()}
 else{db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'AI',action:'AI錯誤',detail:lastErr});save()}
 return out||null}catch(e){return null}}
+async function lineReplyImage(replyToken,url,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
+const msgs=[{type:'image',originalContentUrl:url,previewImageUrl:url}];if(text)msgs.push({type:'text',text});
+try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:msgs})})}catch(e){console.error('LINE reply image failed',e.message)}}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text}]})})}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');return sessions.get(t)||null}
@@ -233,6 +236,11 @@ await lineReply(ev.replyToken,'已送秘書審核\n物件：'+prop.address+'\n�
 }
 }
 
+else if(/名片/.test(text)){
+const who=(db.lineContacts||[]).filter(c=>c.name&&c.card&&text.includes(c.name));
+if(who.length)await lineReplyImage(ev.replyToken,who[0].card,who[0].name+' 的名片，請查收。有任何買賣房屋問題歡迎聯絡！');
+else{const names=(db.lineContacts||[]).filter(c=>c.card&&c.name).map(c=>c.name);
+await lineReply(ev.replyToken,names.length?'請打業務姓名＋名片，例如「'+names[0]+'名片」。\n目前有名片的業務：'+names.join('、'):'目前尚未上傳業務名片，請來電 03-8460888，我們馬上為您服務。');}}
 else if(/(公司在哪|你們在哪|地址在哪|店在哪|怎麼去|電話|傳真|店長|營業時間|幾點開|幾點關)/.test(text)){
 let ans='';
 if(/傳真/.test(text))ans='📠 傳真\n吉安和平店：03-8465333\n重劃和平店：03-8572777\n也可以直接把文件拍照傳到這裡，我們馬上處理。';
@@ -631,6 +639,14 @@ const testTo=db.settings.secretaryId||((db.lineContacts||[]).find(c=>c.role==='�
 if(!testTo)return send(res,400,{error:'尚未綁定主管或業務，無法測試推播'});
 const ok=await pushOne('LINE 通知測試成功',testTo);
 return send(res,ok?200:502,ok?{ok:true}:{error:db.settings.lineLastError||'推播失敗'});}
+if(p==='/api/contact-card'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此人'});
+const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
+const dir=path.join(path.dirname(DB),'cards');fs.mkdirSync(dir,{recursive:true});
+const fn=Date.now()+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
+c.card='https://hongtian-key-system.fly.dev/cards/'+fn;save();return send(res,200,{ok:true,card:c.card})}
+if(req.method==='GET'&&p.startsWith('/cards/')){const fn=path.basename(p);const fp=path.join(path.dirname(DB),'cards',fn);
+if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
 if(p==='/api/weekly-image'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 const to=prop.agentLineId||((db.lineContacts||[]).find(c=>c.name&&c.name===prop.agent)||{}).id;
