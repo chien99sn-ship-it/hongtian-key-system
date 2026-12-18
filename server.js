@@ -278,7 +278,7 @@ const kind=/謄本/.test(text)?'謄本':/地籍圖/.test(text)?'地籍圖':/成�
 const q=text.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約|查詢|查|\s/g,'');
 const matches=db.properties.filter(x=>x.code===q||(x.address&&x.address.replace(/\s/g,'').includes(q))||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
 if(!q||matches.length!==1)await lineReply(ev.replyToken,matches.length>1?'符合多筆，請打完整一點（含樓層/戶別）：\n'+matches.slice(0,5).map(p=>p.code+' '+p.address).join('\n'):'查'+kind+'打路段門牌就好，例如：\n東里一街192 謄本\n東里一街192號3樓之1 謄本\n吉安段123-4 地籍圖');
-else{const p=matches[0];let url=(p.docs||{})[kind];if(Array.isArray(url)){for(const u of url)await pushOneImage(id,u);await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+' '+kind+' 共 '+url.length+' 張\nPDF下載：https://hongtian-key-system.fly.dev/docpdf/'+encodeURIComponent(p.code)+'/'+encodeURIComponent(kind));url=null}
+else{const p=matches[0];let url=(p.docs||{})[kind];if(Array.isArray(url)){await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+' '+kind+' 共 '+url.length+' 張\nPDF下載：https://hongtian-key-system.fly.dev/docpdf/'+encodeURIComponent(p.code)+'/'+encodeURIComponent(kind));url=null}
 if(url&&!url.endsWith('.pdf'))await lineReplyImage(ev.replyToken,url,'📄 '+p.code+' '+p.address+' '+kind);
 else if(url)await lineReply(ev.replyToken,p.code+' '+p.address+' 的'+kind+'是 PDF，LINE 沒辦法直接傳 PDF 檔案，請到後台改上傳 JPG 圖檔。');
 else await lineReply(ev.replyToken,p.code+' '+p.address+' 尚未上傳'+kind+'，請到後台物件卡片上傳 JPG 圖檔。');}}}
