@@ -19,12 +19,13 @@ if(!c.store)c.store=props[0].store||'吉安和平';
 let changed=false;
 props.forEach(p=>{if(p.agentLineId!==c.id){p.agentLineId=c.id;changed=true}});
 return true}
-async function aiReply(text,sender){
+async function aiReply(text,sender,guest){
 const key=db.settings.geminiKey;if(!key)return null;
 const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).slice(0,200).map(p=>{
 const kr=keyState(p.code,'key'),dr=keyState(p.code,'doc');
+if(guest)return p.code+' '+p.address+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'');
 return p.code+' '+p.address+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'')+' 鑰匙:'+(kr?(kr.status+' '+kr.name+' '+kr.store+' '+kr.phone):'在店內')+' 產調:'+(dr?(dr.status+' '+dr.name):'在店內')}).join('\n');
-const prompt='你是弘天團隊鑰匙管理系統的 LINE 助理，用繁體中文簡短回答。只能根據以下系統資料回答，資料沒有的就說「系統裡沒有這筆資料」，絕對不准編造地址、價格、人名、電話。不能執行借出歸還等動作，只能提供資訊和指令教學。如果使用者在找房子（例如想買某區透天、某預算、某路段），就從系統資料幫他配對店內物件：列出符合的物件編號、地址、價格、承辦人、鑰匙狀態，最多列 8 筆，每筆用表單格式回應：\n🏠 物件編號：\n📍 地址：\n💰 價格：\n👤 承辦人：\n🔑 鑰匙狀態：\n筆與筆之間空一行，最後加一句總結建議；地址或價格看不出是否符合的不要硬湊，沒有符合的就說目前店內沒有符合的物件。\n\n系統資料:\n'+props+'\n\n使用者('+(sender?sender.name||'':'')+')問:'+text;
+const prompt=(guest?'你是弘天團隊的 LINE 客服助理，親切回答客人找房問題，只能推薦以下店內物件，絕對不准提到鑰匙、產調、借出狀態、委託期限、借用人等內部資訊。每筆用表單格式：\n🏠 物件編號：\n📍 地址：\n💰 價格：\n👤 承辦人：\n最多8筆，最後邀請客人留下電話或預約賞屋。沒有符合就說目前沒有符合的，邀請留下需求我們幫忙找。\n\n店內物件:\n'+props+'\n\n客人問:'+text:'你是弘天團隊鑰匙管理系統的 LINE 助理，用繁體中文簡短回答。只能根據以下系統資料回答，資料沒有的就說「系統裡沒有這筆資料」，絕對不准編造地址、價格、人名、電話。不能執行借出歸還等動作，只能提供資訊和指令教學。如果使用者在找房子（例如想買某區透天、某預算、某路段），就從系統資料幫他配對店內物件：列出符合的物件編號、地址、價格、承辦人、鑰匙狀態，最多列 8 筆，每筆用表單格式回應：\n🏠 物件編號：\n📍 地址：\n💰 價格：\n👤 承辦人：\n🔑 鑰匙狀態：\n筆與筆之間空一行，最後加一句總結建議；地址或價格看不出是否符合的不要硬湊，沒有符合的就說目前店內沒有符合的物件。\n\n系統資料:\n'+props+'\n\n使用者('+(sender?sender.name||'':'')+')問:'+text);
 try{let out=null,lastErr='';
 for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash']){
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
@@ -384,7 +385,10 @@ else if(isInternal){
 const ai=await aiReply(text,sender);
 await lineReply(ev.replyToken,ai||(db.settings.geminiKey?'這個指令我看不懂':'AI 智能回覆還沒啟用：請管理員到後台 LINE 設定→推播與金鑰，填入 Gemini 金鑰後儲存。\n這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。'));
 }
-else if(/綁定|ID/i.test(text))await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
+else if(/綁定|ID/i.test(text)&&text.length<10)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');
+else{const ai=await aiReply(text,sender,true);
+await lineReply(ev.replyToken,ai||'您好，弘天團隊為您服務🏠\n想找房子直接打字告訴我們，例如「預算500萬想找吉安透天」，我們幫您配對店內物件。\n也可以點下方選單：最新物件／買房諮詢／賣房評估／預約賞屋。');}
+if(false)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
 db.lineContacts=db.lineContacts.slice(0,500);save();return send(res,200,{ok:true});}
 if(p==='/api/setup-status')return send(res,200,{needsSetup:!db.settings.adminPinHash});
 if(p==='/api/setup'&&req.method==='POST'){const b=await body(req);
