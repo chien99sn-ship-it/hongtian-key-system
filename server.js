@@ -25,9 +25,9 @@ const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)
 const kr=keyState(p.code,'key'),dr=keyState(p.code,'doc');
 return p.code+' '+p.address+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'')+' 鑰匙:'+(kr?(kr.status+' '+kr.name+' '+kr.store+' '+kr.phone):'在店內')+' 產調:'+(dr?(dr.status+' '+dr.name):'在店內')}).join('\n');
 const prompt='你是弘天團隊鑰匙管理系統的 LINE 助理，用繁體中文簡短回答。只能根據以下系統資料回答，資料沒有的就說「系統裡沒有這筆資料」，絕對不准編造地址、價格、人名、電話。不能執行借出歸還等動作，只能提供資訊和指令教學。如果使用者在找房子（例如想買某區透天、某預算、某路段），就從系統資料幫他配對店內物件：列出符合的物件編號、地址、價格、承辦人、鑰匙狀態，最多列 8 筆；地址或價格看不出是否符合的不要硬湊，沒有符合的就說目前店內沒有符合的物件。\n\n系統資料:\n'+props+'\n\n使用者('+(sender?sender.name||'':'')+')問:'+text;
-try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key='+encodeURIComponent(key),
-{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:900}})});
-const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('');
+try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent',
+{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:900}})});
+const d=await r.json();if(!r.ok){db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'AI',action:'AI錯誤',detail:JSON.stringify(d).slice(0,300)});save()}const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('');
 if(out){db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'AI',action:'AI回覆',detail:text+' → '+out.slice(0,200)});db.audit=db.audit.slice(0,500);save()}
 return out||null}catch(e){return null}}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
