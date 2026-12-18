@@ -185,16 +185,13 @@ function showTab(t,elOverride){
   }
   if(t==='pending'){
     const list=s.records.filter(r=>r.status==='待確認歸還');
-    const groups={};list.forEach(r=>{(groups[r.code]=groups[r.code]||[]).push(r)});
-    el.innerHTML=list.length?Object.entries(groups).map(([code,rs])=>{const p=s.properties.find(x=>x.code===code)||{};const r=rs[0];
-      const items=rs.map(x=>x.itemType==='doc'?'產調':'鑰匙').join('＋');
-      const ids=rs.map(x=>x.id).join(',');
-      return `<div class="card"><h3>${esc(code)} ${items}</h3>
+    el.innerHTML=list.length?list.map(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
+      const item=r.itemType==='doc'?'產調':'鑰匙';
+      return `<div class="card"><h3>${esc(r.code)} ${item} 待確認歸還</h3>
       <p>${esc(p.address||'')}<br>承辦人：${esc(p.agent||'')}<br>借用人：${esc(r.name)}（${esc(r.store)}）${esc(r.phone)}<br>借出：${new Date(r.borrowedAt).toLocaleString('zh-TW')}</p>
       <input id="cf_${r.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}">
-      <button onclick="confirmReturnAll('${ids}','${r.id}')">都收到，確認歸還</button>
-      ${rs.length>1?rs.map(x=>`<button class="ghost" onclick="confirmReturnOne('${x.id}','${r.id}')">只收到${x.itemType==='doc'?'產調':'鑰匙'}</button>`).join(''):''}
-      <button class="danger" onclick="rejectReturnAll('${ids}')">還沒收到，退回借出中</button></div>`}).join('')
+      <button onclick="confirmReturn('${r.id}')" style="width:100%;font-size:22px">✅ 確認收到${item}</button>
+      <button class="danger" onclick="rejectReturn('${r.id}')">還沒收到，退回借出中</button></div>`}).join('')
       :'<div class="card">目前沒有待確認歸還的鑰匙或產調。</div>';
   }
   if(t==='ranking'){
