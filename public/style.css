@@ -61,3 +61,19 @@ input[type=date]{box-sizing:border-box;max-width:100%;-webkit-appearance:none;ap
 
 html,body{overflow-x:hidden}
 img{max-width:100%}
+
+button{white-space:nowrap}
+.card button{max-width:100%}
+@media (min-width:900px){
+main{max-width:1440px;padding:22px 28px 56px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:18px}
+.tabs button{flex:1 1 auto;font-size:18px;padding:13px 18px}
+.card p{font-size:20px}
+}
+@media (max-width:640px){
+main{padding:14px 12px 40px}
+.grid{grid-template-columns:1fr}
+.card{padding:20px}
+.tabs button{flex:1 1 30%;font-size:16px}
+button{padding:14px 18px;font-size:18px}
+}
