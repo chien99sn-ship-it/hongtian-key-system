@@ -64,7 +64,7 @@ if(to){if(opts.borrow&&c&&c.role==='主管')return;await pushOne(text,to);return
 const mgrs=(db.lineContacts||[]).filter(x=>x.role==='主管');
 for(const m of mgrs)await pushOne('⚠️ 承辦「'+(p.agent||'未設定')+'」未綁 LINE，改通知主管\n'+text,m.id);
 }
-const PAUSE_BORROW_PUSH=false; // 暫時不推播借出/歸還（Chen 測試借出介面中）
+const PAUSE_BORROW_PUSH=true; // 暫時不推播借出/歸還（Chen 測試借出介面中）
 function notify(event,p,rec){
 if(PAUSE_BORROW_PUSH&&(event==='borrow'||event==='return_ok'))return;
 const item=rec?(rec.itemType==='doc'?'產調':'鑰匙'):'';
