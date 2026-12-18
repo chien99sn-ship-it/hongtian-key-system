@@ -549,7 +549,7 @@ const prop=db.properties.find(x=>x.code===decodeURIComponent(m[1]));
 if(!prop)return send(res,404,{error:'找不到此物件'});
 const k=keyState(prop.code,'key'),d=keyState(prop.code,'doc');
 return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,status:propStatus(prop),expired:prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(prop.status)),
-keyBorrowed:!!k,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還',keyInStore:(prop.keyState||'在店內')==='在店內',docPrinted:(prop.docState||'已列印')==='已列印'});
+keyBorrowed:!!k,borrower:k?{name:k.name,phone:k.phone,store:k.store}:null,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還',keyInStore:(prop.keyState||'在店內')==='在店內',docPrinted:(prop.docState||'已列印')==='已列印'});
 }
 if(p==='/api/public-list'&&req.method==='GET'){
 return send(res,200,{properties:db.properties.filter(x=>!['已成交','委託結束','屋主不賣'].includes(x.status)).map(x=>({
@@ -583,6 +583,9 @@ save();notifyBorrow(prop,recs);
 const bad=db.records.filter(r=>r.phone===b.phone&&r.overdueNotified).length;
 if(bad>=2)linePush(`⚠️ 黑名單提醒\n${b.name}（${b.store}）${b.phone} 過去逾時 ${bad} 次，剛借了 ${prop.code} ${prop.address}，請留意歸還。`,null);
 return send(res,200,{ok:true,records:recs});}
+if(p==='/api/transfer'&&req.method==='POST'){const b=await body(req);
+db.records.filter(r=>r.code===b.code&&r.status==='借出中').forEach(r=>{r.name=b.name;r.phone=b.phone;r.store=b.store});
+save();return send(res,200,{ok:true});}
 if(p==='/api/return-request'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 let done=0;
