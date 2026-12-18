@@ -14,7 +14,7 @@ async function borrowPage(code){
   <button class="ghost" id="mapBtn">🗺️ 開地圖導航</button>
   <p>鑰匙：<span class="badge ${p.keyBorrowed?'out':p.keyInStore?'ok':'over'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'已借出':p.keyInStore?'在店內，可以借出':'未在店內，洽承辦'}</span></p>
   <p>產調：<span class="badge ${p.docBorrowed?'out':p.docPrinted?'ok':'over'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'已借出':p.docPrinted?'已列印，在店內':'未列印，不能外借'}</span></p>
-  ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?`<p>此物件委託已過期，請洽詢秘書或承辦。想外借請填資料，一鍵通知秘書與承辦。</p>
+  ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?`<p>此物件委託已過期，請洽詢秘書或承辦。想外借請填資料，一鍵通知承辦。</p>
   <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
   <label>店名</label><input id="n_store">
   <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p>`:`
@@ -31,7 +31,7 @@ async function borrowPage(code){
   const nb=document.getElementById('notifyBtn');
   if(nb)nb.onclick=async()=>{try{const d=await post('/api/notify-agent-expired',{code,
     name:document.getElementById('n_name').value,phone:document.getElementById('n_phone').value,store:document.getElementById('n_store').value});
-    document.getElementById('msg').textContent=d.agentNotified?'已通知承辦人，請等承辦確認委託狀態。':'已通知店內秘書，請等確認。'}
+    document.getElementById('msg').textContent=d.agentNotified?'已通知承辦人，請等承辦確認委託狀態。':'已送到後台待審核，請等店內確認。'}
     catch(e){document.getElementById('msg').textContent=e.message}};
   const phone=document.getElementById('phone');
   if(phone)phone.addEventListener('blur',async()=>{
@@ -101,6 +101,9 @@ async function homeInner(){
   ${role==='admin'?expired.map(p=>`<p><span class="badge over">委託已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）</p>`).join(''):''}
   ${role==='admin'&&unbound.length?`<p><span class="badge over">承辦未綁 LINE</span> ${unbound.length} 件物件通知不到承辦：${unbound.slice(0,10).map(p=>esc(p.agent)+'（'+esc(p.address)+'）').join('、')}${unbound.length>10?' 等':''}</p>`:''}
   </div>`:''}
+  ${(()=>{const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
+  const tb=_recs.filter(r=>new Date(r.borrowedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today);
+  return `<div class="card"><h3>📋 今日彙總</h3><p style="font-size:20px;font-weight:800">今天借出 ${tb.length} 件・還沒還 ${out.length} 件・待確認歸還 ${pending.length} 件・逾時 ${overdue.length} 件${role==='admin'?'・委託 7 天內到期 '+expiring.length+' 件':''}</p></div>`})()}
   <div class="tabs no-print" style="position:sticky;top:0;z-index:20">
     <button onclick="jumpTo('sec-cabinet')">鑰匙櫃</button>
     <button onclick="jumpTo('sec-outlist')">🔑 在誰身上</button>
@@ -277,7 +280,7 @@ function showTab(t,elOverride){
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
-    <p>借出、確認歸還、逾時、委託到期會通知秘書與該物件承辦人（主管借出不通知；申請歸還不通知，秘書在後台確認）。</p></div>
+    <p>借出、確認歸還、逾時、委託到期只通知該物件承辦人，不通知秘書（主管借出不通知；承辦未綁 LINE 時改通知主管；申請歸還不通知，由店內人員在後台確認）。</p></div>
     <div class="card"><h3>處理紀錄</h3>
     ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div>`;
     loadLineContacts();
@@ -327,7 +330,7 @@ const text='您好，跟您回報「'+p.address+'」帶看狀況：\n'
 +(fb.length?'・同業回饋：'+fb.map(r=>r.feedback).join('、')+'\n':'')
 +(()=>{const c={};recs.filter(r=>r.feedback).forEach(r=>c[r.feedback]=(c[r.feedback]||0)+1);const t=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return t?'・⚠️ 最多人反應：'+t[0]+'（'+t[1]+' 組）\n':''})()
 +(week.length===0?'・建議：近期帶看較少，可考慮調整價格或加強曝光，我再跟您討論。\n':'・目前持續有買方來看，我會繼續追蹤回饋。\n')
-+'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產'+storeOf(p)+'加盟店 弘天團隊 '+(p.agent||'');
++'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產花蓮'+storeOf(p)+'加盟店 弘天團隊 '+(p.agent||'');
 try{await navigator.clipboard.writeText(text);alert('屋主回報已複製，貼到 LINE 就能傳給屋主。')}
 catch(e){prompt('複製這段回報文字：',text)}}
 function ownerMonthImage(code){
@@ -384,9 +387,12 @@ x.fillStyle='#3d2b12';x.font='900 48px sans-serif';
 x.fillText('弘天團隊　'+(p.agent||''),540,1532);
 const url=c.toDataURL('image/png');
 const box=document.getElementById('qrbox_'+code);
-if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主週報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"></div>';
+if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主週報圖好了，長按儲存，或傳到承辦 LINE</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"><br><button onclick="sendWeekly(this)" data-code="'+code+'" style="width:100%;font-size:20px">📩 傳到承辦 LINE</button></div>';window._weeklyUrl=url;
 box.scrollIntoView({behavior:'smooth'})}};
 img.src='/month-tpl.webp';}
+async function sendWeekly(btn){try{btn.disabled=true;btn.textContent='傳送中…';
+await post('/api/weekly-image',{code:btn.dataset.code,image:window._weeklyUrl});
+btn.textContent='✅ 已傳到承辦 LINE'}catch(e){btn.disabled=false;btn.textContent='📩 傳到承辦 LINE';alert(e.message)}}
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
 function statGo(f){jumpTo('sec-cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
