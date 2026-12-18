@@ -696,7 +696,7 @@ app.innerHTML=`<div class="card"><h1 style="text-align:center">🔑 弘天鑰匙
 <p style="text-align:center">說「東里一街192」自動搜尋，或打字：</p>
 <input id="cq" placeholder="🔍 搜尋地址或編號" style="font-size:20px;padding:16px">
 <div id="clist" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px"></div></div>`;
-function render(q){const list=q?props.filter(p=>p.address.includes(q)||p.code.includes(q)).slice(0,20):[];
+function render(q){const list=q?props.filter(p=>p.address.includes(q)||p.code.includes(q)||(p.agent||'').includes(q.replace('借',''))).slice(0,20):[];
 document.getElementById('clist').innerHTML=list.map(p=>`<button onclick="location.href='/borrow/${encodeURIComponent(p.code)}'" style="padding:18px;font-size:18px;font-weight:800;text-align:left;border-radius:14px">${esc(p.address)}<br><span style="color:${p.keyOut?'#dc2626':'#16a34a'}">${p.keyOut?'🔑 已借出':'🔑 在店內'}</span></button>`).join('')||(q?'<p>查無物件</p>':'<p style="grid-column:1/-1;text-align:center">說地址或打字搜尋</p>')}
 render('');
 document.getElementById('cq').oninput=e=>render(e.target.value.trim());
