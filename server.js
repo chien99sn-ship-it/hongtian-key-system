@@ -192,7 +192,9 @@ const addrMatches=db.properties.filter(x=>x.address&&(text.includes(x.address.re
 const propMatches=codeMatches.length?codeMatches:addrMatches;
 const ambiguous=propMatches.length>1;
 
-if(/^(指令|說明|幫助|help)$/i.test(text)){
+if(/^(綁定|綁定ID|綁定 ID)$/.test(text)){
+await lineReply(ev.replyToken,'✅ 綁定收到\n'+(sender&&sender.name?sender.name+'，':'')+'你的 LINE 已記錄到弘天團隊系統。\n請等管理員在後台設定身分，設定完成就能使用內部功能。');}
+else if(/^(指令|說明|幫助|help)$/i.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'指令說明只有內部人員可以使用，請先綁定並設定身分。');
 else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・屋主回報 大馬路100號：產生回報屋主文字\n・本週回報：自己物件本週帶看彙總\n・久未帶看：14天沒人帶看的物件\n・查借用人 王小明、查地址 大馬\n・我的待審核、本月統計、上月統計、今日彙總\n・大馬路100號 承辦改王小明（主管／秘書直接改，業務送審核）\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n・登記：物件拍攝登記連結');
 }
