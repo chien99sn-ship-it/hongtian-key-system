@@ -685,7 +685,16 @@ const testTo=db.settings.secretaryId||((db.lineContacts||[]).find(c=>c.role==='�
 if(!testTo)return send(res,400,{error:'尚未綁定主管或業務，無法測試推播'});
 const ok=await pushOne('LINE 通知測試成功',testTo);
 return send(res,ok?200:502,ok?{ok:true}:{error:db.settings.lineLastError||'推播失敗'});}
-if(p==='/api/property-doc'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop||!b.image||!b.kind)return send(res,400,{error:'缺物件或檔案'});const m=String(b.image).match(/^data:([^;]+);base64,(.+)$/);if(!m)return send(res,400,{error:'檔案格式不支援'});const ext=m[1].includes('pdf')?'pdf':'png';const dir=path.join(DATA_DIR,'docs');fs.mkdirSync(dir,{recursive:true});const fn=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));prop.docs=prop.docs||{};prop.docs[b.kind]='https://hongtian-key-system.fly.dev/docs/'+fn;save();return send(res,200,{ok:true})}
+if(p==='/api/property-doc'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop||!b.image||!b.kind)return send(res,400,{error:'缺物件或檔案'});const m=String(b.image).match(/^data:([^;]+);base64,(.+)$/);if(!m)return send(res,400,{error:'檔案格式不支援'});const ext=m[1].includes('pdf')?'pdf':'png';const dir=path.join(DATA_DIR,'docs');fs.mkdirSync(dir,{recursive:true});const fn=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));prop.docs=prop.docs||{};prop.docs[b.kind]='https://hongtian-key-system.fly.dev/docs/'+fn;
+let converted='';
+if(b.kind==='謄本'&&db.settings.geminiKey&&m[1].startsWith('image/')){
+try{const prompt='這是台灣土地或建物謄本圖片。請找出面積（平方公尺），換算成坪（1坪=3.30579平方公尺，四捨五入到小數2位）。只回覆 JSON：{"type":"土地或建物","sqm":數字,"ping":數字}，找不到面積回 {"type":"","sqm":0,"ping":0}';
+for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash']){
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:m[1],data:m[2]}}]}]})});
+const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('');
+if(out){const j=JSON.parse(out.replace(/```json|```/g,''));if(j.ping>0){if(j.type==='土地')prop.landPing=String(j.ping);else prop.buildPing=String(j.ping);converted=(j.type||'')+' '+j.sqm+'㎡ = '+j.ping+'坪，已自動填入'}break}}}
+catch(e){}}
+save();return send(res,200,{ok:true,converted})}
 if(p==='/api/property-photo'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
