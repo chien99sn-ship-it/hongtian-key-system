@@ -23,9 +23,9 @@ async function aiReply(text,sender,guest){
 const key=db.settings.geminiKey;if(!key)return null;
 const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).slice(0,200).map(p=>{
 const kr=keyState(p.code,'key'),dr=keyState(p.code,'doc');
-if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return area+'一帶 '+(p.type||'')+' 價格'+(p.price||'');}
+if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return area+'一帶 '+(p.type||'')+' 價格'+(p.price||'')+(p.layout?' 格局'+p.layout:'')+(p.feature?' 特色'+p.feature:'');}
 return p.code+' '+p.address+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'')+' 鑰匙:'+(kr?(kr.status+' '+kr.name+' '+kr.store+' '+kr.phone):'在店內')+' 產調:'+(dr?(dr.status+' '+dr.name):'在店內')}).join('\n');
-const prompt=(guest?'你是弘天團隊的 LINE 客服助理，親切回答客人找房問題，只能推薦以下店內物件，絕對不准提到鑰匙、產調、借出狀態、委託期限、借用人等內部資訊。絕對不准揭露完整地址（只能說路段/區域，例如吉安鄉中華路二段一帶）、物件編號、承辦人員姓名。每筆用表單格式：\n🏠 區域：\n🏡 類型：\n💰 價格：\n最多8筆，最後邀請客人留下電話或預約賞屋。沒有符合就說目前沒有符合的，邀請留下需求我們幫忙找。\n\n店內物件:\n'+props+'\n\n客人問:'+text:'你是弘天團隊鑰匙管理系統的 LINE 助理，用繁體中文簡短回答。只能根據以下系統資料回答，資料沒有的就說「系統裡沒有這筆資料」，絕對不准編造地址、價格、人名、電話。不能執行借出歸還等動作，只能提供資訊和指令教學。如果使用者在找房子（例如想買某區透天、某預算、某路段），就從系統資料幫他配對店內物件：列出符合的物件編號、地址、價格、承辦人、鑰匙狀態，最多列 8 筆，每筆用表單格式回應：\n🏠 物件編號：\n📍 地址：\n💰 價格：\n👤 承辦人：\n🔑 鑰匙狀態：\n筆與筆之間空一行，最後加一句總結建議；地址或價格看不出是否符合的不要硬湊，沒有符合的就說目前店內沒有符合的物件。\n\n系統資料:\n'+props+'\n\n使用者('+(sender?sender.name||'':'')+')問:'+text);
+const prompt=(guest?'你是弘天團隊的 LINE 客服助理，親切回答客人找房問題，只能推薦以下店內物件，絕對不准提到鑰匙、產調、借出狀態、委託期限、借用人等內部資訊。絕對不准揭露完整地址（只能說路段/區域，例如吉安鄉中華路二段一帶）、物件編號、承辦人員姓名。每筆用表單格式：\n🏠 區域：\n🏡 類型：\n💰 價格：\n🛋️ 格局：\n✨ 特色：\n最多8筆，最後邀請客人留下電話或預約賞屋。沒有符合就說目前沒有符合的，邀請留下需求我們幫忙找。\n\n店內物件:\n'+props+'\n\n客人問:'+text:'你是弘天團隊鑰匙管理系統的 LINE 助理，用繁體中文簡短回答。只能根據以下系統資料回答，資料沒有的就說「系統裡沒有這筆資料」，絕對不准編造地址、價格、人名、電話。不能執行借出歸還等動作，只能提供資訊和指令教學。如果使用者在找房子（例如想買某區透天、某預算、某路段），就從系統資料幫他配對店內物件：列出符合的物件編號、地址、價格、承辦人、鑰匙狀態，最多列 8 筆，每筆用表單格式回應：\n🏠 物件編號：\n📍 地址：\n💰 價格：\n👤 承辦人：\n🔑 鑰匙狀態：\n筆與筆之間空一行，最後加一句總結建議；地址或價格看不出是否符合的不要硬湊，沒有符合的就說目前店內沒有符合的物件。\n\n系統資料:\n'+props+'\n\n使用者('+(sender?sender.name||'':'')+')問:'+text);
 try{let out=null,lastErr='';
 for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash']){
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
@@ -581,7 +581,7 @@ if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))
 if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
 const i=db.properties.findIndex(x=>x.code===b.code);
 const old=i>=0?db.properties[i]:null;
-const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
+const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),layout:b.layout!==undefined?b.layout:(old?old.layout||'':''),feature:b.feature!==undefined?b.feature:(old?old.feature||'':''),store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
 price:b.price!==undefined?(b.price&&!/萬$|元$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false),keyCount:b.keyCount!==undefined?Number(b.keyCount)||1:(old?old.keyCount||1:1),keyLost:old?!!old.keyLost:false,reservations:old?old.reservations||[]:[],docDate:b.docDate!==undefined?b.docDate:(old?old.docDate||'':''),keyReturned:old?!!old.keyReturned:false};
