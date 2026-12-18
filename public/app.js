@@ -122,7 +122,7 @@ async function homeInner(){
   <div class="page" data-page="records" style="display:none"><h2 style="margin:16px 4px 8px">借還紀錄</h2><div id="tab-records"></div></div>
   ${role==='admin'?'<div class="page" data-page="manage" style="display:none"><h2 style="margin:16px 4px 8px">物件管理／匯入</h2><div id="tab-manage"></div></div><div class="page" data-page="settings" style="display:none"><h2 style="margin:16px 4px 8px">LINE 設定</h2><div id="tab-settings"></div></div>':''}
   <div class="page" data-page="reviews" style="display:none"><h2 style="margin:16px 4px 8px">待審核</h2><div id="tab-reviews"></div></div>
-  <button onclick="home();window.scrollTo(0,0)" style="position:fixed;right:16px;bottom:20px;z-index:99;width:auto;padding:14px 20px;border-radius:999px;font-size:18px;box-shadow:0 4px 16px rgba(0,0,0,.25)">🏠 返回首頁</button>`;
+  <button onclick="window._page='home';home();window.scrollTo(0,0)" style="position:fixed;right:16px;bottom:20px;z-index:99;width:auto;padding:14px 20px;border-radius:999px;font-size:18px;box-shadow:0 4px 16px rgba(0,0,0,.25)">🏠 返回首頁</button>`;
   const _rank=p=>{const od=r=>r&&r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3;
 if(od(p.keyRecord)||od(p.docRecord))return 0;
 if((p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還'))return 1;
@@ -139,8 +139,9 @@ showTab('ranking',document.getElementById('tab-ranking'));
 showTab('records',document.getElementById('tab-records'));
 if(role==='admin'){showTab('manage',document.getElementById('tab-manage'));showTab('settings',document.getElementById('tab-settings'))}
 showTab('reviews',document.getElementById('tab-reviews'));
+const _pg=window._page||'home';goPage(document.querySelector('.page[data-page="'+_pg+'"]')?_pg:'home');
 }
-function logout(){token='';role='';localStorage.clear();home()}
+function logout(){token='';role='';window._page='home';localStorage.clear();home()}
 function recBadge(r){if(!r)return '<span class="badge ok">在店內</span>';
   const hrs=(Date.now()-new Date(r.borrowedAt))/3600e3,over=hrs>10,near=hrs>8;
   const dur=hrs<1?Math.max(1,Math.round(hrs*60))+' 分鐘':hrs.toFixed(1).replace(/\.0$/,'')+' 小時';
@@ -153,7 +154,7 @@ function showTab(t,elOverride){
     const st=(od(p.keyRecord)||od(p.docRecord))?'overdue':(p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還')?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     return f==='all'||(f==='expiring'?exp:f==='out'?(st==='out'||st==='overdue'):st===f)}).length;
-    el.innerHTML=`<div style="position:sticky;top:70px;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
+    el.innerHTML=`<div id="cabinetSearch" style="position:sticky;top:70px;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
     <div class="tabs">
     <select id="agentFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
     <option value="">全部承辦人</option>
@@ -248,7 +249,7 @@ function showTab(t,elOverride){
   }
   if(t==='manage'){
     el.innerHTML=`<div class="card"><h3>新增/編輯物件</h3>
-    <label>物件編號</label><input id="m_code"><label>地址</label><input id="m_address">
+    <label>物件編號</label><input id="m_code">${addrFields('m')}
     <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect('m_agent','',"agentPick('m')")}
     <input id="m_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
@@ -404,9 +405,9 @@ function setFilter(f){_filter=f;filterCabinet()}
 function goSub(sub){document.querySelectorAll('.subpage').forEach(el=>el.style.display=(el.dataset.sub===sub||(sub==='push'&&el.dataset.sub==='push2'))?'block':'none');
 document.querySelectorAll('button[data-sub]').forEach(b=>{b.style.background=b.dataset.sub===sub?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.sub===sub?'#fff':''});
 window.scrollTo(0,0)}
-function goPage(pg){document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
+function goPage(pg){window._page=pg;document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
 document.querySelectorAll('.tabs button[data-page]').forEach(b=>{b.style.background=b.dataset.page===pg?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.page===pg?'#fff':''});
-window.scrollTo(0,0)}
+window.scrollTo(0,0);const _tb=document.querySelector('#app>.tabs'),_cs=document.getElementById('cabinetSearch');if(_tb&&_cs)_cs.style.top=_tb.offsetHeight+'px'}
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
@@ -421,8 +422,32 @@ return names.map(n=>{const c=(window._contacts||[]).find(x=>x.name===n);return `
 function agentSelect(id,sel,onchange){return `<select id="${id}" onchange="${onchange}"><option value="">請選擇承辦人</option>${agentOptions(sel)}${sel&&!agentOptions(sel).includes('value="'+esc(sel)+'"')?`<option value="${esc(sel)}" selected>${esc(sel)}</option>`:''}<option value="__custom__">其他（手動輸入）</option></select>`}
 function autoLinkAgent(){const c=(window._contacts||[]).find(x=>x.name&&x.name===m_agent.value.trim());
   if(c)m_agentLineId.value=c.id}
+
+const TOWNS=['花蓮市','吉安鄉','新城鄉','壽豐鄉','鳳林鎮','光復鄉','瑞穗鄉','玉里鎮','富里鄉','秀林鄉','萬榮鄉','卓溪鄉','豐濱鄉'];
+function addrFields(pre){return `<label>地址（像郵局一樣分欄填）</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<select id="${pre}_city" style="flex:1 1 40%" onchange="addrPreview('${pre}')"><option>花蓮縣</option><option>台東縣</option><option>宜蘭縣</option><option>其他</option></select>
+<select id="${pre}_town" style="flex:1 1 40%" onchange="addrPreview('${pre}')">${TOWNS.map(t=>`<option>${t}</option>`).join('')}<option>其他</option></select></div>
+<input id="${pre}_road" placeholder="路／街／段／巷／弄（例：和平路一段）" oninput="addrPreview('${pre}')">
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<input id="${pre}_no" placeholder="號（例：6號）" style="flex:1 1 40%" oninput="addrPreview('${pre}')">
+<input id="${pre}_floor" placeholder="樓之（例：4樓之1，可不填）" style="flex:1 1 40%" oninput="addrPreview('${pre}')"></div>
+<p id="${pre}_addrPreview" style="font-size:18px;font-weight:800"></p>
+<input id="${pre}_address" type="hidden">`}
+function addrCompose(pre){const g=id=>document.getElementById(pre+'_'+id);if(!g('city'))return g('address')?g('address').value:'';
+let no=g('no').value.trim();if(no&&!/號$/.test(no))no+='號';
+const addr=(g('city').value==='其他'?'':g('city').value)+(g('town').value==='其他'?'':g('town').value)+g('road').value.trim()+no+g('floor').value.trim();
+g('address').value=addr;return addr}
+function addrPreview(pre){const p=document.getElementById(pre+'_addrPreview');if(p)p.textContent='📍 '+addrCompose(pre)}
+function addrFill(pre,addr){const g=id=>document.getElementById(pre+'_'+id);if(!g('city'))return;
+let rest=(addr||'').replace(/\s/g,'');
+const city=['花蓮縣','台東縣','宜蘭縣'].find(c=>rest.startsWith(c));g('city').value=city||'花蓮縣';if(city)rest=rest.slice(city.length);
+const town=TOWNS.find(t=>rest.startsWith(t));g('town').value=town||'花蓮市';if(town)rest=rest.slice(town.length);
+const m=rest.match(/^(.*?)(\d+(?:之\d+)?號)?(\d+樓(?:之\d+)?)?$/);
+g('road').value=m?m[1]:rest;g('no').value=m&&m[2]?m[2]:'';g('floor').value=m&&m[3]?m[3]:'';addrPreview(pre)}
+
 function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_code" value="${esc(p?p.code:'')}">
-  <label>地址</label><input id="${pre}_address" value="${esc(p?p.address:'')}">
+  ${addrFields(pre)}
   <label>店別</label><select id="${pre}_store">${['吉安和平','重劃和平'].map(x=>`<option${(p?p.store||'吉安和平':'吉安和平')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect(pre+'_agent',p?p.agent:'',"agentPick('"+pre+"')")}
   <input id="${pre}_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
@@ -440,7 +465,7 @@ function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=docume
 function agentValue(pre){const ag=document.getElementById(pre+'_agent');
   return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:g('address'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
+  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))return;
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
@@ -449,16 +474,16 @@ async function toggleLost(code,lost){if(!confirm(lost?'確定登記鑰匙遺失�
 async function cancelReserve(code,id){try{await post('/api/reserve',{code,cancel:true,id});home()}catch(e){alert(e.message)}}
 function copyProperty(code){const p=(window._state.properties||[]).find(x=>x.code===code);if(!p)return;
   toggleAdd();const set=(id,v)=>{const e=document.getElementById('add_'+id);if(e)e.value=v||''};
-  set('address',p.address);set('agent',p.agent);set('price',p.price);
+  addrFill('add',p.address);set('agent',p.agent);set('price',p.price);
   document.getElementById('addBox').scrollIntoView({behavior:'smooth'});
   alert('已帶入舊物件資料，改編號後儲存即可')}
 function closePage(){if(window.liff&&liff.closeWindow)liff.closeWindow();else window.close();setTimeout(()=>{location.href='/'},300)}
 function toggleMore(code){const b=document.getElementById('more_'+code);b.style.display=b.style.display==='none'?'block':'none'}
 function toggleAdd(){const b=document.getElementById('addBox');
-  b.innerHTML=b.innerHTML?'':`<div class="card"><h3>新增物件</h3>${propForm(null,'add')}</div>`}
+  b.innerHTML=b.innerHTML?'':`<div class="card"><h3>新增物件</h3>${propForm(null,'add')}</div>`;if(b.innerHTML)addrPreview('add')}
 function toggleEdit(code){const p=window._state.properties.find(x=>x.code===code);
   const b=document.getElementById('editbox_'+code);
-  b.innerHTML=b.innerHTML?'':`<div style="margin-top:12px"><h3>編輯物件</h3>${propForm(p,'ed_'+code)}</div>`}
+  b.innerHTML=b.innerHTML?'':`<div style="margin-top:12px"><h3>編輯物件</h3>${propForm(p,'ed_'+code)}</div>`;if(b.innerHTML)addrFill('ed_'+code,p.address)}
 function showQr(code){const p=window._state.properties.find(x=>x.code===code);
   const b=document.getElementById('qrbox_'+code);
   if(b.innerHTML){b.innerHTML='';return}
@@ -486,9 +511,9 @@ async function reviewAction(id,action){const by=document.getElementById('rv_'+id
   const correctedPrice=document.getElementById('rvp_'+id).value;
   try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus,correctedPrice});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);goPage('manage');showTab('manage');
-  m_code.value=p.code;m_address.value=p.address;m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';document.getElementById('m_agent').innerHTML='<option value="">請選擇承辦人</option>'+agentOptions(p.agent)+'<option value="__custom__">其他（手動輸入）</option>';document.getElementById('m_agent').value=p.agent;
+  m_code.value=p.code;addrFill('m',p.address);m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';document.getElementById('m_agent').innerHTML='<option value="">請選擇承辦人</option>'+agentOptions(p.agent)+'<option value="__custom__">其他（手動輸入）</option>';document.getElementById('m_agent').value=p.agent;
   m_end.value=p.commissionEnd||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
-async function saveProperty(){await post('/api/property',{code:m_code.value,address:m_address.value,agent:agentValue('m'),
+async function saveProperty(){await post('/api/property',{code:m_code.value,address:addrCompose('m'),agent:agentValue('m'),
   agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
 async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
   await post('/api/property-delete',{code});home()}
