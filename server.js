@@ -303,10 +303,10 @@ else if(prop&&isInternal&&/(價格|多少錢|誰承辦|承辦是誰)/.test(text)
 await lineReply(ev.replyToken,'🏠 '+prop.address+'\n承辦人：'+(prop.agent||'')+'\n委託價格：'+(prop.price||'未填')+'\n物件狀態：'+prop.status+((sender.role==='秘書'||sender.role==='主管'||prop.agentLineId===id||(sender.name&&prop.agent===sender.name))?'\n委託期限：'+(prop.commissionEnd||'未填'):''));
 }
 
-else if(/(狀態查詢|查詢狀態|查狀態|誰借|在誰身上|鑰匙在哪|產調在哪|鑰匙狀態|查鑰匙|在哪裡|在哪|借出清單|借出中清單|目前借出|我的借出|我的物件狀態)/.test(text)){
+else if(/(狀態查詢|查詢狀態|查狀態|誰借|在誰身上|在誰那邊|在誰那|誰那邊|在誰手上|鑰匙在誰|鑰匙在哪|產調在哪|鑰匙狀態|查鑰匙|在哪裡|在哪|借出清單|借出中清單|目前借出|我的借出|我的物件狀態)/.test(text)){
 if(!isInternal){await lineReply(ev.replyToken,'狀態查詢只有內部人員可以使用，請先綁定並設定身分。')}
 else{
-const q=text.replace(/狀態查詢|查詢狀態|查狀態|誰借的|誰借走|誰借|在誰身上|鑰匙在哪裡|鑰匙在哪|產調在哪裡|產調在哪|鑰匙狀態|查鑰匙|在哪裡|在哪|鑰匙|產調|借出清單|借出中清單|目前借出|我的借出|我的物件狀態/g,'').replace(/\s/g,'');
+const q=text.replace(/狀態查詢|查詢狀態|查狀態|誰借的|誰借走|誰借|在誰身上|在誰那邊|在誰那|誰那邊|在誰手上|鑰匙在誰那邊|鑰匙在誰|鑰匙在哪裡|鑰匙在哪|產調在哪裡|產調在哪|鑰匙狀態|查鑰匙|在哪裡|在哪|鑰匙|產調|借出清單|借出中清單|目前借出|我的借出|我的物件狀態/g,'').replace(/\s/g,'');
 const listAll=/借出清單|借出中清單|目前借出/.test(text)&&!q;
 const mine=/我的借出|我的物件狀態/.test(text);
 if(listAll||mine){
@@ -366,7 +366,7 @@ linePush(`待審核：承辦回報\n物件：${prop.code} ${prop.address}\n承�
 }
 else if(isInternal){
 const ai=await aiReply(text,sender);
-await lineReply(ev.replyToken,ai||'這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。');
+await lineReply(ev.replyToken,ai||(db.settings.geminiKey?'這個指令我看不懂':'AI 智能回覆還沒啟用：請管理員到後台 LINE 設定→推播與金鑰，填入 Gemini 金鑰後儲存。\n這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。'));
 }
 else if(/綁定|ID/i.test(text))await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
 db.lineContacts=db.lineContacts.slice(0,500);save();return send(res,200,{ok:true});}
