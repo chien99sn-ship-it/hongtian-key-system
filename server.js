@@ -233,6 +233,14 @@ await lineReply(ev.replyToken,'已送秘書審核\n物件：'+prop.address+'\n�
 }
 }
 
+else if(/(公司在哪|你們在哪|地址在哪|店在哪|怎麼去|電話|傳真|店長|營業時間|幾點開|幾點關)/.test(text)){
+let ans='';
+if(/傳真/.test(text))ans='📠 傳真\n弘天團隊傳真號碼請來電 03-8460888 確認，或直接把文件拍照傳到這裡，我們馬上處理。';
+else if(/店長/.test(text))ans='👤 店長\n弘天團隊由店長親自帶隊，買賣房屋任何問題歡迎來電 03-8460888，或留下電話我們請專人回覆。';
+else if(/電話/.test(text))ans='📞 聯絡電話\n永慶不動產花蓮吉安和平加盟店／重劃和平加盟店\n弘天團隊\n電話：03-8460888\n地址：花蓮縣吉安鄉和平路一段6號';
+else if(/營業時間|幾點/.test(text))ans='🕘 營業時間\n每天 09:00–21:00，全年無休。\n地址：花蓮縣吉安鄉和平路一段6號\n電話：03-8460888';
+else ans='📍 公司地址\n永慶不動產花蓮吉安和平加盟店／重劃和平加盟店\n弘天團隊\n花蓮縣吉安鄉和平路一段6號\n電話：03-8460888\n導航：https://www.google.com/maps/search/'+encodeURIComponent('花蓮縣吉安鄉和平路一段6號');
+await lineReply(ev.replyToken,ans);}
 else if(/^(最新物件|買房諮詢|賣房評估|預約賞屋|影音賞屋|聯絡我們|找房子|賣房子)$/.test(text)){
 const menuReply={
 '最新物件':'🏠 弘天團隊最新物件\nhttps://shop.yungching.com.tw/038460888/list\n點連結看全部物件，喜歡的直接截圖傳給我們幫你約看。',
