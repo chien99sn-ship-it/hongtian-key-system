@@ -256,10 +256,10 @@ const c=(db.lineContacts||[]).find(x=>x.name&&text.includes(x.name)&&['業務','
 db.guestSeek=db.guestSeek||{};db.guestSeek[id]=c.name;save();
 if(c.card)await lineReplyImage(ev.replyToken,c.card,'這是 '+c.name+' 的名片。'+'\n請留下你的姓名和聯絡電話，我們馬上通知 '+c.name+' 與你聯絡。');
 else await lineReply(ev.replyToken,'好的，我們馬上通知 '+c.name+'。'+'\n請留下你的姓名和聯絡電話，'+c.name+' 會盡快與你聯絡。');}
-else if(/^(查凶宅|查物件|上網查|查法拍|法拍|實價登錄|查實價|實價)\s*/.test(text)){
+else if(/^(查凶宅|查物件|上網查|查法拍|法拍|實價登錄|查實價|實價|實登)\s*/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'這是內部功能，只有秘書、主管、業務可以使用。');
 else{
-const addr=text.replace(/^(查凶宅|查物件|上網查|查法拍|法拍|實價登錄|查實價|實價)\s*/,'').trim();
+const addr=text.replace(/^(查凶宅|查物件|上網查|查法拍|法拍|實價登錄|查實價|實價|實登)\s*/,'').trim();const mode=/法拍/.test(text)?'法拍':/實價|實登/.test(text)?'實價登錄':'凶宅';
 if(!addr)await lineReply(ev.replyToken,'請打：查凶宅 花蓮縣吉安鄉範例路1號');
 else if(!db.settings.geminiKey)await lineReply(ev.replyToken,'AI還沒啟用，請先填 Gemini 金鑰。');
 else{
