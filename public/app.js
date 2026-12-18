@@ -308,7 +308,7 @@ function cabinetCard(p){
   ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<input id="cf_${p.keyRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
-  <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button><label style="display:inline-block;background:#fff;border:2px solid #f0b429;border-radius:12px;padding:8px 14px;font-weight:800;cursor:pointer">📷 上傳照片<input type="file" accept="image/*" style="display:none" onchange="uploadPhoto('${esc(p.code)}',this)"></label>${p.photo?' <span class="badge ok">已有照片</span>':''}
+  <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button><label style="display:inline-block;background:#fff;border:2px solid #f0b429;border-radius:12px;padding:8px 14px;font-weight:800;cursor:pointer">📷 上傳照片<input type="file" accept="image/*" style="display:none" onchange="uploadPhoto('${esc(p.code)}',this)"></label>${p.photo?' <span class="badge ok">照片 '+(p.photos?p.photos.length:1)+' 張</span>':''}
   ${role==='staff'?`<button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button><button class="ghost" onclick="ownerMonthImage('${esc(p.code)}')">🖼️ 屋主週報圖</button>`:''}
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
   </div>
@@ -600,7 +600,7 @@ el.innerHTML=`<h3 style="color:#c00">🔴 未處理（${todo.length} 人）</h3>
 <h3 style="margin-top:24px;color:#0a7d4f">🟢 已綁定完成（${done.length} 人）</h3>${done.length?done.map(card).join(''):'<p>尚無已完成綁定的人。</p>'}`}
 async function setDuty(date,contactId){try{await post('/api/duty',{date,contactId});alert('值班已設定')}catch(e){alert(e.message)}}
 async function needDone(id){try{await post('/api/guest-need-done',{id});location.reload()}catch(e){alert(e.message)}}
-async function uploadPhoto(code,input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{await post('/api/property-photo',{code,image:r.result});alert('照片已上傳');home()}catch(e){alert(e.message)}};r.readAsDataURL(f)}
+async function uploadPhoto(code,input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const res=await post('/api/property-photo',{code,image:r.result});alert('照片已上傳，目前共 '+(res.count||1)+' 張');home()}catch(e){alert(e.message)}};r.readAsDataURL(f)}
 async function dutyAuto(){const ids=[...document.querySelectorAll('.dutyPick:checked')].map(x=>x.value);try{await post('/api/duty-auto',{ids});alert('已自動排未來30天班表');location.reload()}catch(e){alert(e.message)}}
 async function uploadCard(id,input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{await post('/api/contact-card',{id,image:r.result});alert('名片已上傳，客人打姓名＋名片就會自動發送');loadLineContacts()}catch(e){alert(e.message)}};r.readAsDataURL(f)}
 async function saveContactName(id,i){try{await post('/api/line-contact-name',{id,name:document.getElementById('contactName'+i).value})}catch(e){alert(e.message)}}
