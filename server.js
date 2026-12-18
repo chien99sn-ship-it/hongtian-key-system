@@ -261,6 +261,10 @@ const dutyC=(db.lineContacts||[]).find(c=>c.id===(db.duty||{})[today]);
 if(dutyC&&dutyC.card)await lineReplyImage(ev.replyToken,dutyC.card,'今天值班業務：'+dutyC.name+'\n請留下姓名和電話，'+dutyC.name+' 馬上與你聯絡。');
 else if(dutyC)await lineReply(ev.replyToken,'今天值班業務：'+dutyC.name+'\n請留下姓名和電話，我們馬上通知他與你聯絡。');
 else await lineReply(ev.replyToken,'今天由弘天團隊為你服務，請留下姓名和電話，專人馬上回覆。');}
+else if(/降價/.test(text)&&!isInternal){
+const drops=db.properties.filter(p=>p.priceDrop&&Date.now()-new Date(p.priceDrop.at)<7*86400e3&&['委託中','已延期'].includes(p.status));
+if(drops.length)await lineReply(ev.replyToken,'📉 本週降價物件'+'\n\n'+drops.slice(0,8).map(p=>{const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return '🏠 '+area+'一帶'+'\n🏡 '+(p.type||'物件')+'\n💰 '+p.priceDrop.from+' → '+p.priceDrop.to}).join('\n\n')+'\n\n喜歡哪一間？留下姓名電話，專人馬上聯絡。');
+else await lineReply(ev.replyToken,'本週目前沒有降價物件。留下你的需求和電話，有降價第一時間通知你。');}
 else if(/名片/.test(text)){
 const who=(db.lineContacts||[]).filter(c=>c.name&&c.card&&text.includes(c.name));
 if(who.length)await lineReplyImage(ev.replyToken,who[0].card,who[0].name+' 的名片，請查收。有任何買賣房屋問題歡迎聯絡！');
@@ -563,7 +567,7 @@ if(b.correctedEnd)rv.proposed.commissionEnd=b.correctedEnd;
 if(rv.proposed.status)prop.status=rv.proposed.status;markSold(prop);
 if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false;prop.expiryNotifiedDays=(prop.expiryNotifiedDays||[]).filter(x=>!x.endsWith(':'+prop.commissionEnd));if(prop.status==='已過期'&&new Date(prop.commissionEnd+'T23:59:59+08:00')>=Date.now())prop.status='已延期'}
 if(rv.proposed.note)prop.note=rv.proposed.note;
-if(rv.proposed.price)prop.price=rv.proposed.price;
+if(rv.proposed.price){if(prop.price&&parseFloat(rv.proposed.price)<parseFloat(prop.price)){prop.priceDrop={from:prop.price,to:rv.proposed.price,at:new Date().toISOString()}}prop.price=rv.proposed.price;}
 if(rv.proposed.agent){prop.agent=rv.proposed.agent;prop.agentLineId=rv.proposed.agentLineId||''}
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
 rv.status='已核准';rv.reviewedBy=(auth(req)||{}).name||b.by||'';audit(req,'審核核准',rv.code+' '+rv.type);rv.reviewedAt=new Date().toISOString();save();
@@ -585,7 +589,7 @@ if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
 const _saved=db.properties.find(x=>x.code===prop.code);markSold(_saved);
 audit(req,i>=0?'編輯物件':'新增物件',prop.code+' '+prop.address);
-if(old&&old.price!==prop.price)audit(req,'改價格',prop.code+' '+prop.address+'：'+(old.price||'未填')+' → '+(prop.price||'未填'));
+if(old&&old.price&&prop.price&&parseFloat(prop.price)<parseFloat(old.price))prop.priceDrop={from:old.price,to:prop.price,at:new Date().toISOString()};if(old&&old.price!==prop.price)audit(req,'改價格',prop.code+' '+prop.address+'：'+(old.price||'未填')+' → '+(prop.price||'未填'));
 if(old&&old.status!==prop.status)audit(req,'改狀態',prop.code+' '+prop.address+'：'+old.status+' → '+prop.status);
 if(old&&old.agent!==prop.agent)audit(req,'改承辦人',prop.code+' '+prop.address+'：'+(old.agent||'')+' → '+(prop.agent||''));
 save();
