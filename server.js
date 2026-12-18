@@ -7,7 +7,7 @@ function save(){fs.writeFileSync(DB,JSON.stringify(db,null,2))}
 load();db.lineContacts=db.lineContacts||[];db.settings.lineSecret=db.settings.lineSecret||'';db.reviews=db.reviews||[];save();
 db.sessions=db.sessions||{};const sessions={get:t=>db.sessions[t]||null,set:(t,v)=>{db.sessions[t]=v;save()}};
 const hash=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
-function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type});res.end(typeof body==='string'?body:JSON.stringify(body))}
+function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-cache, no-store, must-revalidate'});res.end(typeof body==='string'?body:JSON.stringify(body))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({raw:d})}})})}
 function rawBody(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d))})}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
