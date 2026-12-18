@@ -112,14 +112,6 @@ notifyAgent(p,text,{borrow:true});
 }
 // overdue + expiring check: run at startup, then hourly
 function periodicCheck(){
-try{const _today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});const _hour=Number(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei',hour:'numeric',hour12:false}));
-if(_hour>=9&&db.settings.lastCompare!==_today&&db.settings.geminiKey){db.settings.lastCompare=_today;save();
-(async()=>{for(const p of db.properties.filter(x=>x.status==='委託中'||x.status==='已延期').slice(0,10)){try{
-const prompt='請用 Google 搜尋花蓮房仲網站找同一物件或同地段同坪數物件開價。地址：'+p.address+'，類型：'+(p.type||'')+'，建坪：'+(p.buildPing||'')+'，地坪：'+(p.landPing||'')+'，土地：'+(p.landCounty||'')+(p.landTown||'')+(p.landSection||'')+(p.landNo||'')+'，我們開價：'+p.price+'。只根據搜尋結果，不要編造。結論只寫：比我們低／差不多／比我們高／查無，並列其他品牌與價格。';
-const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:300}})});
-const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
-if(out&&out.includes('比我們低')){const c=(db.lineContacts||[]).find(x=>x.name===p.agent);if(c)await pushOne('💰 每日比價：有人比我們低\n'+p.address+' 我們 '+p.price+'\n'+out.slice(0,700),c.id)}
-}catch(e){}}})()}}catch(e){}
 const now=Date.now(),hrs=db.settings.overdueHours||10;
 for(const r of db.records){
 if(r.status==='借出中'&&!r.warn8Notified&&now-new Date(r.borrowedAt)>8*3600e3){
