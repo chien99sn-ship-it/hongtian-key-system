@@ -269,7 +269,7 @@ function showTab(t,elOverride){
     el.innerHTML=`<div class="tabs no-print" style="margin-bottom:12px">
 <button data-sub="contacts" onclick="goSub('contacts')">👥 綁定名單</button>
 <button data-sub="push" onclick="goSub('push')">⚙️ 推播與金鑰</button>
-<button data-sub="audit" onclick="goSub('audit')">📜 處理紀錄</button></div>
+<button data-sub="duty" onclick="goSub('duty')">🗓️ 值班班表</button><button data-sub="needs" onclick="goSub('needs')">🆕 客人需求</button><button data-sub="audit" onclick="goSub('audit')">📜 處理紀錄</button></div>
 <div class="subpage" data-sub="push" style="display:none"><div class="card"><h3>LINE 通知設定</h3>
     <p>目前狀態：${s.settings.lineConnected?'已填入 Token':'尚未連結'}</p>
     <label>Channel access token</label><input id="lineToken" type="password" placeholder="填入後儲存（不會顯示）">
@@ -288,7 +288,9 @@ function showTab(t,elOverride){
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
     <p>借出、確認歸還、逾時、委託到期只通知該物件承辦人，不通知秘書（主管借出不通知；承辦未綁 LINE 時改通知主管；申請歸還不通知，由店內人員在後台確認）。</p></div>
-    </div></div><div class="subpage" data-sub="audit" style="display:none"><div class="card"><h3>處理紀錄</h3>
+    </div></div><div class="subpage" data-sub="duty" style="display:none"><div class="card"><h3>🗓️ 值班班表（未來14天）</h3><p>客人留電話或需求，自動推播給當天值班業務；沒排班改通知主管。</p>${Array.from({length:14},(_,i)=>{const d=new Date(Date.now()+i*86400e3);const ds=d.toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});const wk='日一二三四五六'[d.getDay()];return `<p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:18px">${ds.slice(5)}（${wk}）</b><select onchange="setDuty('${ds}',this.value)" style="flex:1;min-width:160px"><option value="">未排班</option>${(s.contacts||[]).filter(c=>['業務','主管','秘書'].includes(c.role)).map(c=>`<option value="${esc(c.id)}"${(s.duty||{})[ds]===c.id?' selected':''}>${esc(c.name||c.id)}${c.store?'（'+esc(c.store)+'）':''}</option>`).join('')}</select></p>`}).join('')}</div></div>
+<div class="subpage" data-sub="needs" style="display:none"><div class="card"><h3>🆕 客人需求（訂閱新物件：${s.subscribers||0} 人）</h3>${(s.guestNeeds||[]).map(n=>`<p style="${n.done?'opacity:.5':''}"><b>${esc(n.name)}</b> ${n.phone?'<a href="tel:'+esc(n.phone)+'">'+esc(n.phone)+'</a>':''}<br>${esc(n.text)}<br><small>${new Date(n.at).toLocaleString('zh-TW')}</small> ${n.done?'✅ 已處理':`<button class="ghost" onclick="needDone('${n.id}')">標記已處理</button>`}</p>`).join('')||'<p>尚無客人需求。</p>'}</div></div>
+<div class="subpage" data-sub="audit" style="display:none"><div class="card"><h3>處理紀錄</h3>
     ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div></div>`;
     loadLineContacts();goSub('contacts');
   }
@@ -593,6 +595,8 @@ const card=c=>{const i=c._i;return `<div style="border-top:1px solid rgba(120,16
 const todo=all.filter(c=>!contactDone(c)),done=all.filter(c=>contactDone(c));
 el.innerHTML=`<h3 style="color:#c00">🔴 未處理（${todo.length} 人）</h3>${todo.length?todo.map(card).join(''):'<p>沒有未處理的人，全部綁定完成 🎉</p>'}
 <h3 style="margin-top:24px;color:#0a7d4f">🟢 已綁定完成（${done.length} 人）</h3>${done.length?done.map(card).join(''):'<p>尚無已完成綁定的人。</p>'}`}
+async function setDuty(date,contactId){try{await post('/api/duty',{date,contactId});alert('值班已設定')}catch(e){alert(e.message)}}
+async function needDone(id){try{await post('/api/guest-need-done',{id});location.reload()}catch(e){alert(e.message)}}
 async function uploadCard(id,input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{await post('/api/contact-card',{id,image:r.result});alert('名片已上傳，客人打姓名＋名片就會自動發送');loadLineContacts()}catch(e){alert(e.message)}};r.readAsDataURL(f)}
 async function saveContactName(id,i){try{await post('/api/line-contact-name',{id,name:document.getElementById('contactName'+i).value})}catch(e){alert(e.message)}}
 async function refreshTab(t){const y=window.scrollY;try{const s=await api('/api/state');window._state=s;window._contacts=s.contacts||[];window._secretaryId=s.settings.secretaryId||'';showTab(t);window.scrollTo(0,y)}catch(e){}}
