@@ -527,7 +527,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,weekCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||''},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||''},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,guestChats:(db.guestChats||[]).slice(0,100),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=(auth(req)||{}).name||b.confirmedBy||'';audit(req,'確認歸還',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙'));save();
@@ -651,6 +651,17 @@ const testTo=db.settings.secretaryId||((db.lineContacts||[]).find(c=>c.role==='�
 if(!testTo)return send(res,400,{error:'尚未綁定主管或業務，無法測試推播'});
 const ok=await pushOne('LINE 通知測試成功',testTo);
 return send(res,ok?200:502,ok?{ok:true}:{error:db.settings.lineLastError||'推播失敗'});}
+if(p==='/api/property-photo'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
+const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
+const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
+const dir=path.join(path.dirname(DB),'photos');fs.mkdirSync(dir,{recursive:true});
+const fn=Date.now()+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
+prop.photo='https://hongtian-key-system.fly.dev/photos/'+fn;save();return send(res,200,{ok:true,photo:prop.photo})}
+if(req.method==='GET'&&p.startsWith('/photos/')){const fn=path.basename(p);const fp=path.join(path.dirname(DB),'photos',fn);
+if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
+if(p==='/api/duty-auto'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+const ids=(b.ids||[]).filter(Boolean);if(!ids.length)return send(res,400,{error:'請先勾選值班業務'});
+db.duty=db.duty||{};for(let i=0;i<30;i++){const d=new Date(Date.now()+i*86400e3).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});db.duty[d]=ids[i%ids.length]}save();return send(res,200,{ok:true})}
 if(p==='/api/duty'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 db.duty=db.duty||{};if(b.contactId)db.duty[b.date]=b.contactId;else delete db.duty[b.date];save();return send(res,200,{ok:true})}
 if(p==='/api/guest-need-done'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
