@@ -278,7 +278,7 @@ const kind=/謄本/.test(text)?'謄本':/地籍圖/.test(text)?'地籍圖':/成�
 const q=text.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約|查詢|查|\s/g,'');
 const matches=db.properties.filter(x=>x.code===q||(x.address&&x.address.replace(/\s/g,'').includes(q))||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
 if(!q||matches.length!==1)await lineReply(ev.replyToken,matches.length>1?'符合多筆，請打完整一點（含樓層/戶別）：\n'+matches.slice(0,5).map(p=>p.code+' '+p.address).join('\n'):'查'+kind+'打路段門牌就好，例如：\n東里一街192 謄本\n東里一街192號3樓之1 謄本\n吉安段123-4 地籍圖');
-else{const p=matches[0];let url=(p.docs||{})[kind];if(Array.isArray(url)){for(const u of url)await pushOneImage(id,u);await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+' '+kind+' 共 '+url.length+' 張，已傳送。');url=null}
+else{const p=matches[0];let url=(p.docs||{})[kind];if(Array.isArray(url)){for(const u of url)await pushOneImage(id,u);await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+' '+kind+' 共 '+url.length+' 張\nPDF下載：https://hongtian-key-system.fly.dev/docpdf/'+encodeURIComponent(p.code)+'/'+encodeURIComponent(kind));url=null}
 if(url&&!url.endsWith('.pdf'))await lineReplyImage(ev.replyToken,url,'📄 '+p.code+' '+p.address+' '+kind);
 else if(url)await lineReply(ev.replyToken,p.code+' '+p.address+' 的'+kind+'是 PDF，LINE 沒辦法直接傳 PDF 檔案，請到後台改上傳 JPG 圖檔。');
 else await lineReply(ev.replyToken,p.code+' '+p.address+' 尚未上傳'+kind+'，請到後台物件卡片上傳 JPG 圖檔。');}}}
@@ -720,6 +720,27 @@ const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].
 if(out){const j=JSON.parse(out.replace(/```json|```/g,''));if(j.ping>0){if(j.type==='土地')prop.landPing=String(j.ping);else prop.buildPing=String(j.ping);converted=(j.type||'')+' '+j.sqm+'㎡ = '+j.ping+'坪，已自動填入'}break}}}
 catch(e){}}
 save();return send(res,200,{ok:true,converted})}
+if(req.method==='GET'&&p.startsWith('/docpdf/')){const code=decodeURIComponent(p.split('/')[2]||'');const kind=decodeURIComponent(p.split('/')[3]||'');const prop=db.properties.find(x=>x.code===code);let urls=prop&&prop.docs?prop.docs[kind]:null;if(!urls)return send(res,404,{error:'not found'});if(!Array.isArray(urls))urls=[urls];
+let objs=[],pages=[];let n=3;
+for(const u of urls){const fn=path.basename(u);const fp=path.join(path.dirname(DB),'docs',fn);if(!fs.existsSync(fp))continue;const img=fs.readFileSync(fp);
+const isPng=fn.endsWith('.png');let w=1240,h=1754;
+if(!isPng){let i=2;while(i<img.length-9){if(img[i]!==0xFF){i++;continue}const m=img[i+1];if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC){h=img.readUInt16BE(i+5);w=img.readUInt16BE(i+7);break}i+=2+img.readUInt16BE(i+2)}}
+const imgId=n++,pageId=n++,contId=n++;
+objs[imgId]=Buffer.concat([Buffer.from(imgId+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /'+(isPng?'FlateDecode':'DCTDecode')+' /Length '+img.length+' >>\nstream\n'),img,Buffer.from('\nendstream\nendobj\n')]);
+const content='q 595 0 0 842 0 0 cm /Im'+imgId+' Do Q';
+objs[contId]=Buffer.from(contId+' 0 obj\n<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream\nendobj\n');
+objs[pageId]=Buffer.from(pageId+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents '+contId+' 0 R /Resources << /XObject << /Im'+imgId+' '+imgId+' 0 R >> >> >>\nendobj\n');
+pages.push(pageId)}
+if(!pages.length)return send(res,404,{error:'not found'});
+objs[1]=Buffer.from('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+objs[2]=Buffer.from('2 0 obj\n<< /Type /Pages /Kids ['+pages.map(x=>x+' 0 R').join(' ')+'] /Count '+pages.length+' >>\nendobj\n');
+let pdf=Buffer.from('%PDF-1.4\n');const off=[];
+for(let i=1;i<n;i++){off[i]=pdf.length;pdf=Buffer.concat([pdf,objs[i]])}
+const xref=pdf.length;let tail='xref\n0 '+n+'\n0000000000 65535 f \n';
+for(let i=1;i<n;i++)tail+=String(off[i]).padStart(10,'0')+' 00000 n \n';
+tail+='trailer\n<< /Size '+n+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+pdf=Buffer.concat([pdf,Buffer.from(tail)]);
+res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="'+code+'-'+kind+'.pdf"'});return res.end(pdf)}
 if(req.method==='GET'&&p.startsWith('/docs/')){const fn=path.basename(p);if(!/^[a-f0-9]{32}\.(jpg|png)$/.test(fn))return send(res,404,{error:'not found'});const fp=path.join(path.dirname(DB),'docs',fn);
 if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png','Cache-Control':'private, max-age=86400','X-Robots-Tag':'noindex, nofollow'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
 if(p==='/api/property-photo'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
