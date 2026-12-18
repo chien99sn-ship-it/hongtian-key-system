@@ -77,3 +77,8 @@ main{padding:14px 12px 40px}
 .tabs button{flex:1 1 30%;font-size:16px}
 button{padding:14px 18px;font-size:18px}
 }
+
+.prop-card{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;overflow:hidden}
+.prop-card>*{flex:0 1 auto;max-width:100%}
+.prop-card>p,.prop-card>h3,.prop-card>div{flex:1 1 100%}
+.prop-card>button{flex:1 1 42%;padding:13px 8px;font-size:17px;margin:2px 0}
