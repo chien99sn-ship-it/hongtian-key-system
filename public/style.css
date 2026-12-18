@@ -87,3 +87,7 @@ button{padding:14px 18px;font-size:18px}
 main{max-width:780px}
 .grid{grid-template-columns:1fr}
 }
+
+.pickrow{display:flex;flex-wrap:wrap;gap:10px}
+.pickrow button{flex:1 1 42%;margin:2px 0}
+.card input,.card select{max-width:100%}
