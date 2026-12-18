@@ -282,6 +282,19 @@ else{const p=matches[0];let url=(p.docs||{})[kind];if(Array.isArray(url)){await 
 if(url&&!url.endsWith('.pdf'))await lineReplyImage(ev.replyToken,url,'📄 '+p.code+' '+p.address+' '+kind);
 else if(url)await lineReply(ev.replyToken,p.code+' '+p.address+' 的'+kind+'是 PDF，LINE 沒辦法直接傳 PDF 檔案，請到後台改上傳 JPG 圖檔。');
 else await lineReply(ev.replyToken,p.code+' '+p.address+' 尚未上傳'+kind+'，請到後台物件卡片上傳 JPG 圖檔。');}}}
+else if(/^(比價|查比價|比對價格)\s*/.test(text)){
+if(!isInternal)await lineReply(ev.replyToken,'這是內部功能，只有秘書、主管、業務可以使用。');
+else{
+const q=text.replace(/^(比價|查比價|比對價格)\s*/,'').trim();
+const matches=q?db.properties.filter(x=>x.code===q||(x.address&&x.address.includes(q))):db.properties.filter(x=>x.status==='委託中'||x.status==='已延期');
+if(!matches.length)await lineReply(ev.replyToken,'查無物件。打「比價」比全部，或「比價 東里一街192」。');
+else{await lineReply(ev.replyToken,'🔎 正在比對 '+matches.length+' 件，查好推播給你。');
+(async()=>{for(const p of matches.slice(0,10)){try{
+const prompt='請用 Google 搜尋花蓮房仲網站（591、永慶、住商、台灣房屋、信義）找同一物件或同路段同類型物件的開價。地址：'+p.address+'，類型：'+(p.type||'')+'，建坪：'+(p.buildPing||'')+'，地坪：'+(p.landPing||'')+'，格局：'+(p.layout||'')+'，我們開價：'+p.price+'。只能根據搜尋結果，不要編造。格式：\n🏠 '+p.address+' 我們 '+p.price+'\n其他開價：（品牌+價格，查不到寫查無）\n結論：（比我們低/差不多/比我們高/查無）';
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:400}})});
+const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
+await pushOne('💰 比價結果\n'+(out||p.address+' 查無其他開價').slice(0,900),id);
+}catch(e){await pushOne('比價失敗：'+p.address,id)}}})();}}}
 else if(/^(值班|今天值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const lines=['吉安和平','重劃和平'].map(store=>{const c=(db.lineContacts||[]).find(x=>x.id===((db.duty||{})[store]||{})[today]);return '【'+store+'店】'+(c?c.name:'弘天團隊為你服務')});
