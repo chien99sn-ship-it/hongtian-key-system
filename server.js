@@ -242,6 +242,11 @@ await lineReply(ev.replyToken,'✅ 已訂閱新物件通知'+'\n有新上架物�
 else if(/取消訂閱/.test(text)&&!isInternal){
 db.subscribers=(db.subscribers||[]).filter(x=>x!==id);save();
 await lineReply(ev.replyToken,'已取消訂閱，謝謝你。');}
+else if(!isInternal&&(db.lineContacts||[]).some(c=>c.name&&c.name.length>=2&&text.includes(c.name)&&['業務','主管'].includes(c.role))){
+const c=(db.lineContacts||[]).find(x=>x.name&&text.includes(x.name)&&['業務','主管'].includes(x.role));
+db.guestSeek=db.guestSeek||{};db.guestSeek[id]=c.name;save();
+if(c.card)await lineReplyImage(ev.replyToken,c.card,'這是 '+c.name+' 的名片。'+'\n請留下你的姓名和聯絡電話，我們馬上通知 '+c.name+' 與你聯絡。');
+else await lineReply(ev.replyToken,'好的，我們馬上通知 '+c.name+'。'+'\n請留下你的姓名和聯絡電話，'+c.name+' 會盡快與你聯絡。');}
 else if(/名片/.test(text)){
 const who=(db.lineContacts||[]).filter(c=>c.name&&c.card&&text.includes(c.name));
 if(who.length)await lineReplyImage(ev.replyToken,who[0].card,who[0].name+' 的名片，請查收。有任何買賣房屋問題歡迎聯絡！');
