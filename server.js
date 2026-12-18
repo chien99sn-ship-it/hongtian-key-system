@@ -263,14 +263,16 @@ const addr=text.replace(/^(查凶宅|查物件|上網查|查法拍|法拍|實價
 if(!addr)await lineReply(ev.replyToken,'請打：查凶宅 花蓮縣吉安鄉範例路1號');
 else if(!db.settings.geminiKey)await lineReply(ev.replyToken,'AI還沒啟用，請先填 Gemini 金鑰。');
 else{
-await lineReply(ev.replyToken,'🔎 正在上網比對「'+addr+'」，查好推播給你。');
+db.searchCache=db.searchCache||{};const _ck=mode+addr;const _c=db.searchCache[_ck];
+if(_c&&Date.now()-_c.at<7*86400e3)await lineReply(ev.replyToken,'🔎 '+addr+'\n'+_c.out);
+else{await lineReply(ev.replyToken,'🔎 正在上網比對「'+addr+'」，查好推播給你。');
 (async()=>{try{
 const prompt='請用 Google 搜尋查「'+addr+'」的'+mode+'公開資訊。只能根據搜尋結果回答，不要編造，簡短列重點（日期、價格、坪數），查不到寫查無公開紀錄。';
 for(const model of ['gemini-3.5-flash-lite']){
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:400}})});
 const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
-if(out){await pushOne('🔎 上網比對結果\n'+addr+'\n'+out.slice(0,800),id);break}}
-}catch(e){await pushOne('上網比對失敗，請稍後再試。',id)}})();}}}
+if(out){db.searchCache[_ck]={at:Date.now(),out:out.slice(0,800)};save();await pushOne('🔎 上網比對結果\n'+addr+'\n'+out.slice(0,800),id);break}}
+}catch(e){await pushOne('上網比對失敗，請稍後再試。',id)}})();}}}}
 else if(/(謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約)/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'這是內部資料，只有秘書、主管、業務可以查詢。');
 else{
