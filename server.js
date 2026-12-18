@@ -271,7 +271,7 @@ const _rows=_csv.split('\n').filter(r=>r.includes(addr.replace(/號.*/,'').slice
 if(_rows.length){await lineReply(ev.replyToken,'🏠 '+addr+' 實價登錄（內政部）\n'+_rows.map(r=>r.split(',').slice(0,8).join(' ')).join('\n').slice(0,900));return}
 }catch(e){}}const _ck=mode+addr;const _c=db.searchCache[_ck];
 if(_c&&Date.now()-_c.at<7*86400e3)await lineReply(ev.replyToken,'🔎 '+addr+'\n'+_c.out);
-else{await lineReply(ev.replyToken,'🔎 '+addr+' 實價登錄\n內政部：https://lvr.land.moi.gov.tw/\n永慶實價：https://www.yungching.com.tw/real-price\n正在整理近期成交，查好推播給你。');
+else{await lineReply(ev.replyToken,'🔎 '+addr+' 實價登錄\n內政部：https://lvr.land.moi.gov.tw/\n永慶實價：https://www.yungching.com.tw/real-price\n法拍：https://aomp109.judicial.gov.tw/judbp/wkw/WHD1A02.jsp\n正在整理近期成交，查好推播給你。');
 (async()=>{try{
 const prompt='請用 Google 搜尋查「'+addr+'」的'+mode+'公開資訊。只能根據搜尋結果回答，不要編造，簡短列重點（日期、價格、坪數），查不到寫查無公開紀錄。';
 for(const model of ['gemini-3.5-flash-lite']){
