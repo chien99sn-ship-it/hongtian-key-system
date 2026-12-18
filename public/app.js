@@ -450,6 +450,7 @@ g('road').value=m?m[1]:rest;g('no').value=m&&m[2]?m[2]:'';g('floor').value=m&&m[
 
 function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_code" value="${esc(p?p.code:'')}">
   ${addrFields(pre)}
+  <label>標的物類型</label><select id="${pre}_type">${['透天','別墅','華廈','大樓','公寓','套房','店面','土地','農地','廠房','其他'].map(x=>`<option${p&&p.type===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>店別</label><select id="${pre}_store">${['吉安和平','重劃和平'].map(x=>`<option${(p?p.store||'吉安和平':'吉安和平')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect(pre+'_agent',p?p.agent:'',"agentPick('"+pre+"')")}
   <input id="${pre}_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
@@ -467,7 +468,7 @@ function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=docume
 function agentValue(pre){const ag=document.getElementById(pre+'_agent');
   return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
+  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))return;
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
