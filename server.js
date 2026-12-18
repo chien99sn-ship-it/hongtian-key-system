@@ -263,7 +263,13 @@ const addr=text.replace(/^(查凶宅|查物件|上網查|查法拍|法拍|實價
 if(!addr)await lineReply(ev.replyToken,'請打：查凶宅 花蓮縣吉安鄉範例路1號');
 else if(!db.settings.geminiKey)await lineReply(ev.replyToken,'AI還沒啟用，請先填 Gemini 金鑰。');
 else{
-db.searchCache=db.searchCache||{};const _ck=mode+addr;const _c=db.searchCache[_ck];
+db.searchCache=db.searchCache||{};
+if(mode==='實價登錄'){
+try{
+const _csv=await (await fetch('https://plvr.land.moi.gov.tw/DownloadSeason?season=114S4&fileName=u_lvr_land_a.csv')).text();
+const _rows=_csv.split('\n').filter(r=>r.includes(addr.replace(/號.*/,'').slice(-6))).slice(0,8);
+if(_rows.length){await lineReply(ev.replyToken,'🏠 '+addr+' 實價登錄（內政部）\n'+_rows.map(r=>r.split(',').slice(0,8).join(' ')).join('\n').slice(0,900));return}
+}catch(e){}}const _ck=mode+addr;const _c=db.searchCache[_ck];
 if(_c&&Date.now()-_c.at<7*86400e3)await lineReply(ev.replyToken,'🔎 '+addr+'\n'+_c.out);
 else{await lineReply(ev.replyToken,'🔎 '+addr+' 實價登錄\n內政部：https://lvr.land.moi.gov.tw/\n永慶實價：https://www.yungching.com.tw/real-price\n正在整理近期成交，查好推播給你。');
 (async()=>{try{
