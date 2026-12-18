@@ -272,7 +272,7 @@ function showTab(t,elOverride){
     <p>秘書與承辦人加官方帳號好友後，傳一句「綁定」，ID 就會出現在下面，不用自己找。</p>
     <label>找名單（搜尋姓名或 ID）</label><input id="contactSearch" placeholder="打姓名找人" oninput="renderLineContacts()">
     <label>身分選單</label><select id="contactRoleFilter" onchange="renderLineContacts()"><option>全部</option><option>秘書</option><option>主管</option><option>業務</option><option>非公司人員</option></select>
-    <div id="lineContacts">載入已綁定 ID…</div>
+    <button onclick="autoMatch()" style="width:100%;font-size:20px">⚡ 一鍵自動核對（名字對上承辦自動設業務＋店別）</button><div id="lineContacts">載入已綁定 ID…</div>
     <p style="font-size:20px;font-weight:800">本月 LINE 已發送：${s.settings.lineCount||0} / 200 則${(s.settings.lineCount||0)>=160?' <b style="color:#c00">快到免費額度上限</b>':''}</p>
     ${s.settings.lineLastError?`<p style="font-size:18px;font-weight:800;color:#c00">最近推播失敗：${esc(s.settings.lineLastError)}（失敗不計入上面則數）</p>`:''}
     <p style="font-size:20px;font-weight:800">目前秘書：${s.settings.secretaryId?esc(((s.contacts||[]).find(c=>c.id===s.settings.secretaryId)||{}).name||'已綁定（未標姓名）'):'未設定'}</p>
@@ -548,6 +548,7 @@ function downloadMonthly(){
 }
 async function exportCsv(){const r=await fetch('/api/export.csv',{headers:{Authorization:'Bearer '+token}});
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='借還紀錄.csv';a.click()}
+async function autoMatch(){try{const d=await post('/api/line-auto-match',{});alert('自動核對完成：'+d.matched+' 人已對上承辦，共 '+d.total+' 人');loadLineContacts()}catch(e){alert(e.message)}}
 async function loadLineContacts(){try{const d=await api('/api/line-contacts');window._lineContacts=d.contacts;renderLineContacts()}catch(e){}}
 function renderLineContacts(){const el=document.getElementById('lineContacts');if(!el)return;const q=(document.getElementById('contactSearch')?.value||'').trim();const rf=document.getElementById('contactRoleFilter')?.value||'全部';const list=(window._lineContacts||[]).map((c,i)=>({...c,_i:i})).filter(c=>{const role=window._secretaryId===c.id?'秘書':c.role||'非公司人員';return (rf==='全部'||role===rf)&&(!q||(c.name||'').includes(q)||c.id.includes(q))});
 el.innerHTML=list.length?list.map((c)=>{const i=c._i;return `<div style="border-top:1px solid rgba(120,160,185,.3);padding:10px 0"><label>姓名/備註（誰是誰）</label><input id="contactName${i}" value="${esc(c.name||'')}" placeholder="例：秘書小美、承辦人阿明"><button class="ghost" onclick="saveContactName('${esc(c.id)}',${i})">儲存姓名</button>
