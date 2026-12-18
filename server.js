@@ -257,14 +257,8 @@ if(c.card)await lineReplyImage(ev.replyToken,c.card,'這是 '+c.name+' 的名片
 else await lineReply(ev.replyToken,'好的，我們馬上通知 '+c.name+'。'+'\n請留下你的姓名和聯絡電話，'+c.name+' 會盡快與你聯絡。');}
 else if(/^(值班|今天值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
-const dutyC=(db.lineContacts||[]).find(c=>c.id===(db.duty||{})[today]);
-if(dutyC&&dutyC.card)await lineReplyImage(ev.replyToken,dutyC.card,'今天值班業務：'+dutyC.name+'\n請留下姓名和電話，'+dutyC.name+' 馬上與你聯絡。');
-else if(dutyC)await lineReply(ev.replyToken,'今天值班業務：'+dutyC.name+'\n請留下姓名和電話，我們馬上通知他與你聯絡。');
-else await lineReply(ev.replyToken,'今天由弘天團隊為你服務，請留下姓名和電話，專人馬上回覆。');}
-else if(/降價/.test(text)&&!isInternal){
-const drops=db.properties.filter(p=>p.priceDrop&&Date.now()-new Date(p.priceDrop.at)<7*86400e3&&['委託中','已延期'].includes(p.status));
-if(drops.length)await lineReply(ev.replyToken,'📉 本週降價物件'+'\n\n'+drops.slice(0,8).map(p=>{const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return '🏠 '+area+'一帶'+'\n🏡 '+(p.type||'物件')+'\n💰 '+p.priceDrop.from+' → '+p.priceDrop.to}).join('\n\n')+'\n\n喜歡哪一間？留下姓名電話，專人馬上聯絡。');
-else await lineReply(ev.replyToken,'本週目前沒有降價物件。留下你的需求和電話，有降價第一時間通知你。');}
+const lines=['吉安和平','重劃和平'].map(store=>{const c=(db.lineContacts||[]).find(x=>x.id===((db.duty||{})[store]||{})[today]);return '【'+store+'店】'+(c?c.name:'弘天團隊為你服務')});
+await lineReply(ev.replyToken,'🗓️ 今天值班業務\n'+lines.join('\n')+'\n請留下姓名和電話，專人馬上與你聯絡。');}
 else if(/名片/.test(text)){
 const who=(db.lineContacts||[]).filter(c=>c.name&&c.card&&text.includes(c.name));
 if(who.length)await lineReplyImage(ev.replyToken,who[0].card,who[0].name+' 的名片，請查收。有任何買賣房屋問題歡迎聯絡！');
@@ -449,7 +443,19 @@ const ai=await aiReply(text,sender);
 await lineReply(ev.replyToken,ai||(db.settings.geminiKey?'這個指令我看不懂':'AI 智能回覆還沒啟用：請管理員到後台 LINE 設定→推播與金鑰，填入 Gemini 金鑰後儲存。\n這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。'));
 }
 else if(/綁定|ID/i.test(text)&&text.length<10)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');
-else{const ai=await aiReply(text,sender,true);
+else{
+const phone=(text.match(/09\d{8}/)||[])[0];
+db.guestChats=db.guestChats||[];db.guestChats.unshift({at:new Date().toISOString(),name:(sender&&sender.name)||'客人',text:text.slice(0,200)});db.guestChats=db.guestChats.slice(0,300);
+if(phone||/預算|想找|想買|想租|看屋|估價/.test(text)){
+db.guestNeeds=db.guestNeeds||[];db.guestNeeds.unshift({id:Date.now()+'',at:new Date().toISOString(),name:(sender&&sender.name)||'客人',phone:phone||'',text:text.slice(0,200),done:false});db.guestNeeds=db.guestNeeds.slice(0,200);
+const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
+const seekName=(db.guestSeek||{})[id];const seekC=seekName?(db.lineContacts||[]).find(c=>c.name===seekName):null;
+let targets=[];
+if(seekC)targets=[seekC.id];
+else{for(const store of ['吉安和平','重劃和平']){const did=((db.duty||{})[store]||{})[today];if(did)targets.push(did)}if(!targets.length)targets=(db.lineContacts||[]).filter(c=>c.role==='主管').map(c=>c.id)}
+for(const t of targets)await pushOne((seekC?'🆕 有客人找你':'🆕 新客人需求')+'\n客人：'+((sender&&sender.name)||'客人')+(phone?'\n電話：'+phone:'')+'\n內容：'+text.slice(0,150),t);}
+save();
+const ai=await aiReply(text,sender,true);
 await lineReply(ev.replyToken,ai||'您好，弘天團隊為您服務🏠\n想找房子直接打字告訴我們，例如「預算500萬想找吉安透天」，我們幫您配對店內物件。\n也可以點下方選單：最新物件／買房諮詢／賣房評估／預約賞屋。');}
 if(false)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
 db.lineContacts=db.lineContacts.slice(0,500);save();return send(res,200,{ok:true});}
@@ -679,9 +685,9 @@ if(req.method==='GET'&&p.startsWith('/photos/')){const fn=path.basename(p);const
 if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
 if(p==='/api/duty-auto'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const ids=(b.ids||[]).filter(Boolean);if(!ids.length)return send(res,400,{error:'請先勾選值班業務'});
-db.duty=db.duty||{};for(let i=0;i<30;i++){const d=new Date(Date.now()+i*86400e3).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});db.duty[d]=ids[i%ids.length]}save();return send(res,200,{ok:true})}
+db.duty=db.duty||{};db.duty[b.store]=db.duty[b.store]||{};for(let i=0;i<30;i++){const d=new Date(Date.now()+i*86400e3).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});db.duty[b.store][d]=ids[i%ids.length]}save();return send(res,200,{ok:true})}
 if(p==='/api/duty'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
-db.duty=db.duty||{};if(b.contactId)db.duty[b.date]=b.contactId;else delete db.duty[b.date];save();return send(res,200,{ok:true})}
+db.duty=db.duty||{};db.duty[b.store]=db.duty[b.store]||{};if(b.contactId)db.duty[b.store][b.date]=b.contactId;else delete db.duty[b.store][b.date];save();return send(res,200,{ok:true})}
 if(p==='/api/guest-need-done'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const n=(db.guestNeeds||[]).find(x=>x.id===b.id);if(n)n.done=true;save();return send(res,200,{ok:true})}
 if(p==='/api/contact-card'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
