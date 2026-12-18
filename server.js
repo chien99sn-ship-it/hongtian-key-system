@@ -674,7 +674,7 @@ const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{
 const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
 const dir=path.join(path.dirname(DB),'photos');fs.mkdirSync(dir,{recursive:true});
 const fn=Date.now()+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
-prop.photo='https://hongtian-key-system.fly.dev/photos/'+fn;save();return send(res,200,{ok:true,photo:prop.photo})}
+prop.photos=prop.photos||(prop.photo?[prop.photo]:[]);prop.photos.push('https://hongtian-key-system.fly.dev/photos/'+fn);prop.photo=prop.photos[0];save();return send(res,200,{ok:true,photo:prop.photo,count:prop.photos.length})}
 if(req.method==='GET'&&p.startsWith('/photos/')){const fn=path.basename(p);const fp=path.join(path.dirname(DB),'photos',fn);
 if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
 if(p==='/api/duty-auto'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
