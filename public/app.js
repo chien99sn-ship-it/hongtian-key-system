@@ -337,40 +337,50 @@ const s=window._state;const p=s.properties.find(x=>x.code===code);if(!p)return;
 const recs=s.records.filter(r=>r.code===code&&r.itemType==='key');
 const month=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<30*86400e3);
 const week=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<7*86400e3);
-const fb=recs.filter(r=>r.feedback).slice(0,3);
+const fb=recs.filter(r=>r.feedback).slice(0,5);
 const img=new Image();
 img.onload=()=>{
-const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
-x.drawImage(img,0,0,1080,1350);
+const c=document.createElement('canvas');c.width=1080;c.height=1600;const x=c.getContext('2d');
+x.drawImage(img,0,0,1080,1600);
 x.textAlign='center';
-x.fillStyle='#8a5a12';x.font='900 84px "Noto Serif TC","Songti TC",serif';
-x.fillText('屋 主 週 報',540,265);
-x.fillStyle='#c47b12';x.fillRect(390,300,300,5);
-x.fillStyle='#3d2b12';x.font='900 56px sans-serif';
-x.fillText(p.address.length>17?p.address.slice(0,17):p.address,540,385);
-x.fillStyle='#8a6d3b';x.font='800 42px sans-serif';
-x.fillText(new Date().toLocaleDateString('zh-TW')+'　帶看彙報',540,450);
-const rows=[['本週帶看',week.length+' 組'],['近 30 天帶看',month.length+' 組'],['累計帶看',recs.length+' 組'],
-['最近帶看',recs[0]?new Date(recs[0].borrowedAt).toLocaleDateString('zh-TW'):'尚無'],
-['委託價格',p.price||'洽承辦']];
-let y=545;
+x.fillStyle='#8a5a12';x.font='900 92px "Noto Serif TC","Songti TC",serif';
+x.fillText('屋 主 週 報',540,250);
+x.fillStyle='#c47b12';x.fillRect(380,288,320,6);
+x.fillStyle='#3d2b12';x.font='900 60px sans-serif';
+x.fillText(p.address.length>16?p.address.slice(0,16):p.address,540,375);
+x.fillStyle='#8a6d3b';x.font='800 44px sans-serif';
+x.fillText(new Date().toLocaleDateString('zh-TW')+'　帶看彙報',540,442);
+const rows=[['本週帶看',week.length+' 組'],['近 30 天帶看',month.length+' 組'],['累計帶看',recs.length+' 組'],['委託價格',p.price||'洽承辦']];
+let y=535;
 rows.forEach(([k,v])=>{
-x.fillStyle='rgba(255,255,255,.72)';x.beginPath();x.roundRect(130,y-52,820,86,22);x.fill();
-x.strokeStyle='rgba(196,123,18,.45)';x.lineWidth=2;x.stroke();
-x.textAlign='left';x.fillStyle='#7a5a22';x.font='900 46px sans-serif';x.fillText(k,185,y+6);
-x.textAlign='right';x.fillStyle='#2e1f08';x.font='900 56px sans-serif';x.fillText(v,895,y+8);
-y+=106});
-x.textAlign='center';x.fillStyle='#8a5a12';x.font='900 50px "Noto Serif TC",serif';
-x.fillText('同業回饋：'+(fb.length?fb.map(r=>r.feedback).join('、'):'持續追蹤中'),540,y+30);
-x.fillStyle='#ffffff';x.beginPath();x.roundRect(140,1108,800,118,24);x.fill();
-x.strokeStyle='#c47b12';x.lineWidth=3;x.stroke();
-x.fillStyle='#8a5a12';x.font='900 44px sans-serif';
-x.fillText('永慶不動產花蓮'+storeOf(p)+'加盟店',540,1162);
-x.fillStyle='#3d2b12';x.font='900 44px sans-serif';
-x.fillText('弘天團隊　'+(p.agent||''),540,1218);
+x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.roundRect(120,y-54,840,90,24);x.fill();
+x.strokeStyle='rgba(196,123,18,.5)';x.lineWidth=3;x.stroke();
+x.textAlign='left';x.fillStyle='#7a5a22';x.font='900 48px sans-serif';x.fillText(k,175,y+8);
+x.textAlign='right';x.fillStyle='#2e1f08';x.font='900 60px sans-serif';x.fillText(v,905,y+10);
+y+=112});
+x.textAlign='center';x.fillStyle='#8a5a12';x.font='900 56px "Noto Serif TC",serif';
+x.fillText('同 業 回 饋 明 細',540,y+42);y+=105;
+if(fb.length){
+fb.forEach(r=>{
+x.fillStyle='rgba(255,255,255,.88)';x.beginPath();x.roundRect(120,y-54,840,90,24);x.fill();
+x.strokeStyle='rgba(196,123,18,.5)';x.lineWidth=3;x.stroke();
+x.textAlign='left';x.fillStyle='#8a6d3b';x.font='800 42px sans-serif';
+x.fillText(new Date(r.borrowedAt).toLocaleDateString('zh-TW'),165,y+8);
+x.textAlign='right';x.fillStyle='#2e1f08';x.font='900 52px sans-serif';
+x.fillText(r.feedback,905,y+10);
+y+=112});
+}else{
+x.fillStyle='#3d2b12';x.font='900 50px sans-serif';
+x.fillText('本週持續追蹤買方回饋中',540,y+20);y+=110}
+x.fillStyle='#ffffff';x.beginPath();x.roundRect(120,1410,840,130,26);x.fill();
+x.strokeStyle='#c47b12';x.lineWidth=4;x.stroke();
+x.textAlign='center';x.fillStyle='#8a5a12';x.font='900 48px sans-serif';
+x.fillText('永慶不動產花蓮'+storeOf(p)+'加盟店',540,1472);
+x.fillStyle='#3d2b12';x.font='900 48px sans-serif';
+x.fillText('弘天團隊　'+(p.agent||''),540,1532);
 const url=c.toDataURL('image/png');
 const box=document.getElementById('qrbox_'+code);
-if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主週報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"><p style="font-weight:800;color:#8a5a12">永慶不動產花蓮'+storeOf(p)+'加盟店・弘天團隊 '+(p.agent||'')+'</p></div>';
+if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主週報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"></div>';
 box.scrollIntoView({behavior:'smooth'})}};
 img.src='/month-tpl.webp';}
 let _filter='all';
