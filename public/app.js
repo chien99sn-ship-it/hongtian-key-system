@@ -265,16 +265,19 @@ function showTab(t,elOverride){
     <div class="card"><h3>QR 標籤列印</h3><a href="/labels"><button>開啟標籤列印頁</button></a></div>`;
   }
   if(t==='settings'){
-    el.innerHTML=`<div class="card"><h3>LINE 通知設定</h3>
+    el.innerHTML=`<div class="tabs no-print" style="margin-bottom:12px">
+<button data-sub="contacts" onclick="goSub('contacts')">👥 綁定名單</button>
+<button data-sub="push" onclick="goSub('push')">⚙️ 推播與金鑰</button>
+<button data-sub="audit" onclick="goSub('audit')">📜 處理紀錄</button></div>
+<div class="subpage" data-sub="push" style="display:none"><div class="card"><h3>LINE 通知設定</h3>
     <p>目前狀態：${s.settings.lineConnected?'已填入 Token':'尚未連結'}</p>
     <label>Channel access token</label><input id="lineToken" type="password" placeholder="填入後儲存（不會顯示）">
     <label>Channel secret（驗證 webhook 用）</label><input id="lineSecret" type="password" placeholder="填入後儲存（不會顯示）">
     <p>Webhook URL（貼到 LINE Developers 的 Messaging API 設定並開啟 Use webhook）：<br><b>${location.origin}/line/webhook</b></p>
     <p>秘書與承辦人加官方帳號好友後，傳一句「綁定」，ID 就會出現在下面，不用自己找。</p>
-    <label>找名單（搜尋姓名或 ID）</label><input id="contactSearch" placeholder="打姓名找人" oninput="renderLineContacts()">
+    </div></div><div class="subpage" data-sub="contacts"><div class="card"><h3>綁定名單</h3><label>找名單（搜尋姓名或 ID）</label><input id="contactSearch" placeholder="打姓名找人" oninput="renderLineContacts()">
     <label>身分選單</label><select id="contactRoleFilter" onchange="renderLineContacts()"><option>全部</option><option>秘書</option><option>主管</option><option>業務</option><option>非公司人員</option></select>
-    <button onclick="autoMatch()" style="width:100%;font-size:20px">⚡ 一鍵自動核對（名字對上承辦自動設業務＋店別）</button><div id="lineContacts">載入已綁定 ID…</div>
-    <p style="font-size:20px;font-weight:800">本月 LINE 已發送：${s.settings.lineCount||0} / 200 則${(s.settings.lineCount||0)>=160?' <b style="color:#c00">快到免費額度上限</b>':''}</p>
+    <button onclick="autoMatch()" style="width:100%;font-size:20px">⚡ 一鍵自動核對（名字對上承辦自動設業務＋店別）</button><div id="lineContacts">載入已綁定 ID…</div></div></div><div class="subpage" data-sub="push2" style="display:none"><div class="card"><p style="font-size:20px;font-weight:800">本月 LINE 已發送：${s.settings.lineCount||0} / 200 則${(s.settings.lineCount||0)>=160?' <b style="color:#c00">快到免費額度上限</b>':''}</p>
     ${s.settings.lineLastError?`<p style="font-size:18px;font-weight:800;color:#c00">最近推播失敗：${esc(s.settings.lineLastError)}（失敗不計入上面則數）</p>`:''}
     <p style="font-size:20px;font-weight:800">目前秘書：${s.settings.secretaryId?esc(((s.contacts||[]).find(c=>c.id===s.settings.secretaryId)||{}).name||'已綁定（未標姓名）'):'未設定'}</p>
     <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
@@ -284,9 +287,9 @@ function showTab(t,elOverride){
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
     <p>借出、確認歸還、逾時、委託到期只通知該物件承辦人，不通知秘書（主管借出不通知；承辦未綁 LINE 時改通知主管；申請歸還不通知，由店內人員在後台確認）。</p></div>
-    <div class="card"><h3>處理紀錄</h3>
-    ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div>`;
-    loadLineContacts();
+    </div></div><div class="subpage" data-sub="audit" style="display:none"><div class="card"><h3>處理紀錄</h3>
+    ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div></div>`;
+    loadLineContacts();goSub('contacts');
   }
 }
 function cabinetCard(p){
@@ -398,6 +401,9 @@ await post('/api/weekly-image',{code:btn.dataset.code,image:window._weeklyUrl});
 btn.textContent='✅ 已傳到承辦 LINE'}catch(e){btn.disabled=false;btn.textContent='📩 傳到承辦 LINE';alert(e.message)}}
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
+function goSub(sub){document.querySelectorAll('.subpage').forEach(el=>el.style.display=(el.dataset.sub===sub||(sub==='push'&&el.dataset.sub==='push2'))?'block':'none');
+document.querySelectorAll('button[data-sub]').forEach(b=>{b.style.background=b.dataset.sub===sub?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.sub===sub?'#fff':''});
+window.scrollTo(0,0)}
 function goPage(pg){document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
 document.querySelectorAll('.tabs button[data-page]').forEach(b=>{b.style.background=b.dataset.page===pg?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.page===pg?'#fff':''});
 window.scrollTo(0,0)}
