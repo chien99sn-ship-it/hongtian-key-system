@@ -314,6 +314,9 @@ const nm=text.match(/^(.{2,4})\s*鑰匙$/)[1].trim();
 const mine=db.properties.filter(x=>x.agent===nm);
 const out=db.records.filter(r=>mine.some(p=>p.code===r.code)&&(r.status==='借出中'||r.status==='待確認歸還'));
 await lineReply(ev.replyToken,out.length?'🔑 '+nm+' 被借出的鑰匙\n'+out.map(r=>{const p=db.properties.find(x=>x.code===r.code);return '・'+(p?p.address:r.code)+' '+(r.item==='key'?'鑰匙':'產調')+' '+r.name+'（'+r.store+'）'+r.phone}).join('\n'):nm+' 目前沒有鑰匙被借出。');}
+else if(/追蹤/.test(text)){
+db.tracks=db.tracks||[];db.tracks.push({id,text,at:Date.now()});save();
+await lineReply(ev.replyToken,'✅ 已幫您追蹤「'+text.replace('我想自動追蹤','').trim()+'」\n有符合預算或降價的物件，我會推播通知您 🔔');}
 else if(/^(值班|今天值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const lines=['吉安和平','重劃和平'].map(store=>{const c=(db.lineContacts||[]).find(x=>x.id===((db.duty||{})[store]||{})[today]);return '【'+store+'店】'+(c?c.name:'弘天團隊為你服務')});
