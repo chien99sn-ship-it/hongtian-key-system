@@ -65,7 +65,7 @@ async function borrowPage(code){
 }
 
 // ---------- admin ----------
-async function homeInner(){
+async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=keep?(document.getElementById('q')?.value||''):'';const _keepAgent=keep?(document.getElementById('agentFilter')?.value||''):'';const _keepStore=keep?(document.getElementById('storeFilter')?.value||''):'';
   const st=await api('/api/setup-status');
   if(st.needsSetup){app.innerHTML=`<div class="card"><h2>第一次設定</h2>
     <label>管理員 PIN（店長/秘書）</label><input id="ap" type="password">
@@ -143,7 +143,7 @@ showTab('ranking',document.getElementById('tab-ranking'));
 showTab('records',document.getElementById('tab-records'));
 if(role==='admin'){showTab('manage',document.getElementById('tab-manage'));showTab('settings',document.getElementById('tab-settings'))}
 showTab('reviews',document.getElementById('tab-reviews'));
-const _pg=window._page||'home';goPage(document.querySelector('.page[data-page="'+_pg+'"]')?_pg:'home');
+const _pg=window._page||'home';goPage(document.querySelector('.page[data-page="'+_pg+'"]')?_pg:'home',keep);if(keep){const _q=document.getElementById('q');if(_q)_q.value=_keepQ;const _af=document.getElementById('agentFilter');if(_af)_af.value=_keepAgent;const _sf=document.getElementById('storeFilter');if(_sf)_sf.value=_keepStore;if(_q)filterCabinet();requestAnimationFrame(()=>window.scrollTo(0,_keepY));setTimeout(()=>window.scrollTo(0,_keepY),80);setTimeout(()=>window.scrollTo(0,_keepY),350)}
 }
 function logout(){token='';role='';window._page='home';localStorage.clear();home()}
 function recBadge(r){if(!r)return '<span class="badge ok">在店內</span>';
@@ -298,7 +298,7 @@ function showTab(t,elOverride){
     <p>借出、確認歸還、逾時、委託到期只通知該物件承辦人，不通知秘書（主管借出不通知；承辦未綁 LINE 時改通知主管；申請歸還不通知，由店內人員在後台確認）。</p></div>
     </div></div><div class="subpage" data-sub="audit" style="display:none"><div class="card"><h3>🤖 AI 回覆審核</h3>${(s.audit||[]).filter(x=>x.by==='AI').map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.action)}</b>　${esc(x.detail)}</p>`).join('')||'<p>尚無 AI 回覆紀錄。</p>'}</div><div class="card"><h3>處理紀錄</h3>
     ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div></div>`;
-    loadLineContacts();goSub('contacts');
+    loadLineContacts();goSub(window._sub||'contacts',true);
   }
 }
 function cabinetCard(p){
@@ -313,10 +313,10 @@ function cabinetCard(p){
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button><label style="display:inline-block;background:#fff;border:2px solid #f0b429;border-radius:12px;padding:8px 14px;font-weight:800;cursor:pointer">📷 上傳照片<input type="file" accept="image/*" style="display:none" onchange="uploadPhoto('${esc(p.code)}',this)"></label>
-  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','謄本')">📄 謄本${p.docs&&p.docs['謄本']?'✓':''}</button>
-  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','地籍圖')">🗺️ 地籍圖${p.docs&&p.docs['地籍圖']?'✓':''}</button>
-  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','建物成果圖')">🏠 成果圖${p.docs&&p.docs['建物成果圖']?'✓':''}</button>
-  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','國有承租租約')">📜 租約${p.docs&&p.docs['國有承租租約']?'✓':''}</button>${p.warning?' <span class="badge" style="background:#c0392b;color:#fff">⚠️ '+esc(p.warning)+'</span>':''}${p.photo?' <span class="badge ok">照片 '+(p.photos?p.photos.length:1)+' 張</span>':''}
+  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','謄本',this)">📄 謄本${p.docs&&p.docs['謄本']?'✓':''}</button>
+  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','地籍圖',this)">🗺️ 地籍圖${p.docs&&p.docs['地籍圖']?'✓':''}</button>
+  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','建物成果圖',this)">🏠 成果圖${p.docs&&p.docs['建物成果圖']?'✓':''}</button>
+  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','國有承租租約',this)">📜 租約${p.docs&&p.docs['國有承租租約']?'✓':''}</button>${p.warning?' <span class="badge" style="background:#c0392b;color:#fff">⚠️ '+esc(p.warning)+'</span>':''}${p.photo?' <span class="badge ok">照片 '+(p.photos?p.photos.length:1)+' 張</span>':''}
   ${role==='staff'?`<button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button><button class="ghost" onclick="ownerMonthImage('${esc(p.code)}')">🖼️ 屋主週報圖</button>`:''}
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
   </div>
@@ -414,12 +414,12 @@ await post('/api/weekly-image',{code:btn.dataset.code,image:window._weeklyUrl});
 btn.textContent='✅ 已傳到承辦 LINE'}catch(e){btn.disabled=false;btn.textContent='📩 傳到承辦 LINE';alert(e.message)}}
 let _filter='all';
 function setFilter(f){_filter=f;filterCabinet()}
-function goSub(sub){document.querySelectorAll('.subpage').forEach(el=>el.style.display=(el.dataset.sub===sub||(sub==='push'&&el.dataset.sub==='push2'))?'block':'none');
+function goSub(sub,keep){window._sub=sub;document.querySelectorAll('.subpage').forEach(el=>el.style.display=(el.dataset.sub===sub||(sub==='push'&&el.dataset.sub==='push2'))?'block':'none');
 document.querySelectorAll('button[data-sub]').forEach(b=>{b.style.background=b.dataset.sub===sub?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.sub===sub?'#fff':''});
-window.scrollTo(0,0)}
-function goPage(pg){window._page=pg;document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
+if(!keep)window.scrollTo(0,0)}
+function goPage(pg,keep){window._page=pg;document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
 document.querySelectorAll('.tabs button[data-page]').forEach(b=>{b.style.background=b.dataset.page===pg?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.page===pg?'#fff':''});
-window.scrollTo(0,0);const _tb=document.querySelector('#app>.tabs'),_cs=document.getElementById('cabinetSearch');if(_tb&&_cs)_cs.style.top=_tb.offsetHeight+'px'}
+if(!keep)window.scrollTo(0,0);const _tb=document.querySelector('#app>.tabs'),_cs=document.getElementById('cabinetSearch');if(_tb&&_cs)_cs.style.top=_tb.offsetHeight+'px'}
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
@@ -540,7 +540,7 @@ function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?
 async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選 CSV 檔');
   const rows=parseCsv(await f.text()).map(r=>({code:r['物件編號']||r.code,address:r['地址']||r.address,agent:r['承辦人']||r.agent,
     commissionEnd:r['委託期限']||r.commissionEnd,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局'],feature:r['特色'],buildPing:r['建坪'],landPing:r['地坪'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}));
-  const d=await post('/api/import',{rows});alert('匯入 '+d.imported+' 筆');home()}
+  const d=await post('/api/import',{rows});alert('匯入 '+d.imported+' 筆');home(true)}
 function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號\nA001,花蓮縣吉安鄉範例路1號,王小明,2027-12-31,委託中,,980萬,在店內,未列印,透天,吉安和平,3房2廳,近車站,,,,\nA002,花蓮縣吉安鄉範例段,王小明,2027-12-31,委託中,,500萬,未在店內,未列印,農地,吉安和平,,臨路,花蓮縣,吉安鄉,範例段,123-4\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='物件匯入範本.csv';a.click()}
 
@@ -611,11 +611,11 @@ const todo=all.filter(c=>!contactDone(c)),done=all.filter(c=>contactDone(c));
 el.innerHTML=`<h3 style="color:#c00">🔴 未處理（${todo.length} 人）</h3>${todo.length?todo.map(card).join(''):'<p>沒有未處理的人，全部綁定完成 🎉</p>'}
 <h3 style="margin-top:24px;color:#0a7d4f">🟢 已綁定完成（${done.length} 人）</h3>${done.length?done.map(card).join(''):'<p>尚無已完成綁定的人。</p>'}`}
 async function setDuty(store,date,contactId){try{await post('/api/duty',{store,date,contactId});alert('值班已設定')}catch(e){alert(e.message)}}
-async function needDone(id){try{await post('/api/guest-need-done',{id});location.reload()}catch(e){alert(e.message)}}
-async function uploadDoc(code,kind){const inp=document.createElement('input');inp.type='file';inp.accept='image/jpeg,image/png';inp.onchange=()=>{const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{let img=r.result;if(f.type.startsWith('image/')){img=await new Promise(ok=>{const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');const sc=Math.min(1,3000/im.width);cv.width=im.width*sc;cv.height=im.height*sc;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);ok(cv.toDataURL('image/jpeg',0.92))};im.onerror=()=>ok(r.result);im.src=r.result})}const res=await post('/api/property-doc',{code,kind,image:img});alert(kind+'已上傳'+(res.converted?'\n'+res.converted:''));home()}catch(e){alert(e.message)}};r.readAsDataURL(f)};inp.click()}
-async function uploadPhoto(code,input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const res=await post('/api/property-photo',{code,image:r.result});alert('照片已上傳，目前共 '+(res.count||1)+' 張');home()}catch(e){alert(e.message)}};r.readAsDataURL(f)}
-async function dutyAuto(store){const ids=[...document.querySelectorAll('.dutyPick[data-store="'+store+'"]:checked')].map(x=>x.value);try{await post('/api/duty-auto',{store,ids});alert(store+'店已自動排未來30天');location.reload()}catch(e){alert(e.message)}}
-async function uploadCard(id,input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{await post('/api/contact-card',{id,image:r.result});alert('名片已上傳，客人打姓名＋名片就會自動發送');loadLineContacts()}catch(e){alert(e.message)}};r.readAsDataURL(f)}
+async function needDone(id){try{await post('/api/guest-need-done',{id});home(true)}catch(e){alert(e.message)}}
+async function uploadDoc(code,kind,btn){const _y=window.scrollY;const inp=document.createElement('input');inp.type='file';inp.accept='image/jpeg,image/png';inp.onchange=()=>{const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{let img=r.result;if(f.type.startsWith('image/')){img=await new Promise(ok=>{const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');const sc=Math.min(1,3000/im.width);cv.width=im.width*sc;cv.height=im.height*sc;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);ok(cv.toDataURL('image/jpeg',0.92))};im.onerror=()=>ok(r.result);im.src=r.result})}const res=await post('/api/property-doc',{code,kind,image:img});if(btn&&!btn.textContent.includes('✓'))btn.textContent=btn.textContent+'✓';alert(kind+'已上傳'+(res.converted?'\n'+res.converted:''));window.scrollTo(0,_y)}catch(e){alert(e.message)}};r.readAsDataURL(f)};inp.click()}
+async function uploadPhoto(code,input){const f=input.files[0];if(!f)return;const _y=window.scrollY;const r=new FileReader();r.onload=async()=>{try{const res=await post('/api/property-photo',{code,image:r.result});const lb=input.closest('label');if(lb){let b=lb.parentElement.querySelector('.photo-count');if(!b){b=document.createElement('span');b.className='badge ok photo-count';lb.after(b)}b.textContent='照片 '+(res.count||1)+' 張'}alert('照片已上傳，目前共 '+(res.count||1)+' 張');window.scrollTo(0,_y)}catch(e){alert(e.message)}};r.readAsDataURL(f)}
+async function dutyAuto(store){const ids=[...document.querySelectorAll('.dutyPick[data-store="'+store+'"]:checked')].map(x=>x.value);try{await post('/api/duty-auto',{store,ids});alert(store+'店已自動排未來30天');home(true)}catch(e){alert(e.message)}}
+async function uploadCard(id,input){const f=input.files[0];if(!f)return;const _y=window.scrollY;const r=new FileReader();r.onload=async()=>{try{await post('/api/contact-card',{id,image:r.result});const lb=input.closest('label');if(lb&&!lb.parentElement.textContent.includes('已有名片')){const b=document.createElement('span');b.className='badge ok';b.textContent='已有名片';lb.after(b)}alert('名片已上傳，客人打姓名＋名片就會自動發送');window.scrollTo(0,_y)}catch(e){alert(e.message)}};r.readAsDataURL(f)}
 async function saveContactName(id,i){try{await post('/api/line-contact-name',{id,name:document.getElementById('contactName'+i).value})}catch(e){alert(e.message)}}
 async function refreshTab(t){const y=window.scrollY;try{const s=await api('/api/state');window._state=s;window._contacts=s.contacts||[];window._secretaryId=s.settings.secretaryId||'';showTab(t);window.scrollTo(0,y)}catch(e){}}
 async function unbindSecretary(){if(!confirm('確定解綁秘書？解綁後秘書不會再收到 LINE 通知。'))return;
@@ -689,4 +689,4 @@ if(path.startsWith('/borrow/'))borrowPage(decodeURIComponent(path.slice(8)));
 else if(path==='/labels')labelsPage();
 else home();
 
-async function home(){try{await homeInner()}catch(e){app.innerHTML='<div class="card"><h3>載入出錯</h3><p>'+esc(e.message||e)+'</p><button onclick="location.reload()">重新整理</button></div>'}}
+async function home(keep){try{await homeInner(keep)}catch(e){app.innerHTML='<div class="card"><h3>載入出錯</h3><p>'+esc(e.message||e)+'</p><button onclick="location.reload()">重新整理</button></div>'}}
