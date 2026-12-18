@@ -259,7 +259,7 @@ function showTab(t,elOverride){
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
-    <label>委託價格（打數字即可，例：980）</label><input id="m_price">
+    <label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="m_price">
     <label>鑰匙狀態</label><select id="m_keyState"><option>在店內</option><option>未在店內</option></select>
     <label>產調狀態</label><select id="m_docState"><option>已列印</option><option>未列印</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
@@ -459,7 +459,7 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
   <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
   <label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
   <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
-  <label>委託價格（打數字即可，例：980）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
+  <label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
   <label>鑰匙狀態</label><select id="${pre}_keyState">${['在店內','未在店內'].map(x=>`<option${p&&(p.keyState||'在店內')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>產調列印日期</label><input id="${pre}_docDate" type="date" value="${esc(p?p.docDate||'':'')}">
   <label>產調狀態</label><select id="${pre}_docState">${['已列印','未列印'].map(x=>`<option${p&&(p.docState||'已列印')===x?' selected':''}>${x}</option>`).join('')}</select>
@@ -470,7 +470,7 @@ function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=docume
 function agentValue(pre){const ag=document.getElementById(pre+'_agent');
   return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
+  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),layout:g('layout'),feature:g('feature'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))return;
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
