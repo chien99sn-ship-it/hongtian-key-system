@@ -23,9 +23,9 @@ async function aiReply(text,sender,guest){
 const key=db.settings.geminiKey;if(!key)return null;
 const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).slice(0,200).map(p=>{
 const kr=keyState(p.code,'key'),dr=keyState(p.code,'doc');
-if(guest)return p.code+' '+p.address+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'');
+if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return area+'一帶 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'');}
 return p.code+' '+p.address+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'')+' 鑰匙:'+(kr?(kr.status+' '+kr.name+' '+kr.store+' '+kr.phone):'在店內')+' 產調:'+(dr?(dr.status+' '+dr.name):'在店內')}).join('\n');
-const prompt=(guest?'你是弘天團隊的 LINE 客服助理，親切回答客人找房問題，只能推薦以下店內物件，絕對不准提到鑰匙、產調、借出狀態、委託期限、借用人等內部資訊。每筆用表單格式：\n🏠 物件編號：\n📍 地址：\n💰 價格：\n👤 承辦人：\n最多8筆，最後邀請客人留下電話或預約賞屋。沒有符合就說目前沒有符合的，邀請留下需求我們幫忙找。\n\n店內物件:\n'+props+'\n\n客人問:'+text:'你是弘天團隊鑰匙管理系統的 LINE 助理，用繁體中文簡短回答。只能根據以下系統資料回答，資料沒有的就說「系統裡沒有這筆資料」，絕對不准編造地址、價格、人名、電話。不能執行借出歸還等動作，只能提供資訊和指令教學。如果使用者在找房子（例如想買某區透天、某預算、某路段），就從系統資料幫他配對店內物件：列出符合的物件編號、地址、價格、承辦人、鑰匙狀態，最多列 8 筆，每筆用表單格式回應：\n🏠 物件編號：\n📍 地址：\n💰 價格：\n👤 承辦人：\n🔑 鑰匙狀態：\n筆與筆之間空一行，最後加一句總結建議；地址或價格看不出是否符合的不要硬湊，沒有符合的就說目前店內沒有符合的物件。\n\n系統資料:\n'+props+'\n\n使用者('+(sender?sender.name||'':'')+')問:'+text);
+const prompt=(guest?'你是弘天團隊的 LINE 客服助理，親切回答客人找房問題，只能推薦以下店內物件，絕對不准提到鑰匙、產調、借出狀態、委託期限、借用人等內部資訊。絕對不准揭露完整地址（只能說路段/區域，例如吉安鄉中華路二段一帶）和物件編號。每筆用表單格式：\n🏠 區域：\n💰 價格：\n👤 承辦人：\n最多8筆，最後邀請客人留下電話或預約賞屋。沒有符合就說目前沒有符合的，邀請留下需求我們幫忙找。\n\n店內物件:\n'+props+'\n\n客人問:'+text:'你是弘天團隊鑰匙管理系統的 LINE 助理，用繁體中文簡短回答。只能根據以下系統資料回答，資料沒有的就說「系統裡沒有這筆資料」，絕對不准編造地址、價格、人名、電話。不能執行借出歸還等動作，只能提供資訊和指令教學。如果使用者在找房子（例如想買某區透天、某預算、某路段），就從系統資料幫他配對店內物件：列出符合的物件編號、地址、價格、承辦人、鑰匙狀態，最多列 8 筆，每筆用表單格式回應：\n🏠 物件編號：\n📍 地址：\n💰 價格：\n👤 承辦人：\n🔑 鑰匙狀態：\n筆與筆之間空一行，最後加一句總結建議；地址或價格看不出是否符合的不要硬湊，沒有符合的就說目前店內沒有符合的物件。\n\n系統資料:\n'+props+'\n\n使用者('+(sender?sender.name||'':'')+')問:'+text);
 try{let out=null,lastErr='';
 for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash']){
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
@@ -236,6 +236,12 @@ await lineReply(ev.replyToken,'已送秘書審核\n物件：'+prop.address+'\n�
 }
 }
 
+else if(/訂閱新物件|訂閱/.test(text)&&!isInternal){
+db.subscribers=db.subscribers||[];if(!db.subscribers.includes(id))db.subscribers.push(id);save();
+await lineReply(ev.replyToken,'✅ 已訂閱新物件通知'+'\n有新上架物件我們會第一時間通知你。想取消打「取消訂閱」。');}
+else if(/取消訂閱/.test(text)&&!isInternal){
+db.subscribers=(db.subscribers||[]).filter(x=>x!==id);save();
+await lineReply(ev.replyToken,'已取消訂閱，謝謝你。');}
 else if(/名片/.test(text)){
 const who=(db.lineContacts||[]).filter(c=>c.name&&c.card&&text.includes(c.name));
 if(who.length)await lineReplyImage(ev.replyToken,who[0].card,who[0].name+' 的名片，請查收。有任何買賣房屋問題歡迎聯絡！');
@@ -515,7 +521,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,weekCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||''},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||''},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=(auth(req)||{}).name||b.confirmedBy||'';audit(req,'確認歸還',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙'));save();
@@ -639,6 +645,10 @@ const testTo=db.settings.secretaryId||((db.lineContacts||[]).find(c=>c.role==='�
 if(!testTo)return send(res,400,{error:'尚未綁定主管或業務，無法測試推播'});
 const ok=await pushOne('LINE 通知測試成功',testTo);
 return send(res,ok?200:502,ok?{ok:true}:{error:db.settings.lineLastError||'推播失敗'});}
+if(p==='/api/duty'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+db.duty=db.duty||{};if(b.contactId)db.duty[b.date]=b.contactId;else delete db.duty[b.date];save();return send(res,200,{ok:true})}
+if(p==='/api/guest-need-done'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
+const n=(db.guestNeeds||[]).find(x=>x.id===b.id);if(n)n.done=true;save();return send(res,200,{ok:true})}
 if(p==='/api/contact-card'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此人'});
 const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
