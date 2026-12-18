@@ -358,8 +358,8 @@ const menuReply={'影片':'🎬 弘天團隊物件影片\n最新 Reels 都在這
 '賣房子':'🏷️ 賣房免費評估\n請打字留下：\n1️⃣ 物件地址\n2️⃣ 類型（透天／華廈／土地）\n3️⃣ 聯絡電話\n專人會盡快與你聯絡評估。',
 '預約賞屋':'📅 預約賞屋\n請打字留下：\n1️⃣ 想看的物件（地址或截圖）\n2️⃣ 方便的時間\n3️⃣ 聯絡電話\n我們會盡快確認帶看時間。',
 '影音賞屋':'🎬 影音賞屋\n弘天團隊最新物件影片都在 Facebook Reels：\nhttps://www.facebook.com/share/r/1CapNbxCn2/\n想看哪一間直接打字告訴我們。',
-'聯絡我們':'📞 聯絡我們\n弘天不動產 永慶吉安和平店／重劃和平加盟店\n弘天團隊\n地址：花蓮縣吉安鄉和平路一段6號\n電話：03-8460888'};
-await lineReply(ev.replyToken,menuReply[text]);}
+'聯絡我們':'📞✨ 聯絡我們 ✨📞\n\n🏠 吉安和平店\n📍 花蓮縣吉安鄉和平路一段6號\n☎️ 03-8460888\n\n🏠 重劃和平店\n📍 花蓮縣吉安鄉和平路一段12號\n☎️ 03-8576777\n\n🕘 每天 09:00-21:00\n💬 直接打字留言，我們馬上回覆！'};
+await lineReply(ev.replyToken,menuReply[text]||menuReply[/買房/.test(text)?'買房諮詢':/賣房|估價/.test(text)?'賣房評估':'預約賞屋']);}
 else if(/^(物件拍攝登記|拍攝登記|物件登記|登記|影音登記)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'這是內部功能，請先綁定並設定身分。');
 else await lineReply(ev.replyToken,'📸 弘天影音組｜物件拍攝登記\nhttps://property-photo-desk-xm.mufan42.chatgpt.site\n點連結填寫登記即可。');}
