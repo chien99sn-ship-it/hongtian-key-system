@@ -135,6 +135,7 @@ if(req.method==='GET'&&p==='/deal'){res.writeHead(302,{Location:'/'});return res
 if(req.method==='GET'&&/^\/tpl[1-8]o?\.webp$|^\/tpl[1-8]o\.png$|^\/frame(?:10|[1-9])\.png$/.test(p)){res.writeHead(200,{'Content-Type':p.endsWith('.png')?'image/png':'image/webp','Cache-Control':'public, max-age=86400'});return res.end(fs.readFileSync(path.join(__dirname,'public',p.slice(1))))}
 if(req.method==='GET'&&p==='/app.js')return send(res,200,fs.readFileSync(path.join(__dirname,'public','app.js'),'utf8'),'text/javascript; charset=utf-8');
 if(req.method==='GET'&&p==='/thanks.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','thanks.gif')))}
+if(req.method==='GET'&&p==='/month-tpl.webp'){res.writeHead(200,{'Content-Type':'image/webp'});return res.end(fs.readFileSync(path.join(__dirname,'public','month-tpl.webp')))}
 if(req.method==='GET'&&p==='/cheer.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.gif')))}
 if(req.method==='GET'&&p==='/cheer.mp4'){res.writeHead(200,{'Content-Type':'video/mp4'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.mp4')))}
 if(req.method==='GET'&&p==='/cheer.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.png')))}
@@ -433,7 +434,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const props=db.properties.map(prop=>({...prop,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,weekCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||''},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員'})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||''},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=(auth(req)||{}).name||b.confirmedBy||'';audit(req,'確認歸還',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙'));save();
@@ -469,7 +470,7 @@ if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))
 if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
 const i=db.properties.findIndex(x=>x.code===b.code);
 const old=i>=0?db.properties[i]:null;
-const prop={code:b.code,address:b.address,agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
+const prop={code:b.code,address:b.address,store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
 price:b.price!==undefined?(b.price&&!/萬$|元$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false),keyCount:b.keyCount!==undefined?Number(b.keyCount)||1:(old?old.keyCount||1:1),keyLost:old?!!old.keyLost:false,reservations:old?old.reservations||[]:[],docDate:b.docDate!==undefined?b.docDate:(old?old.docDate||'':''),keyReturned:old?!!old.keyReturned:false};
@@ -539,9 +540,10 @@ for(const prop of db.properties)prop.agentLineId='';
 save();return send(res,200,{ok:true});}
 if(p==='/api/line-contact-role'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此 ID'});
-c.role=['秘書','主管','業務','非公司人員'].includes(b.role)?b.role:'非公司人員';
+if(b.role){c.role=['秘書','主管','業務','非公司人員'].includes(b.role)?b.role:'非公司人員';
 if(c.role==='秘書')db.settings.secretaryId=c.id;
-else if(db.settings.secretaryId===c.id)db.settings.secretaryId='';
+else if(db.settings.secretaryId===c.id)db.settings.secretaryId='';}
+if(b.store!==undefined)c.store=['吉安和平','重劃和平'].includes(b.store)?b.store:'';
 save();return send(res,200,{ok:true});}
 if(p==='/api/line-contact-name'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此 ID'});
