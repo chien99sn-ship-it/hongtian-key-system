@@ -298,7 +298,7 @@ function cabinetCard(p){
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
-  ${role==='staff'?`<button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button><button class="ghost" onclick="ownerMonthImage('${esc(p.code)}')">🖼️ 屋主月報圖</button>`:''}
+  ${role==='staff'?`<button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button><button class="ghost" onclick="ownerMonthImage('${esc(p.code)}')">🖼️ 屋主週報圖</button>`:''}
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
   </div>
   <div id="more_${esc(p.code)}" style="display:none">
@@ -344,7 +344,7 @@ const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.ge
 x.drawImage(img,0,0,1080,1350);
 x.textAlign='center';
 x.fillStyle='#8a5a12';x.font='900 84px "Noto Serif TC","Songti TC",serif';
-x.fillText('屋 主 月 報',540,300);
+x.fillText('屋 主 週 報',540,300);
 x.fillStyle='#c47b12';x.fillRect(390,340,300,4);
 x.fillStyle='#3d2b12';x.font='800 50px sans-serif';
 x.fillText(p.address.length>17?p.address.slice(0,17):p.address,540,430);
@@ -368,7 +368,7 @@ x.fillStyle='#8a5a12';x.font='800 38px sans-serif';x.textAlign='center';
 x.fillText('永慶不動產花蓮'+storeOf(p)+'加盟店・弘天團隊 '+(p.agent||''),540,1215);
 const url=c.toDataURL('image/png');
 const box=document.getElementById('qrbox_'+code);
-if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主月報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"><p style="font-weight:800;color:#8a5a12">永慶不動產花蓮'+storeOf(p)+'加盟店・弘天團隊 '+(p.agent||'')+'</p></div>';
+if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主週報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"><p style="font-weight:800;color:#8a5a12">永慶不動產花蓮'+storeOf(p)+'加盟店・弘天團隊 '+(p.agent||'')+'</p></div>';
 box.scrollIntoView({behavior:'smooth'})}};
 img.src='/month-tpl.webp';}
 let _filter='all';
