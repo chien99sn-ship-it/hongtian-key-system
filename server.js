@@ -10,6 +10,17 @@ const hash=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
 function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-cache, no-store, must-revalidate'});res.end(typeof body==='string'?body:JSON.stringify(body))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({raw:d})}})})}
 function rawBody(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d))})}
+async function aiReply(text,sender){
+const key=db.settings.geminiKey;if(!key)return null;
+const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).slice(0,60).map(p=>{
+const kr=keyState(p.code,'key'),dr=keyState(p.code,'doc');
+return p.code+' '+p.address+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'')+' 鑰匙:'+(kr?(kr.status+' '+kr.name+' '+kr.store+' '+kr.phone):'在店內')+' 產調:'+(dr?(dr.status+' '+dr.name):'在店內')}).join('\n');
+const prompt='你是弘天團隊鑰匙管理系統的 LINE 助理，用繁體中文簡短回答。只能根據以下系統資料回答，資料沒有的就說「系統裡沒有這筆資料」，絕對不准編造地址、價格、人名、電話。不能執行借出歸還等動作，只能提供資訊和指令教學。\n\n系統資料:\n'+props+'\n\n使用者('+(sender?sender.name||'':'')+')問:'+text;
+try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key='+encodeURIComponent(key),
+{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:500}})});
+const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('');
+if(out){db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'AI',action:'AI回覆',detail:text+' → '+out.slice(0,200)});db.audit=db.audit.slice(0,500);save()}
+return out||null}catch(e){return null}}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text}]})})}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');return sessions.get(t)||null}
@@ -152,6 +163,9 @@ for(const ev of payload.events||[]){const src=ev.source||{};const id=src.groupId
 const type=src.groupId?'group':src.roomId?'room':'user';
 const old=db.lineContacts.find(c=>c.id===id);
 if(old){old.type=type;old.lastSeenAt=new Date().toISOString()}else db.lineContacts.unshift({id,type,firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()});
+const _c=db.lineContacts.find(c=>c.id===id);
+if(_c&&!_c.name&&src.userId&&db.settings.lineToken){try{const _r=await fetch('https://api.line.me/v2/bot/profile/'+src.userId,{headers:{Authorization:'Bearer '+db.settings.lineToken}});if(_r.ok){const _d=await _r.json();if(_d.displayName)_c.name=_d.displayName}}catch(e){}}
+save();
 const text=(ev.message&&ev.message.text||'').trim();
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
 const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&text.includes(x.address)));
@@ -341,8 +355,9 @@ db.reviews.unshift(review);save();
 await lineReply(ev.replyToken,`已收到回報\n物件：${prop.code} ${prop.address}\n回報內容：${text}\n已送秘書審核，核准後系統自動更新。`);
 linePush(`待審核：承辦回報\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent}\n類型：${type}\n回報：${text}\n請到鑰匙管理後台「待審核」核准或退回。`,null);
 }
-else if(isInternal&&/(狀態|查詢|借|還|歸還|承辦|清單|統計|排行|到期|價格|查)/.test(text)){
-await lineReply(ev.replyToken,'這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n・大馬路100號 承辦改王小明\n打「指令」看全部指令。');
+else if(isInternal){
+const ai=await aiReply(text,sender);
+await lineReply(ev.replyToken,ai||'這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。');
 }
 else if(/綁定|ID/i.test(text))await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
 db.lineContacts=db.lineContacts.slice(0,50);save();return send(res,200,{ok:true});}
@@ -529,6 +544,7 @@ if(b.lineToken!==undefined&&b.lineToken!=='')db.settings.lineToken=b.lineToken;
 if(b.lineSecret!==undefined&&b.lineSecret!=='')db.settings.lineSecret=b.lineSecret;
 if(b.secretaryId!==undefined)db.settings.secretaryId=b.secretaryId;
 if(b.overdueHours)db.settings.overdueHours=Number(b.overdueHours);
+if(b.geminiKey!==undefined&&b.geminiKey!=='')db.settings.geminiKey=b.geminiKey;
 save();return send(res,200,{ok:true});}
 if(p==='/api/line-contacts'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
 return send(res,200,{contacts:db.lineContacts||[],webhookUrl:'/line/webhook',secretSet:!!db.settings.lineSecret});}
