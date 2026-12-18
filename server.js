@@ -10,6 +10,15 @@ const hash=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
 function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-cache, no-store, must-revalidate'});res.end(typeof body==='string'?body:JSON.stringify(body))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({raw:d})}})})}
 function rawBody(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d))})}
+function autoMatchContact(c){
+if(!c||!c.name)return false;
+const props=db.properties.filter(p=>p.agent&&p.agent===c.name);
+if(!props.length)return false;
+if(!c.role||c.role==='非公司人員')c.role='業務';
+if(!c.store)c.store=props[0].store||'吉安和平';
+let changed=false;
+props.forEach(p=>{if(p.agentLineId!==c.id){p.agentLineId=c.id;changed=true}});
+return true}
 async function aiReply(text,sender){
 const key=db.settings.geminiKey;if(!key)return null;
 const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).slice(0,60).map(p=>{
@@ -164,7 +173,7 @@ const type=src.groupId?'group':src.roomId?'room':'user';
 const old=db.lineContacts.find(c=>c.id===id);
 if(old){old.type=type;old.lastSeenAt=new Date().toISOString()}else db.lineContacts.unshift({id,type,firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()});
 const _c=db.lineContacts.find(c=>c.id===id);
-if(_c&&!_c.name&&src.userId&&db.settings.lineToken){try{const _r=await fetch('https://api.line.me/v2/bot/profile/'+src.userId,{headers:{Authorization:'Bearer '+db.settings.lineToken}});if(_r.ok){const _d=await _r.json();if(_d.displayName)_c.name=_d.displayName}}catch(e){}}
+if(_c&&!_c.name&&src.userId&&db.settings.lineToken){try{const _r=await fetch('https://api.line.me/v2/bot/profile/'+src.userId,{headers:{Authorization:'Bearer '+db.settings.lineToken}});if(_r.ok){const _d=await _r.json();if(_d.displayName){_c.name=_d.displayName;autoMatchContact(_c)}}}catch(e){}}
 save();
 const text=(ev.message&&ev.message.text||'').trim();
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
@@ -546,6 +555,9 @@ if(b.secretaryId!==undefined)db.settings.secretaryId=b.secretaryId;
 if(b.overdueHours)db.settings.overdueHours=Number(b.overdueHours);
 if(b.geminiKey!==undefined&&b.geminiKey!=='')db.settings.geminiKey=b.geminiKey;
 save();return send(res,200,{ok:true});}
+if(p==='/api/line-auto-match'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
+let matched=0;(db.lineContacts||[]).forEach(c=>{if(autoMatchContact(c))matched++});save();
+return send(res,200,{ok:true,matched,total:(db.lineContacts||[]).length})}
 if(p==='/api/line-contacts'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
 return send(res,200,{contacts:db.lineContacts||[],webhookUrl:'/line/webhook',secretSet:!!db.settings.lineSecret});}
 if(p==='/api/line-unbind-secretary'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
