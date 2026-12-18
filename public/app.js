@@ -12,7 +12,7 @@ async function borrowPage(code){
   app.innerHTML=`<div class="card"><h2>${esc(p.code)}</h2>
   <p>地址：${esc(p.address)}<br>承辦人：${esc(p.agent)}</p>
   <button class="ghost" id="mapBtn">🗺️ 開地圖導航</button>
-  <p>鑰匙：<span class="badge ${p.keyBorrowed?'out':p.keyInStore?'ok':'over'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'已借出':p.keyInStore?'在店內，可以借出':'未在店內，洽承辦'}</span></p>
+  ${p.borrower?`<p style="color:#dc2626;font-weight:900;font-size:19px">🔑 已借出：${esc(p.borrower.name)}（${esc(p.borrower.store)}）${esc(p.borrower.phone)}</p>`:''}<p>鑰匙：<span class="badge ${p.keyBorrowed?'out':p.keyInStore?'ok':'over'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'已借出':p.keyInStore?'在店內，可以借出':'未在店內，洽承辦'}</span></p>
   <p>產調：<span class="badge ${p.docBorrowed?'out':p.docPrinted?'ok':'over'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'已借出':p.docPrinted?'已列印，在店內':'未列印，不能外借'}</span></p>
   ${down?'<p>此物件已下架，請洽承辦人。</p>':expired?`<p>此物件委託已過期，請洽詢秘書或承辦。想外借請填資料，一鍵通知承辦。</p>
   <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
@@ -23,6 +23,7 @@ async function borrowPage(code){
   <p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>
   <div class="pickrow"><button type="button" id="pickKey" class="${(p.keyBorrowed||!p.keyInStore)?'ghost':''}" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}>借鑰匙${p.keyBorrowed?'（已借出）':!p.keyInStore?'（未在店內，洽承辦）':' ✓'}</button>
   <button type="button" id="pickDoc" class="ghost" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}>借產調${p.docBorrowed?'（已借出）':!p.docPrinted?'（未列印，不能外借）':''}</button></div>
+  ${p.keyBorrowed?'<button id="transferBtn" style="background:#f97316;font-size:22px;width:100%;margin:10px 0">🤝 現場交接給我</button>':''}
   <button id="borrowBtn" style="background:linear-gradient(180deg,#ff7043,#d84315);font-size:24px;width:100%;margin:14px 0">🔑 確認借出</button>
   ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?`<label>帶看回饋（可不選）</label><select id="feedback"><option value="">不填</option><option>買方有興趣</option><option>買方考慮中</option><option>買方會出價</option><option>買方沒興趣</option><option>價格太高</option><option>格局不合</option></select><button id="returnBtn" style="background:linear-gradient(180deg,#00acc1,#006064);width:100%;margin:10px 0;font-size:22px">↩️ 申請歸還</button>`:''}
   <p id="msg"></p><button class="ghost" onclick="location.href='/'">🏠 返回首頁</button>`}</div>`;
@@ -58,6 +59,8 @@ async function borrowPage(code){
     app.innerHTML='<div class="card" style="text-align:center"><img src="/cheer.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🎉 祝你成交</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="location.href=&quot;/counter&quot;">完成</button></div>';window.scrollTo(0,0)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
+  const tb=document.getElementById('transferBtn');
+  if(tb)tb.onclick=async()=>{try{await post('/api/transfer',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value});alert('交接完成，鑰匙現在在你身上');location.href='/counter'}catch(e){alert(e.message)}};
   const rb=document.getElementById('returnBtn');
   if(rb)rb.onclick=async()=>{try{await post('/api/return-request',{code,feedback:(document.getElementById('feedback')||{}).value||''});
     app.innerHTML='<div class="card" style="text-align:center;background:linear-gradient(160deg,#e0f7fa,#b2ebf2 55%,#80deea);border:3px solid #00838f"><img src="/thanks.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#006064;margin:12px 0 4px">🙏 謝謝帶看</p><p style="font-size:32px;font-weight:900;color:#00838f;margin:0 0 8px">收斡不斷！</p><p style="font-size:20px;font-weight:800;color:#004d40">↩️ 已申請歸還，請交給店內人員確認。</p><button style="background:linear-gradient(180deg,#00acc1,#006064)" onclick="location.href=&quot;/counter&quot;">完成</button></div>';window.scrollTo(0,0)}
