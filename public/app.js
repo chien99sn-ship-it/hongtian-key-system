@@ -278,6 +278,7 @@ function showTab(t,elOverride){
     <p style="font-size:20px;font-weight:800">目前秘書：${s.settings.secretaryId?esc(((s.contacts||[]).find(c=>c.id===s.settings.secretaryId)||{}).name||'已綁定（未標姓名）'):'未設定'}</p>
     <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
     ${s.settings.secretaryId?'<button class="danger" onclick="unbindSecretary()">解綁秘書</button>':'<p>目前未綁定秘書。</p>'}
+    <label>Gemini AI 金鑰（LINE 智能回覆用，填入後儲存不會顯示）</label><input id="geminiKey" type="password" placeholder="貼上 Gemini API key">
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
@@ -565,7 +566,7 @@ async function loadUsers(){try{const d=await api('/api/users');const el=document
 el.innerHTML=d.users.length?d.users.map(u=>`<p><b>${esc(u.name)}</b>（${u.role==='admin'?'管理員':'店內人員'}）<button class="danger small" onclick="deleteUser('${esc(u.name)}')">刪除</button></p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
 async function saveUser(){try{await post('/api/user-save',{name:document.getElementById('u_name').value.trim(),pin:document.getElementById('u_pin').value,role:document.getElementById('u_role').value});alert('帳號已儲存');loadUsers()}catch(e){alert(e.message)}}
 async function deleteUser(name){if(!confirm('確定刪除帳號 '+name+'？'))return;try{await post('/api/user-delete',{name});loadUsers()}catch(e){alert(e.message)}}
-async function saveSettings(){try{await post('/api/settings',{lineToken:lineToken.value,lineSecret:lineSecret.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value});await refreshTab('settings')}catch(e){alert(e.message)}}
+async function saveSettings(){try{await post('/api/settings',{lineToken:lineToken.value,lineSecret:lineSecret.value,secretaryId:secretaryId.value,overdueHours:overdueHours.value,geminiKey:document.getElementById('geminiKey').value});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
 
 // ---------- labels ----------
