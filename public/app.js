@@ -112,6 +112,8 @@ async function homeInner(){
     <button data-page="pending" onclick="goPage('pending')">待確認歸還</button>
     <button data-page="ranking" onclick="goPage('ranking')">🏆 本週排行榜</button>
     <button data-page="records" onclick="goPage('records')">借還紀錄</button>
+    <button data-page="duty" onclick="goPage('duty')">🗓️ 值班班表</button>
+    <button data-page="needs" onclick="goPage('needs')">🆕 客人需求</button>
     ${role==='admin'?'<button data-page=\"manage\" onclick="goPage(\'manage\')">物件管理</button><button data-page=\"settings\" onclick="goPage(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" style="flex:0 0 auto;padding:10px 16px;font-size:15px" onclick="logout()">登出</button>
   </div>
@@ -121,7 +123,9 @@ async function homeInner(){
   <div class="page" data-page="ranking" style="display:none"><div id="tab-ranking"></div></div>
   <div class="page" data-page="records" style="display:none"><h2 style="margin:16px 4px 8px">借還紀錄</h2><div id="tab-records"></div></div>
   ${role==='admin'?'<div class="page" data-page="manage" style="display:none"><h2 style="margin:16px 4px 8px">物件管理／匯入</h2><div id="tab-manage"></div></div><div class="page" data-page="settings" style="display:none"><h2 style="margin:16px 4px 8px">LINE 設定</h2><div id="tab-settings"></div></div>':''}
-  <div class="page" data-page="reviews" style="display:none"><h2 style="margin:16px 4px 8px">待審核</h2><div id="tab-reviews"></div></div>
+  <div class="page" data-page="duty" style="display:none"><div class="card"><h3>🗓️ 值班班表（未來14天）</h3><p><b>自動輪替：</b>勾選值班業務，系統自動排未來30天</p><p>${(s.contacts||[]).filter(c=>['業務','主管'].includes(c.role)).map(c=>`<label style="display:inline-block;margin:4px"><input type="checkbox" class="dutyPick" value="${esc(c.id)}"> ${esc(c.name||c.id)}</label>`).join('')}</p><button onclick="dutyAuto()" style="width:100%;font-size:20px">⚡ 自動排未來30天</button><p>客人留電話或需求，自動推播給當天值班業務；沒排班改通知主管。</p>${Array.from({length:14},(_,i)=>{const d=new Date(Date.now()+i*86400e3);const ds=d.toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});const wk='日一二三四五六'[d.getDay()];return `<p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:18px">${ds.slice(5)}（${wk}）</b><select onchange="setDuty('${ds}',this.value)" style="flex:1;min-width:160px"><option value="">未排班</option>${(s.contacts||[]).filter(c=>['業務','主管','秘書'].includes(c.role)).map(c=>`<option value="${esc(c.id)}"${(s.duty||{})[ds]===c.id?' selected':''}>${esc(c.name||c.id)}${c.store?'（'+esc(c.store)+'）':''}</option>`).join('')}</select></p>`}).join('')}</div></div>
+<div class="page" data-page="needs" style="display:none"><div class="card"><h3>🆕 客人需求（訂閱新物件：${s.subscribers||0} 人）</h3><h4>💬 客人對話紀錄</h4>${(s.guestChats||[]).slice(0,30).map(n=>`<p><b>${esc(n.name)}</b>：${esc(n.text)}<br><small>${new Date(n.at).toLocaleString('zh-TW')}</small></p>`).join('')||'<p>尚無紀錄。</p>'}<h4>需求清單</h4>${(s.guestNeeds||[]).map(n=>`<p style="${n.done?'opacity:.5':''}"><b>${esc(n.name)}</b> ${n.phone?'<a href="tel:'+esc(n.phone)+'">'+esc(n.phone)+'</a>':''}<br>${esc(n.text)}<br><small>${new Date(n.at).toLocaleString('zh-TW')}</small> ${n.done?'✅ 已處理':`<button class="ghost" onclick="needDone('${n.id}')">標記已處理</button>`}</p>`).join('')||'<p>尚無客人需求。</p>'}</div></div>
+<div class="page" data-page="reviews" style="display:none"><h2 style="margin:16px 4px 8px">待審核</h2><div id="tab-reviews"></div></div>
   <button onclick="window._page='home';home();window.scrollTo(0,0)" style="position:fixed;right:16px;bottom:20px;z-index:99;width:auto;padding:14px 20px;border-radius:999px;font-size:18px;box-shadow:0 4px 16px rgba(0,0,0,.25)">🏠 返回首頁</button>`;
   const _rank=p=>{const od=r=>r&&r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3;
 if(od(p.keyRecord)||od(p.docRecord))return 0;
@@ -269,7 +273,7 @@ function showTab(t,elOverride){
     el.innerHTML=`<div class="tabs no-print" style="margin-bottom:12px">
 <button data-sub="contacts" onclick="goSub('contacts')">👥 綁定名單</button>
 <button data-sub="push" onclick="goSub('push')">⚙️ 推播與金鑰</button>
-<button data-sub="duty" onclick="goSub('duty')">🗓️ 值班班表</button><button data-sub="needs" onclick="goSub('needs')">🆕 客人需求</button><button data-sub="audit" onclick="goSub('audit')">📜 處理紀錄</button></div>
+<button data-sub="audit" onclick="goSub('audit')">📜 處理紀錄</button></div>
 <div class="subpage" data-sub="push" style="display:none"><div class="card"><h3>LINE 通知設定</h3>
     <p>目前狀態：${s.settings.lineConnected?'已填入 Token':'尚未連結'}</p>
     <label>Channel access token</label><input id="lineToken" type="password" placeholder="填入後儲存（不會顯示）">
@@ -288,9 +292,7 @@ function showTab(t,elOverride){
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
     <p>借出、確認歸還、逾時、委託到期只通知該物件承辦人，不通知秘書（主管借出不通知；承辦未綁 LINE 時改通知主管；申請歸還不通知，由店內人員在後台確認）。</p></div>
-    </div></div><div class="subpage" data-sub="duty" style="display:none"><div class="card"><h3>🗓️ 值班班表（未來14天）</h3><p><b>自動輪替：</b>勾選值班業務，系統自動排未來30天</p><p>${(s.contacts||[]).filter(c=>['業務','主管'].includes(c.role)).map(c=>`<label style="display:inline-block;margin:4px"><input type="checkbox" class="dutyPick" value="${esc(c.id)}"> ${esc(c.name||c.id)}</label>`).join('')}</p><button onclick="dutyAuto()" style="width:100%;font-size:20px">⚡ 自動排未來30天</button><p>客人留電話或需求，自動推播給當天值班業務；沒排班改通知主管。</p>${Array.from({length:14},(_,i)=>{const d=new Date(Date.now()+i*86400e3);const ds=d.toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});const wk='日一二三四五六'[d.getDay()];return `<p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:18px">${ds.slice(5)}（${wk}）</b><select onchange="setDuty('${ds}',this.value)" style="flex:1;min-width:160px"><option value="">未排班</option>${(s.contacts||[]).filter(c=>['業務','主管','秘書'].includes(c.role)).map(c=>`<option value="${esc(c.id)}"${(s.duty||{})[ds]===c.id?' selected':''}>${esc(c.name||c.id)}${c.store?'（'+esc(c.store)+'）':''}</option>`).join('')}</select></p>`}).join('')}</div></div>
-<div class="subpage" data-sub="needs" style="display:none"><div class="card"><h3>🆕 客人需求（訂閱新物件：${s.subscribers||0} 人）</h3><h4>💬 客人對話紀錄</h4>${(s.guestChats||[]).slice(0,30).map(n=>`<p><b>${esc(n.name)}</b>：${esc(n.text)}<br><small>${new Date(n.at).toLocaleString('zh-TW')}</small></p>`).join('')||'<p>尚無紀錄。</p>'}<h4>需求清單</h4>${(s.guestNeeds||[]).map(n=>`<p style="${n.done?'opacity:.5':''}"><b>${esc(n.name)}</b> ${n.phone?'<a href="tel:'+esc(n.phone)+'">'+esc(n.phone)+'</a>':''}<br>${esc(n.text)}<br><small>${new Date(n.at).toLocaleString('zh-TW')}</small> ${n.done?'✅ 已處理':`<button class="ghost" onclick="needDone('${n.id}')">標記已處理</button>`}</p>`).join('')||'<p>尚無客人需求。</p>'}</div></div>
-<div class="subpage" data-sub="audit" style="display:none"><div class="card"><h3>🤖 AI 回覆審核</h3>${(s.audit||[]).filter(x=>x.by==='AI').map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.action)}</b>　${esc(x.detail)}</p>`).join('')||'<p>尚無 AI 回覆紀錄。</p>'}</div><div class="card"><h3>處理紀錄</h3>
+    </div></div><div class="subpage" data-sub="audit" style="display:none"><div class="card"><h3>🤖 AI 回覆審核</h3>${(s.audit||[]).filter(x=>x.by==='AI').map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.action)}</b>　${esc(x.detail)}</p>`).join('')||'<p>尚無 AI 回覆紀錄。</p>'}</div><div class="card"><h3>處理紀錄</h3>
     ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div></div>`;
     loadLineContacts();goSub('contacts');
   }
