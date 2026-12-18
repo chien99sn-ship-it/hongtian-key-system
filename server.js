@@ -597,7 +597,7 @@ if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))
 if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
 const i=db.properties.findIndex(x=>x.code===b.code);
 const old=i>=0?db.properties[i]:null;
-const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),layout:b.layout!==undefined?b.layout:(old?old.layout||'':''),feature:b.feature!==undefined?b.feature:(old?old.feature||'':''),buildPing:b.buildPing!==undefined?b.buildPing:(old?old.buildPing||'':''),landPing:b.landPing!==undefined?b.landPing:(old?old.landPing||'':''),landCounty:b.landCounty!==undefined?b.landCounty:(old?old.landCounty||'':''),landTown:b.landTown!==undefined?b.landTown:(old?old.landTown||'':''),landSection:b.landSection!==undefined?b.landSection:(old?old.landSection||'':''),landNo:b.landNo!==undefined?b.landNo:(old?old.landNo||'':''),store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
+const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),layout:b.layout!==undefined?b.layout:(old?old.layout||'':''),feature:b.feature!==undefined?b.feature:(old?old.feature||'':''),warning:b.warning!==undefined?b.warning:(old?old.warning||'':''),buildPing:b.buildPing!==undefined?b.buildPing:(old?old.buildPing||'':''),landPing:b.landPing!==undefined?b.landPing:(old?old.landPing||'':''),landCounty:b.landCounty!==undefined?b.landCounty:(old?old.landCounty||'':''),landTown:b.landTown!==undefined?b.landTown:(old?old.landTown||'':''),landSection:b.landSection!==undefined?b.landSection:(old?old.landSection||'':''),landNo:b.landNo!==undefined?b.landNo:(old?old.landNo||'':''),store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
 price:b.price!==undefined?(b.price&&!/萬$|元$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false),keyCount:b.keyCount!==undefined?Number(b.keyCount)||1:(old?old.keyCount||1:1),keyLost:old?!!old.keyLost:false,reservations:old?old.reservations||[]:[],docDate:b.docDate!==undefined?b.docDate:(old?old.docDate||'':''),keyReturned:old?!!old.keyReturned:false};
@@ -609,6 +609,14 @@ if(old&&old.price&&prop.price&&parseFloat(prop.price)<parseFloat(old.price))prop
 if(old&&old.status!==prop.status)audit(req,'改狀態',prop.code+' '+prop.address+'：'+old.status+' → '+prop.status);
 if(old&&old.agent!==prop.agent)audit(req,'改承辦人',prop.code+' '+prop.address+'：'+(old.agent||'')+' → '+(prop.agent||''));
 save();
+if(!old&&db.settings.geminiKey){(async()=>{try{
+const prompt='你是房仲助理。檢查這筆新開發物件資料有沒有需要特別注意的事項：兇殺、非自然死亡、凶宅、漏水、違建、產權糾紛、查封、抵押異常、坪數異常（建坪地坪為0或不合理）。請用 Google 搜尋查這個地址的公開資訊：凶宅、兇殺、非自然死亡、法拍、漏水糾紛、實價行情異常。只能根據搜尋結果和以下資料判斷，不要編造，查不到就說無。資料：'+JSON.stringify({code:prop.code,address:prop.address,type:prop.type,price:prop.price,buildPing:prop.buildPing,landPing:prop.landPing,layout:prop.layout,feature:prop.feature,warning:prop.warning,note:prop.note})+'。有注意事項就簡短列出，沒有就只回「無」。';
+for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash']){
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}]})});
+const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
+if(out){if(out!=='無'&&!out.startsWith('無')){const saved=db.properties.find(x=>x.code===prop.code);if(saved){saved.warning=(saved.warning?saved.warning+'；':'')+out.slice(0,200);save();
+const c=(db.lineContacts||[]).find(x=>x.name===prop.agent);if(c)await pushOne('⚠️ 新物件特別注意\n'+prop.code+' '+prop.address+'\n'+out.slice(0,300),c.id);}}break}}
+}catch(e){}})()}
 const dup=db.properties.find(x=>x.code!==prop.code&&x.address.trim()===prop.address.trim()&&!['已成交','委託結束','屋主不賣'].includes(x.status));
 if(dup)linePush(`⚠️ 地址重複提醒\n地址：${prop.address}\n新物件：${prop.code}（承辦 ${prop.agent||''}）\n舊物件：${dup.code}（承辦 ${dup.agent||''}）\n同地址但委託編號不同，請秘書確認是否需要更新編號或承辦人。`,null);
 if(['已成交','委託結束'].includes(prop.status)&&(!old||old.status!==prop.status)&&!prop.keyReturned){
@@ -688,7 +696,7 @@ return send(res,ok?200:502,ok?{ok:true}:{error:db.settings.lineLastError||'推�
 if(p==='/api/property-doc'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop||!b.image||!b.kind)return send(res,400,{error:'缺物件或檔案'});const m=String(b.image).match(/^data:([^;]+);base64,(.+)$/);if(!m)return send(res,400,{error:'檔案格式不支援'});const ext=m[1].includes('pdf')?'pdf':'png';const dir=path.join(DATA_DIR,'docs');fs.mkdirSync(dir,{recursive:true});const fn=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));prop.docs=prop.docs||{};prop.docs[b.kind]='https://hongtian-key-system.fly.dev/docs/'+fn;
 let converted='';
 if(b.kind==='謄本'&&db.settings.geminiKey&&m[1].startsWith('image/')){
-try{const prompt='這是台灣土地或建物謄本圖片。請找出面積（平方公尺），換算成坪（1坪=3.30579平方公尺，四捨五入到小數2位）。只回覆 JSON：{"type":"土地或建物","sqm":數字,"ping":數字}，找不到面積回 {"type":"","sqm":0,"ping":0}';
+try{const prompt='這是台灣土地或建物謄本圖片。請找出面積（平方公尺），換算成坪（平方公尺乘以0.3025等於坪，四捨五入到小數2位）。只回覆 JSON：{"type":"土地或建物","sqm":數字,"ping":數字}，找不到面積回 {"type":"","sqm":0,"ping":0}';
 for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash']){
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:m[1],data:m[2]}}]}]})});
 const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('');
