@@ -106,6 +106,7 @@ async function homeInner(){
   return `<div class="card"><h3>📋 今日彙總</h3><p style="font-size:20px;font-weight:800">今天借出 ${tb.length} 件・還沒還 ${out.length} 件・待確認歸還 ${pending.length} 件・逾時 ${overdue.length} 件${role==='admin'?'・委託 7 天內到期 '+expiring.length+' 件':''}</p></div>`})()}
   <div class="tabs no-print" style="position:sticky;top:0;z-index:20">
     <button onclick="jumpTo('sec-cabinet')">鑰匙櫃</button>
+    <button onclick="window.open('https://property-photo-desk-xm.mufan42.chatgpt.site','_blank')">📸 物件拍攝登記</button>
     <button onclick="jumpTo('sec-outlist')">🔑 在誰身上</button>
     <button onclick="jumpTo('sec-pending')">待確認歸還</button>
     <button onclick="jumpTo('sec-ranking')">🏆 本週排行榜</button>
