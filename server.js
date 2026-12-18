@@ -245,9 +245,9 @@ else if(/(公司在哪|你們在哪|地址在哪|店在哪|怎麼去|電話|傳�
 let ans='';
 if(/傳真/.test(text))ans='📠 傳真\n吉安和平店：03-8465333\n重劃和平店：03-8572777\n也可以直接把文件拍照傳到這裡，我們馬上處理。';
 else if(/店長/.test(text))ans='👤 店東\n弘天團隊店東：唐嘉萍\n吉安和平店、重劃和平店皆由唐嘉萍店東帶領，買賣房屋歡迎來電 03-8460888。';
-else if(/電話/.test(text))ans='永慶不動產｜弘天團隊\n\n【吉安和平店】\n電話：03-8460888\n傳真：03-8465333\n地址：花蓮縣吉安鄉和平路一段6號\n導航：https://www.google.com/maps/search/'+encodeURIComponent('永慶不動產花蓮吉安和平加盟店')+'\n\n【重劃和平店】\n電話：03-8576777\n傳真：03-8572777\n地址：花蓮縣吉安鄉和平路一段12號\n導航：https://www.google.com/maps/search/'+encodeURIComponent('永慶不動產花蓮重劃和平加盟店');
+else if(/電話/.test(text))ans='永慶不動產｜弘天團隊\n\n【吉安和平店】\n電話：03-8460888\n傳真：03-8465333\n地址：花蓮縣吉安鄉和平路一段6號\n導航：https://www.google.com/maps/search/'+encodeURIComponent('弘天不動產 永慶吉安和平店')+'\n\n【重劃和平店】\n電話：03-8576777\n傳真：03-8572777\n地址：花蓮縣吉安鄉和平路一段12號\n導航：https://www.google.com/maps/search/'+encodeURIComponent('弘威不動產 永慶重劃和平店');
 else if(/營業時間|幾點/.test(text))ans='🕘 營業時間\n每天 09:00–21:00，全年無休。\n地址：花蓮縣吉安鄉和平路一段6號\n電話：03-8460888';
-else ans='永慶不動產｜弘天團隊\n\n【吉安和平店】\n地址：花蓮縣吉安鄉和平路一段6號\n電話：03-8460888\n導航：https://www.google.com/maps/search/'+encodeURIComponent('永慶不動產花蓮吉安和平加盟店')+'\n\n【重劃和平店】\n地址：花蓮縣吉安鄉和平路一段12號\n電話：03-8576777\n導航：https://www.google.com/maps/search/'+encodeURIComponent('永慶不動產花蓮重劃和平加盟店');
+else ans='永慶不動產｜弘天團隊\n\n【吉安和平店】\n地址：花蓮縣吉安鄉和平路一段6號\n電話：03-8460888\n導航：https://www.google.com/maps/search/'+encodeURIComponent('弘天不動產 永慶吉安和平店')+'\n\n【重劃和平店】\n地址：花蓮縣吉安鄉和平路一段12號\n電話：03-8576777\n導航：https://www.google.com/maps/search/'+encodeURIComponent('弘威不動產 永慶重劃和平店');
 await lineReply(ev.replyToken,ans);}
 else if(/(房貸|貸款|頭期款|自備款|仲介費|服務費|費用多少|稅|實價|估價|斡旋|簽約|交屋|委託|賣房流程|買房流程|看屋|帶看|租屋|出租|抽獎|十週年|學區|停車)/.test(text)&&!isInternal){
 let ans='';
@@ -273,7 +273,7 @@ const menuReply={
 '賣房子':'🏷️ 賣房免費評估\n請打字留下：\n1️⃣ 物件地址\n2️⃣ 類型（透天／華廈／土地）\n3️⃣ 聯絡電話\n專人會盡快與你聯絡評估。',
 '預約賞屋':'📅 預約賞屋\n請打字留下：\n1️⃣ 想看的物件（地址或截圖）\n2️⃣ 方便的時間\n3️⃣ 聯絡電話\n我們會盡快確認帶看時間。',
 '影音賞屋':'🎬 影音賞屋\n弘天團隊物件影音陸續上架中，想看哪一間直接打字告訴我們，傳影片給你。',
-'聯絡我們':'📞 聯絡我們\n永慶不動產花蓮吉安和平加盟店／重劃和平加盟店\n弘天團隊\n地址：花蓮縣吉安鄉和平路一段6號\n電話：03-8460888'};
+'聯絡我們':'📞 聯絡我們\n弘天不動產 永慶吉安和平店／重劃和平加盟店\n弘天團隊\n地址：花蓮縣吉安鄉和平路一段6號\n電話：03-8460888'};
 await lineReply(ev.replyToken,menuReply[text]);}
 else if(/^(物件拍攝登記|拍攝登記|物件登記|登記|影音登記)$/.test(text)){
 await lineReply(ev.replyToken,'📸 弘天影音組｜物件拍攝登記\nhttps://property-photo-desk-xm.mufan42.chatgpt.site\n點連結填寫登記即可。');}
