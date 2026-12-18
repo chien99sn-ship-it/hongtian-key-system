@@ -39,6 +39,7 @@ return out||null}catch(e){return null}}
 async function lineReplyImage(replyToken,url,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
 const msgs=[{type:'image',originalContentUrl:url,previewImageUrl:url}];if(text)msgs.push({type:'text',text});
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:msgs})})}catch(e){console.error('LINE reply image failed',e.message)}}
+async function pushOneImage(to,url){const token=db.settings.lineToken;if(!token||!to)return;try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});db.settings.lineCount=(db.settings.lineCount||0)+1;save()}catch(e){}}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text}]})})}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');return sessions.get(t)||null}
@@ -277,7 +278,7 @@ const kind=/謄本/.test(text)?'謄本':/地籍圖/.test(text)?'地籍圖':/成�
 const q=text.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約|查詢|查|\s/g,'');
 const matches=db.properties.filter(x=>x.code===q||(x.address&&x.address.replace(/\s/g,'').includes(q))||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
 if(!q||matches.length!==1)await lineReply(ev.replyToken,matches.length>1?'符合多筆，請打完整一點（含樓層/戶別）：\n'+matches.slice(0,5).map(p=>p.code+' '+p.address).join('\n'):'查'+kind+'打路段門牌就好，例如：\n東里一街192 謄本\n東里一街192號3樓之1 謄本\n吉安段123-4 地籍圖');
-else{const p=matches[0];const url=(p.docs||{})[kind];
+else{const p=matches[0];let url=(p.docs||{})[kind];if(Array.isArray(url)){for(const u of url)await pushOneImage(id,u);await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+' '+kind+' 共 '+url.length+' 張，已傳送。');url=null}
 if(url&&!url.endsWith('.pdf'))await lineReplyImage(ev.replyToken,url,'📄 '+p.code+' '+p.address+' '+kind);
 else if(url)await lineReply(ev.replyToken,p.code+' '+p.address+' 的'+kind+'是 PDF，LINE 沒辦法直接傳 PDF 檔案，請到後台改上傳 JPG 圖檔。');
 else await lineReply(ev.replyToken,p.code+' '+p.address+' 尚未上傳'+kind+'，請到後台物件卡片上傳 JPG 圖檔。');}}}
@@ -709,7 +710,7 @@ const testTo=db.settings.secretaryId||((db.lineContacts||[]).find(c=>c.role==='�
 if(!testTo)return send(res,400,{error:'尚未綁定主管或業務，無法測試推播'});
 const ok=await pushOne('LINE 通知測試成功',testTo);
 return send(res,ok?200:502,ok?{ok:true}:{error:db.settings.lineLastError||'推播失敗'});}
-if(p==='/api/property-doc'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop||!b.image||!b.kind)return send(res,400,{error:'缺物件或檔案'});if(!['謄本','地籍圖','建物成果圖','國有承租租約'].includes(b.kind))return send(res,400,{error:'檔案種類不正確'});const m=String(b.image).match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!m)return send(res,400,{error:'請上傳 JPG 或 PNG 圖檔，LINE 才能直接傳圖給業務'});const ext=m[1]==='jpeg'?'jpg':'png';const dir=path.join(path.dirname(DB),'docs');fs.mkdirSync(dir,{recursive:true});const fn=crypto.randomBytes(16).toString('hex')+'.'+ext;fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));prop.docs=prop.docs||{};prop.docs[b.kind]='https://hongtian-key-system.fly.dev/docs/'+fn;
+if(p==='/api/property-doc'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop||!b.image||!b.kind)return send(res,400,{error:'缺物件或檔案'});if(!['謄本','地籍圖','建物成果圖','國有承租租約'].includes(b.kind))return send(res,400,{error:'檔案種類不正確'});const m=String(b.image).match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!m)return send(res,400,{error:'請上傳 JPG 或 PNG 圖檔，LINE 才能直接傳圖給業務'});const ext=m[1]==='jpeg'?'jpg':'png';const dir=path.join(path.dirname(DB),'docs');fs.mkdirSync(dir,{recursive:true});const fn=crypto.randomBytes(16).toString('hex')+'.'+ext;fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));prop.docs=prop.docs||{};const _u='https://hongtian-key-system.fly.dev/docs/'+fn;prop.docs[b.kind]=Array.isArray(prop.docs[b.kind])?[...prop.docs[b.kind],_u]:prop.docs[b.kind]?[prop.docs[b.kind],_u]:[_u];
 let converted='';
 if(b.kind==='謄本'&&db.settings.geminiKey){
 try{const prompt='這是台灣土地或建物謄本圖片。請找出面積（平方公尺），換算成坪（平方公尺乘以0.3025等於坪，四捨五入到小數2位）。只回覆 JSON：{"type":"土地或建物","sqm":數字,"ping":數字}，找不到面積回 {"type":"","sqm":0,"ping":0}';
