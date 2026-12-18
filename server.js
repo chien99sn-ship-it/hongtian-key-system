@@ -290,7 +290,7 @@ const matches=q?db.properties.filter(x=>x.code===q||(x.address&&x.address.includ
 if(!matches.length)await lineReply(ev.replyToken,'查無物件。打「比價」比全部，或「比價 東里一街192」。');
 else{await lineReply(ev.replyToken,'🔎 正在比對 '+matches.length+' 件，查好推播給你。');
 (async()=>{for(const p of matches.slice(0,10)){try{
-const prompt='請用 Google 搜尋花蓮房仲網站（591、永慶、住商、台灣房屋、信義）找同一物件或同路段同類型物件的開價。地址：'+p.address+'，類型：'+(p.type||'')+'，建坪：'+(p.buildPing||'')+'，地坪：'+(p.landPing||'')+'，格局：'+(p.layout||'')+'，我們開價：'+p.price+'。只能根據搜尋結果，不要編造。格式：\n🏠 '+p.address+' 我們 '+p.price+'\n其他開價：（品牌+價格，查不到寫查無）\n結論：（比我們低/差不多/比我們高/查無）';
+const prompt='請用 Google 搜尋花蓮房仲網站（591、永慶、住商、台灣房屋、信義）找同一物件或同路段同類型物件的開價。地址：'+p.address+'，類型：'+(p.type||'')+'，建坪：'+(p.buildPing||'')+'，地坪：'+(p.landPing||'')+'，格局：'+(p.layout||'')+'，土地：'+(p.landCounty||'')+(p.landTown||'')+(p.landSection||'')+(p.landNo||'')+'，我們開價：'+p.price+'。土地/建地/農地只比同地段、同地坪（坪數相同或接近）的地，坪數差很多不要比；列出對方地段、地坪、總價、每坪單價，我們每坪單價=總價÷地坪。找不到同地段同坪數就寫查無相同條件，不要拿別地段湊。只能根據搜尋結果，不要編造。格式：\n🏠 '+p.address+' 我們 '+p.price+'\n其他開價：（品牌+價格，查不到寫查無）\n結論：（比我們低/差不多/比我們高/查無）';
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:400}})});
 const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
 await pushOne('💰 比價結果\n'+(out||p.address+' 查無其他開價').slice(0,900),id);
