@@ -702,7 +702,7 @@ render('');
 document.getElementById('cq').oninput=e=>render(e.target.value.trim());
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 document.getElementById('voiceBtn').onclick=()=>{if(!SR){alert('這個瀏覽器不支援語音，請打字搜尋');return}
-const r=new SR();r.lang='zh-TW';r.onresult=e=>{const t=e.results[0][0].transcript.replace(/[，。\s]/g,'');document.getElementById('cq').value=t;render(t)};r.start()};}
+const r=new SR();r.lang='zh-TW';document.getElementById('voiceBtn').textContent='🎤 正在聽…請說地址';r.onerror=e=>{alert('語音錯誤：'+e.error);document.getElementById('voiceBtn').textContent='🎤 點一下說地址'};r.onend=()=>{document.getElementById('voiceBtn').textContent='🎤 點一下說地址'};r.onresult=e=>{const t=e.results[0][0].transcript.replace(/[，。\s]/g,'');document.getElementById('cq').value=t;render(t)};r.start()};}
 
 
 async function home(keep){try{await homeInner(keep)}catch(e){app.innerHTML='<div class="card"><h3>載入出錯</h3><p>'+esc(e.message||e)+'</p><button onclick="location.reload()">重新整理</button></div>'}}
