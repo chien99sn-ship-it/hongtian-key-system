@@ -684,4 +684,4 @@ if(path.startsWith('/borrow/'))borrowPage(decodeURIComponent(path.slice(8)));
 else if(path==='/labels')labelsPage();
 else home();
 
-async function home(){try{await homeInner()}catch(e){localStorage.removeItem('token');localStorage.removeItem('role');token='';role='';try{await homeInner()}catch(e2){app.innerHTML='<div class="card">載入失敗，請重新整理頁面。</div>'}}}
+async function home(){try{await homeInner()}catch(e){app.innerHTML='<div class="card"><h3>載入出錯</h3><p>'+esc(e.message||e)+'</p><button onclick="location.reload()">重新整理</button></div>'}}
