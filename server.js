@@ -349,7 +349,7 @@ else if(/租屋|出租/.test(text))ans='🏘️ 租屋服務\n為了減少來回
 else if(/學區|停車/.test(text))ans='🎒 學區／停車諮詢\n告訴我們你在意的學校或停車需求，我們配對符合的物件給你。';
 else ans='📅 預約看屋\n請一次留下：1️⃣姓名 2️⃣電話 3️⃣想看的物件 4️⃣方便日期時間\n我們盡快確認帶看。';
 await lineReply(ev.replyToken,ans);}
-else if(/^(最新物件|買房諮詢|賣房評估|預約賞屋|影音賞屋|影片|看影片|聯絡我們|找房子|賣房子|我想買房諮詢.*|我想賣房評估.*|我想賣房估價.*|我想預約賞屋.*)$/.test(text)){
+else if(/^(最新物件|買房諮詢|賣房評估|預約賞屋|影音賞屋|影片|看影片|聯絡我們|找房子|賣房子|我想買房諮詢.*|我想賣房評估.*|我想賣房估價.*|我想預約賞屋.*|.*聯絡我們.*|.*吉安和平店.*)$/.test(text)){
 const menuReply={'影片':'🎬 弘天團隊物件影片\n最新 Reels 都在這裡：\nhttps://www.facebook.com/share/r/1CapNbxCn2/','看影片':'🎬 弘天團隊物件影片\n最新 Reels 都在這裡：\nhttps://www.facebook.com/share/r/1CapNbxCn2/',
 '最新物件':'🏠 弘天團隊最新物件\nhttps://shop.yungching.com.tw/038460888/list\n點連結看全部物件，喜歡的直接截圖傳給我們幫你約看。',
 '找房子':'🏠 弘天團隊最新物件\nhttps://shop.yungching.com.tw/038460888/list\n點連結看全部物件，喜歡的直接截圖傳給我們幫你約看。',
