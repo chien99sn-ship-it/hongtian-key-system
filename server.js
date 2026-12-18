@@ -255,6 +255,16 @@ const c=(db.lineContacts||[]).find(x=>x.name&&text.includes(x.name)&&['業務','
 db.guestSeek=db.guestSeek||{};db.guestSeek[id]=c.name;save();
 if(c.card)await lineReplyImage(ev.replyToken,c.card,'這是 '+c.name+' 的名片。'+'\n請留下你的姓名和聯絡電話，我們馬上通知 '+c.name+' 與你聯絡。');
 else await lineReply(ev.replyToken,'好的，我們馬上通知 '+c.name+'。'+'\n請留下你的姓名和聯絡電話，'+c.name+' 會盡快與你聯絡。');}
+else if(/(謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約)/.test(text)){
+if(!isInternal)await lineReply(ev.replyToken,'這是內部資料，只有秘書、主管、業務可以查詢。');
+else{
+const kind=/謄本/.test(text)?'謄本':/地籍圖/.test(text)?'地籍圖':/成果圖/.test(text)?'建物成果圖':'國有承租租約';
+const q=text.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約|查詢|查|\s/g,'');
+const matches=db.properties.filter(x=>x.code===q||(x.address&&x.address.replace(/\s/g,'')===q)||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
+if(!q||matches.length!==1)await lineReply(ev.replyToken,'查'+kind+'要打明確物件編號或完整地址或地段地號，例如：'+'\nAA12345678 謄本'+'\n吉安段123-4 地籍圖'+(matches.length>1?'\n符合多筆，請打物件編號。':''));
+else{const p=matches[0];const url=(p.docs||{})[kind];
+if(url)await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+'\n'+kind+'：'+url);
+else await lineReply(ev.replyToken,p.code+' '+p.address+' 尚未上傳'+kind+'，請到後台物件卡片上傳。');}}}
 else if(/^(值班|今天值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const lines=['吉安和平','重劃和平'].map(store=>{const c=(db.lineContacts||[]).find(x=>x.id===((db.duty||{})[store]||{})[today]);return '【'+store+'店】'+(c?c.name:'弘天團隊為你服務')});
@@ -587,7 +597,7 @@ if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))
 if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
 const i=db.properties.findIndex(x=>x.code===b.code);
 const old=i>=0?db.properties[i]:null;
-const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),layout:b.layout!==undefined?b.layout:(old?old.layout||'':''),feature:b.feature!==undefined?b.feature:(old?old.feature||'':''),store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
+const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),layout:b.layout!==undefined?b.layout:(old?old.layout||'':''),feature:b.feature!==undefined?b.feature:(old?old.feature||'':''),landCounty:b.landCounty!==undefined?b.landCounty:(old?old.landCounty||'':''),landTown:b.landTown!==undefined?b.landTown:(old?old.landTown||'':''),landSection:b.landSection!==undefined?b.landSection:(old?old.landSection||'':''),landNo:b.landNo!==undefined?b.landNo:(old?old.landNo||'':''),store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),
 price:b.price!==undefined?(b.price&&!/萬$|元$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false),keyCount:b.keyCount!==undefined?Number(b.keyCount)||1:(old?old.keyCount||1:1),keyLost:old?!!old.keyLost:false,reservations:old?old.reservations||[]:[],docDate:b.docDate!==undefined?b.docDate:(old?old.docDate||'':''),keyReturned:old?!!old.keyReturned:false};
@@ -633,7 +643,7 @@ const old=i>=0?db.properties[i]:null;
 const prop={code:String(r.code),address:r.address,agent:r.agent||(old?old.agent||'':''),agentLineId:r.agentLineId||(old?old.agentLineId||'':''),commissionEnd:r.commissionEnd||(old?old.commissionEnd||'':''),status:r.status||(old?old.status||'委託中':'委託中'),note:r.note!==undefined&&r.note!==''?r.note:(old?old.note||'':''),
 price:r.price!==undefined&&r.price!==''?(/萬$|元$/.test(String(r.price).trim())?String(r.price).trim():String(r.price).trim()+'萬'):(old?old.price||'':''),
 keyState:r.keyState||(old?old.keyState||'在店內':'在店內'),
-docState:r.docState||(old?old.docState||'已列印':'已列印')};
+docState:r.docState||(old?old.docState||'已列印':'已列印'),type:r.type||(old?old.type||'':''),store:r.store||(old?old.store||'吉安和平':'吉安和平'),layout:r.layout||(old?old.layout||'':''),feature:r.feature||(old?old.feature||'':''),landCounty:r.landCounty||(old?old.landCounty||'':''),landTown:r.landTown||(old?old.landTown||'':''),landSection:r.landSection||(old?old.landSection||'':''),landNo:r.landNo||(old?old.landNo||'':'')};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);n++}
 save();return send(res,200,{ok:true,imported:n});}
@@ -675,6 +685,7 @@ const testTo=db.settings.secretaryId||((db.lineContacts||[]).find(c=>c.role==='�
 if(!testTo)return send(res,400,{error:'尚未綁定主管或業務，無法測試推播'});
 const ok=await pushOne('LINE 通知測試成功',testTo);
 return send(res,ok?200:502,ok?{ok:true}:{error:db.settings.lineLastError||'推播失敗'});}
+if(p==='/api/property-doc'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop||!b.image||!b.kind)return send(res,400,{error:'缺物件或檔案'});const m=String(b.image).match(/^data:([^;]+);base64,(.+)$/);if(!m)return send(res,400,{error:'檔案格式不支援'});const ext=m[1].includes('pdf')?'pdf':'png';const dir=path.join(DATA_DIR,'docs');fs.mkdirSync(dir,{recursive:true});const fn=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));prop.docs=prop.docs||{};prop.docs[b.kind]='https://hongtian-key-system.fly.dev/docs/'+fn;save();return send(res,200,{ok:true})}
 if(p==='/api/property-photo'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
