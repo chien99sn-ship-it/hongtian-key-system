@@ -37,6 +37,7 @@ if(agentId)await pushOne(text,agentId);
 }
 async function linePushAgentOnly(text,to){await pushOne(text,to)}
 function markSold(prop){if(prop&&prop.status==='已成交'&&!prop.soldAt){prop.soldAt=new Date().toISOString();prop.soldViewings=db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length}}
+function storeOf(p){const c=(db.lineContacts||[]).find(x=>x.name&&p.agent&&x.name.trim()===p.agent.trim());return (c&&c.store)||p.store||'吉安和平'}
 function ownerReport(p){
 const recs=db.records.filter(r=>r.code===p.code&&r.itemType==='key');
 const week=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<7*86400e3);
@@ -51,7 +52,7 @@ return '您好，跟您回報「'+p.address+'」帶看狀況：\n'
 +(last?'・最近一次帶看：'+new Date(last.borrowedAt).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'})+'\n':'・目前尚無帶看紀錄\n')
 +(fb.length?'・同業回饋：'+fb.map(r=>r.feedback).join('、')+'\n':'')
 +(week.length===0?'・建議：近期帶看較少，可考慮調整價格或加強曝光，我再跟您討論。\n':'・目前持續有買方來看，我會繼續追蹤回饋。\n')
-+'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產吉安和平加盟店 '+(p.agent||'');}
++'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產'+storeOf(p)+'加盟店 弘天團隊 '+(p.agent||'');}
 function mapLink(p){const q=(p.address||'').includes('花蓮')?p.address:'花蓮縣 '+(p.address||'');return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)}
 function agentContact(p){return (db.lineContacts||[]).find(c=>c.id===p.agentLineId)||(db.lineContacts||[]).find(c=>c.name&&p.agent&&c.name===p.agent)||null}
 async function notifyAgent(p,text,opts={}){
