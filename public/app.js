@@ -259,11 +259,11 @@ function showTab(t,elOverride){
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
-    <label>土地資料（農地／建地填）縣市</label><select id="${pre}_landCounty"><option value="">不填</option>${['花蓮縣','台東縣','宜蘭縣'].map(x=>'<option'+(p&&p.landCounty===x?' selected':'')+'>'+x+'</option>').join('')}</select>
-<label>鄉鎮市區</label><input id="${pre}_landTown" value="${esc(p?p.landTown||'':'')}" placeholder="例：吉安鄉">
-<label>地段</label><input id="${pre}_landSection" value="${esc(p?p.landSection||'':'')}" placeholder="例：吉安段">
-<label>地號</label><input id="${pre}_landNo" value="${esc(p?p.landNo||'':'')}" placeholder="例：123-4">
-<label>建坪</label><input id="${pre}_buildPing" value="${esc(p?p.buildPing||'':'')}" placeholder="例：35.5"><label>地坪</label><input id="${pre}_landPing" value="${esc(p?p.landPing||'':'')}" placeholder="例：28"><label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>⚠️ 特別注意（兇殺/非自然死亡/漏水/違建/糾紛等）</label><input id="${pre}_warning" value="${esc(p?p.warning||'':'')}" placeholder="沒有就留空"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="m_price">
+    <label>土地資料（農地／建地填）縣市</label><select id="m_landCounty"><option value="">不填</option>${['花蓮縣','台東縣','宜蘭縣'].map(x=>'<option'+''+'>'+x+'</option>').join('')}</select>
+<label>鄉鎮市區</label><input id="m_landTown" value="" placeholder="例：吉安鄉">
+<label>地段</label><input id="m_landSection" value="" placeholder="例：吉安段">
+<label>地號</label><input id="m_landNo" value="" placeholder="例：123-4">
+<label>建坪</label><input id="m_buildPing" value="" placeholder="例：35.5"><label>地坪</label><input id="m_landPing" value="" placeholder="例：28"><label>格局（例：3房2廳2衛）</label><input id="m_layout" value=""><label>⚠️ 特別注意（兇殺/非自然死亡/漏水/違建/糾紛等）</label><input id="m_warning" value="" placeholder="沒有就留空"><label>特色（例：近車站、邊間採光好）</label><input id="m_feature" value=""><label>委託價格（打數字即可，例：980）</label><input id="m_price">
     <label>鑰匙狀態</label><select id="m_keyState"><option>在店內</option><option>未在店內</option></select>
     <label>產調狀態</label><select id="m_docState"><option>已列印</option><option>未列印</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
@@ -527,7 +527,7 @@ function editProperty(code){const p=window._state.properties.find(x=>x.code===co
   m_code.value=p.code;addrFill('m',p.address);m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';document.getElementById('m_agent').innerHTML='<option value="">請選擇承辦人</option>'+agentOptions(p.agent)+'<option value="__custom__">其他（手動輸入）</option>';document.getElementById('m_agent').value=p.agent;
   m_end.value=p.commissionEnd||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
 async function saveProperty(){await post('/api/property',{code:m_code.value,address:addrCompose('m'),agent:agentValue('m'),
-  agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
+  agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,layout:m_layout.value,feature:m_feature.value,warning:m_warning.value,buildPing:m_buildPing.value,landPing:m_landPing.value,landCounty:m_landCounty.value,landTown:m_landTown.value,landSection:m_landSection.value,landNo:m_landNo.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
 async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
   await post('/api/property-delete',{code});home()}
 function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?\n/);
