@@ -255,6 +255,21 @@ const c=(db.lineContacts||[]).find(x=>x.name&&text.includes(x.name)&&['業務','
 db.guestSeek=db.guestSeek||{};db.guestSeek[id]=c.name;save();
 if(c.card)await lineReplyImage(ev.replyToken,c.card,'這是 '+c.name+' 的名片。'+'\n請留下你的姓名和聯絡電話，我們馬上通知 '+c.name+' 與你聯絡。');
 else await lineReply(ev.replyToken,'好的，我們馬上通知 '+c.name+'。'+'\n請留下你的姓名和聯絡電話，'+c.name+' 會盡快與你聯絡。');}
+else if(/^(查凶宅|查物件|上網查)\s*/.test(text)){
+if(!isInternal)await lineReply(ev.replyToken,'這是內部功能，只有秘書、主管、業務可以使用。');
+else{
+const addr=text.replace(/^(查凶宅|查物件|上網查)\s*/,'').trim();
+if(!addr)await lineReply(ev.replyToken,'請打：查凶宅 花蓮縣吉安鄉範例路1號');
+else if(!db.settings.geminiKey)await lineReply(ev.replyToken,'AI還沒啟用，請先填 Gemini 金鑰。');
+else{
+await lineReply(ev.replyToken,'🔎 正在上網比對「'+addr+'」，查好推播給你。');
+(async()=>{try{
+const prompt='請用 Google 搜尋查這個地址的公開資訊：凶宅、兇殺、非自然死亡、法拍、漏水糾紛、實價登錄行情。地址：'+addr+'。只能根據搜尋結果回答，不要編造。格式：\n⚠️ 特別注意：（有就列，沒有寫查無公開紀錄）\n💰 行情參考：（查到才寫）\n最後提醒：網路查不到不代表沒有，開發時請向屋主與鄰居確認。';
+for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash']){
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}]})});
+const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
+if(out){await pushOne('🔎 上網比對結果\n'+addr+'\n'+out.slice(0,800),id);break}}
+}catch(e){await pushOne('上網比對失敗，請稍後再試。',id)}})();}}}
 else if(/(謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約)/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'這是內部資料，只有秘書、主管、業務可以查詢。');
 else{
