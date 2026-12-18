@@ -278,7 +278,8 @@ const q=text.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租
 const matches=db.properties.filter(x=>x.code===q||(x.address&&x.address.replace(/\s/g,'').includes(q))||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
 if(!q||matches.length!==1)await lineReply(ev.replyToken,matches.length>1?'符合多筆，請打完整一點（含樓層/戶別）：\n'+matches.slice(0,5).map(p=>p.code+' '+p.address).join('\n'):'查'+kind+'打路段門牌就好，例如：\n東里一街192 謄本\n東里一街192號3樓之1 謄本\n吉安段123-4 地籍圖');
 else{const p=matches[0];const url=(p.docs||{})[kind];
-if(url)await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+'\n'+kind+'：'+url);
+if(url&&!url.endsWith('.pdf'))await lineReplyImage(ev.replyToken,url,'📄 '+p.code+' '+p.address+' '+kind);
+else if(url)await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+' '+kind+'（PDF）\n'+url);
 else await lineReply(ev.replyToken,p.code+' '+p.address+' 尚未上傳'+kind+'，請到後台物件卡片上傳。');}}}
 else if(/^(值班|今天值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
