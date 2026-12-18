@@ -160,7 +160,7 @@ periodicCheck();setInterval(periodicCheck,3600e3);
 const server=http.createServer(async(req,res)=>{
 const u=url.parse(req.url,true),p=u.pathname;
 // static
-if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels')){
+if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels'||p==='/counter')){
 return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8'),'text/html; charset=utf-8');
 }
 if(req.method==='GET'&&p==='/deal'){res.writeHead(302,{Location:'/'});return res.end()}
