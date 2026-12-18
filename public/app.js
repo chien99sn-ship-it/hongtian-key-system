@@ -314,6 +314,7 @@ function cabinetCard(p){
   </div>
   <div id="qrbox_${esc(p.code)}"></div><div id="editbox_${esc(p.code)}"></div></div>`;
 }
+function storeOf(p){const c=(window._contacts||[]).find(x=>x.name&&p.agent&&x.name.trim()===p.agent.trim());return (c&&c.store)||p.store||'吉安和平'}
 async function copyOwnerReport(code){
 const s=window._state;const p=s.properties.find(x=>x.code===code);if(!p)return;
 const recs=s.records.filter(r=>r.code===code&&r.itemType==='key');
@@ -328,7 +329,7 @@ const text='您好，跟您回報「'+p.address+'」帶看狀況：\n'
 +(last?'・最近一次帶看：'+new Date(last.borrowedAt).toLocaleDateString('zh-TW')+'\n':'・目前尚無帶看紀錄\n')
 +(fb.length?'・同業回饋：'+fb.map(r=>r.feedback).join('、')+'\n':'')
 +(week.length===0?'・建議：近期帶看較少，可考慮調整價格或加強曝光，我再跟您討論。\n':'・目前持續有買方來看，我會繼續追蹤回饋。\n')
-+'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產吉安和平加盟店 '+(p.agent||'');
++'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產'+storeOf(p)+'加盟店 弘天團隊 '+(p.agent||'');
 try{await navigator.clipboard.writeText(text);alert('屋主回報已複製，貼到 LINE 就能傳給屋主。')}
 catch(e){prompt('複製這段回報文字：',text)}}
 function ownerMonthImage(code){
@@ -363,9 +364,11 @@ x.textAlign='center';x.fillStyle='#8a5a12';x.font='900 44px "Noto Serif TC",seri
 x.fillText('同 業 回 饋',540,y+26);y+=92;
 x.fillStyle='#3d2b12';x.font='700 40px sans-serif';
 (fb.length?fb.map(r=>r.feedback):['持續追蹤買方回饋中']).forEach(t=>{x.fillText('・ '+t,540,y);y+=60});
+x.fillStyle='#8a5a12';x.font='800 38px sans-serif';x.textAlign='center';
+x.fillText('永慶不動產花蓮'+storeOf(p)+'加盟店・弘天團隊 '+(p.agent||''),540,1215);
 const url=c.toDataURL('image/png');
 const box=document.getElementById('qrbox_'+code);
-if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主月報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"><p style="font-weight:800;color:#8a5a12">永慶不動產花蓮吉安和平加盟店・弘天團隊 '+(p.agent||'')+'</p></div>';
+if(box){box.innerHTML='<div class="card" style="text-align:center"><p style="font-weight:900;font-size:20px">屋主月報圖好了，長按圖片儲存後傳給屋主</p><img src="'+url+'" style="width:100%;max-width:420px;border-radius:16px"><p style="font-weight:800;color:#8a5a12">永慶不動產花蓮'+storeOf(p)+'加盟店・弘天團隊 '+(p.agent||'')+'</p></div>';
 box.scrollIntoView({behavior:'smooth'})}};
 img.src='/month-tpl.webp';}
 let _filter='all';
