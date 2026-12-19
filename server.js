@@ -345,7 +345,7 @@ db.tracks=db.tracks||[];db.tracks.push({id,text,at:Date.now()});save();
 await lineReply(ev.replyToken,'✅ 已幫您追蹤「'+text.replace('我想自動追蹤','').trim()+'」\n有符合預算或降價的物件，我會推播通知您 🔔');}
 else if(/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
-const lines=['吉安和平','重劃和平'].map(store=>{const c=(db.lineContacts||[]).find(x=>x.id===((db.duty||{})[store]||{})[today]);return '【'+store+'店】'+(c?c.name:'弘天團隊為你服務')});
+const lines=['吉安和平','重劃和平'].map(store=>{const v=((db.duty||{})[store]||{})[today];const ids=Array.isArray(v)?v:(v?[v]:[]);const names=ids.map(id=>{const c=(db.lineContacts||[]).find(x=>x.id===id);return c?c.name:''}).filter(Boolean);return '【'+store+'店】'+(names.length?names.join('、'):'弘天團隊為你服務')});
 await lineReply(ev.replyToken,'🗓️ 今天值班業務\n'+lines.join('\n')+'\n請留下姓名和電話，專人馬上與你聯絡。');}
 else if(/名片/.test(text)){
 const who=(db.lineContacts||[]).filter(c=>c.name&&c.card&&text.includes(c.name));
@@ -555,7 +555,7 @@ const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const seekName=(db.guestSeek||{})[id];const seekC=seekName?(db.lineContacts||[]).find(c=>c.name===seekName):null;
 let targets=[];
 if(seekC)targets=[seekC.id];
-else{for(const store of ['吉安和平','重劃和平']){const did=((db.duty||{})[store]||{})[today];if(did)targets.push(did)}if(!targets.length)targets=(db.lineContacts||[]).filter(c=>c.role==='主管').map(c=>c.id)}
+else{for(const store of ['吉安和平','重劃和平']){const did=((db.duty||{})[store]||{})[today];(Array.isArray(did)?did:(did?[did]:[])).forEach(x=>targets.push(x))}if(!targets.length)targets=(db.lineContacts||[]).filter(c=>c.role==='主管').map(c=>c.id)}
 for(const t of targets)await pushOne((seekC?'🆕 有客人找你':'🆕 新客人需求')+'\n客人：'+((sender&&sender.name)||'客人')+(phone?'\n電話：'+phone:'')+'\n內容：'+text.slice(0,150),t);}
 save();
 const ai=await aiReply(text,sender,true);
@@ -849,9 +849,9 @@ if(p==='/api/duty-paste'&&req.method==='POST'){if(!requireRole(req,res,['admin']
 for(const line of String(b.text||'').split(/\n/)){const m=line.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})|(\d{1,2})[\/月](\d{1,2})/);if(!m)continue;
 const y=m[1]?+m[1]:new Date().getFullYear(),mo=+(m[2]||m[4]),da=+(m[3]||m[5]);const ds=y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0');
 const store=line.includes('重劃')?'重劃和平':'吉安和平';
-const c=(db.lineContacts||[]).find(x=>x.name&&line.includes(x.name));
+const cs=(db.lineContacts||[]).filter(x=>x.name&&line.includes(x.name));const c=cs[0];
 if(!c){miss.push(line.trim());continue}
-db.duty[store]=db.duty[store]||{};db.duty[store][ds]=c.id;n++}
+db.duty[store]=db.duty[store]||{};db.duty[store][ds]=cs.map(x=>x.id);n++}
 audit(req,'貼上值班表',n+' 天');save();return send(res,200,{ok:true,n,miss:miss.slice(0,10)});}
 if(p==='/api/duty-auto'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const ids=(b.ids||[]).filter(Boolean);if(!ids.length)return send(res,400,{error:'請先勾選值班業務'});
