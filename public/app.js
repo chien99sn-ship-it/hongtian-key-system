@@ -270,7 +270,7 @@ function showTab(t,elOverride){
     <button onclick="saveProperty()">儲存物件</button></div>
     <div class="card"><h3>Excel/CSV 匯入</h3>
     <p>CSV 欄位：物件編號,地址,承辦人,委託起日,委託期限,屋主姓名,屋主電話,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號（兩店資料互通；同編號或同地址自動更新合併不重複建；空白欄位不會覆蓋原資料）</p>
-    <input type="file" id="csvFile" accept=".csv"><button onclick="importCsv()">匯入</button>
+    <input type="file" id="csvFile" accept=".csv,.xlsx,.xls"><button onclick="importCsv()">上傳檔案匯入（Excel 直接上傳）</button><p>或在 Excel 全選複製，貼到下面直接匯入：</p><textarea id="pasteBox" rows="5" style="width:100%" placeholder="貼上 Excel 內容（含標題列）"></textarea><button onclick="importPaste()">貼上匯入</button>
     <button class="ghost" onclick="downloadTemplate()">下載範本</button></div>
     <div class="card"><h3>QR 標籤列印</h3><a href="/labels"><button>開啟標籤列印頁</button></a></div>`;
   }
@@ -536,12 +536,18 @@ async function saveProperty(){await post('/api/property',{code:m_code.value,addr
 async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
   await post('/api/property-delete',{code});home()}
 function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?\n/);
-  const head=lines[0].split(',').map(h=>h.trim());
-  return lines.slice(1).map(l=>{const cells=l.split(',');const o={};head.forEach((h,i)=>o[h]=(cells[i]||'').trim());return o})}
-async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選 CSV 檔');
-  const rows=parseCsv(await f.text()).map(r=>({code:r['物件編號']||r.code,address:r['地址']||r.address,agent:r['承辦人']||r.agent,
-    commissionStart:r['委託起日']||r.commissionStart,commissionEnd:r['委託期限']||r.commissionEnd,ownerName:r['屋主姓名']||r.ownerName,ownerPhone:r['屋主電話']||r.ownerPhone,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局'],feature:r['特色'],buildPing:r['建坪'],landPing:r['地坪'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}));
+  const sep=lines[0].includes('\t')?'\t':',';const head=lines[0].split(sep).map(h=>h.trim());
+  return lines.slice(1).filter(l=>l.trim()).map(l=>{const cells=l.split(sep);const o={};head.forEach((h,i)=>o[h]=(cells[i]||'').trim());return o})}
+function mapRows(list){return list.map(r=>({code:r['物件編號']||r.code,address:r['地址']||r.address,agent:r['承辦人']||r.agent,
+    commissionStart:r['委託起日']||r.commissionStart,commissionEnd:r['委託期限']||r.commissionEnd,ownerName:r['屋主姓名']||r.ownerName,ownerPhone:r['屋主電話']||r.ownerPhone,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局'],feature:r['特色'],buildPing:r['建坪'],landPing:r['地坪'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}))}
+async function doImport(rows){if(!rows.length)return alert('沒有可匯入的資料，請確認有標題列和地址');
   const d=await post('/api/import',{rows});alert('匯入完成：新增 '+d.added+' 筆、更新舊資料 '+d.updated+' 筆（其中同地址合併 '+d.merged+' 筆）'+(d.missingCount?'\n有 '+d.missingCount+' 筆缺委託期間或屋主資料：\n'+d.missing.join('\n'):''));home(true)}
+async function importPaste(){const t=document.getElementById('pasteBox').value;if(!t.trim())return alert('先貼上 Excel 內容');doImport(mapRows(parseCsv(t)))}
+async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選檔案');
+  if(/\.xlsx?$/i.test(f.name)){if(!window.XLSX){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+    const wb=XLSX.read(await f.arrayBuffer());const ws=wb.Sheets[wb.SheetNames[0]];
+    const list=XLSX.utils.sheet_to_json(ws,{defval:'',raw:false});return doImport(mapRows(list))}
+  doImport(mapRows(parseCsv(await f.text())))}
 function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託起日,委託期限,屋主姓名,屋主電話,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號\nA001,花蓮縣吉安鄉範例路1號,王小明,2026-01-01,2027-12-31,陳屋主,0912345678,委託中,,980萬,在店內,未列印,透天,吉安和平,3房2廳,近車站,,,,\nA002,花蓮縣吉安鄉範例段,王小明,2026-01-01,2027-12-31,林屋主,0987654321,委託中,,500萬,未在店內,未列印,農地,重劃和平,,臨路,花蓮縣,吉安鄉,範例段,123-4\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='物件匯入範本.csv';a.click()}
 
