@@ -74,7 +74,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button id="setupBtn">設定完成</button></div>`;
     document.getElementById('setupBtn').onclick=async()=>{await post('/api/setup',{adminPin:ap.value,staffPin:sp.value});home()};return}
   if(!token){app.innerHTML=`<div class="card"><h2>店內登入</h2><input id="loginName" type="hidden" value=""><label>PIN</label><input id="pin" type="password">
-    <button id="loginBtn">登入</button><p>借鑰匙的人不用登入，直接掃鑰匙上的 QR Code。</p></div>`;
+    <button id="loginBtn">登入</button><p>借鑰匙的人不用登入，掃櫃檯 QR 進櫃檯版。</p></div>`;
     document.getElementById('loginBtn').onclick=async()=>{try{const d=await post('/api/login',{name:document.getElementById('loginName').value.trim(),pin:pin.value});localStorage.setItem('loginName',d.name||'');localStorage.setItem('confirmer',d.name||'');
       token=d.token;role=d.role;localStorage.setItem('token',token);localStorage.setItem('role',role);home()}catch(e){alert(e.message)}};return}
   const s=await api('/api/state');
@@ -342,7 +342,6 @@ function cabinetCard(p){
   </div>
   <div id="more_${esc(p.code)}" style="display:none">
   <div class="btnrow">
-  <button class="ghost" onclick="showQr('${esc(p.code)}')">QR 標籤</button>
   ${role==='admin'?`<button class="ghost" onclick="toggleEdit('${esc(p.code)}')">編輯</button>`:''}
   </div>
   <div class="btnrow">
