@@ -264,7 +264,7 @@ function showTab(t,elOverride){
 <label>鄉鎮市區</label><input id="m_landTown" value="" placeholder="例：吉安鄉">
 <label>地段</label><input id="m_landSection" value="" placeholder="例：吉安段">
 <label>地號</label><input id="m_landNo" value="" placeholder="例：123-4">
-<label>建坪</label><input id="m_buildPing" value="" placeholder="例：35.5"><label>地坪</label><input id="m_landPing" value="" placeholder="例：28"><label>格局（例：3房2廳2衛）</label><input id="m_layout" value=""><label>⚠️ 特別注意（兇殺/非自然死亡/漏水/違建/糾紛等）</label><input id="m_warning" value="" placeholder="沒有就留空"><label>特色（例：近車站、邊間採光好）</label><input id="m_feature" value=""><label>委託價格（打數字即可，例：980）</label><input id="m_price">
+<label>建坪</label><input id="m_buildPing" value="" placeholder="例：35.5"><label>地坪</label><input id="m_landPing" value="" placeholder="例：28"><label>格局（例：3房2廳2衛）</label><input id="m_layout" value=""><label>⚠️ 特別注意（兇殺/非自然死亡/漏水/違建/糾紛等）</label><input id="m_warning" value="" placeholder="沒有就留空"><label>特色（例：近車站、邊間採光好）</label><input id="m_feature" value=""><label>委託價格（打數字即可，例：980）</label><input id="m_price"><label>屋主姓名（只有管理員與承辦本人查得到）</label><input id="m_ownerName" value=""><label>屋主電話</label><input id="m_ownerPhone" value="" placeholder="例：0912345678">
     <label>鑰匙狀態</label><select id="m_keyState"><option>在店內</option><option>未在店內</option></select>
     <label>產調狀態</label><select id="m_docState"><option>已列印</option><option>未列印</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
@@ -472,7 +472,7 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
 <label>鄉鎮市區</label><input id="${pre}_landTown" value="${esc(p?p.landTown||'':'')}" placeholder="例：吉安鄉">
 <label>地段</label><input id="${pre}_landSection" value="${esc(p?p.landSection||'':'')}" placeholder="例：吉安段">
 <label>地號</label><input id="${pre}_landNo" value="${esc(p?p.landNo||'':'')}" placeholder="例：123-4">
-<label>建坪</label><input id="${pre}_buildPing" value="${esc(p?p.buildPing||'':'')}" placeholder="例：35.5"><label>地坪</label><input id="${pre}_landPing" value="${esc(p?p.landPing||'':'')}" placeholder="例：28"><label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>⚠️ 特別注意（兇殺/非自然死亡/漏水/違建/糾紛等）</label><input id="${pre}_warning" value="${esc(p?p.warning||'':'')}" placeholder="沒有就留空"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}">
+<label>建坪</label><input id="${pre}_buildPing" value="${esc(p?p.buildPing||'':'')}" placeholder="例：35.5"><label>地坪</label><input id="${pre}_landPing" value="${esc(p?p.landPing||'':'')}" placeholder="例：28"><label>格局（例：3房2廳2衛）</label><input id="${pre}_layout" value="${esc(p?p.layout||'':'')}"><label>⚠️ 特別注意（兇殺/非自然死亡/漏水/違建/糾紛等）</label><input id="${pre}_warning" value="${esc(p?p.warning||'':'')}" placeholder="沒有就留空"><label>特色（例：近車站、邊間採光好）</label><input id="${pre}_feature" value="${esc(p?p.feature||'':'')}"><label>委託價格（打數字即可，例：980）</label><input id="${pre}_price" value="${esc(p?p.price||'':'')}"><label>屋主姓名</label><input id="${pre}_ownerName" value="${esc(p?p.ownerName||'':'')}"><label>屋主電話</label><input id="${pre}_ownerPhone" value="${esc(p?p.ownerPhone||'':'')}" placeholder="例：0912345678">
   <label>鑰匙狀態</label><select id="${pre}_keyState">${['在店內','未在店內'].map(x=>`<option${p&&(p.keyState||'在店內')===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>產調列印日期</label><input id="${pre}_docDate" type="date" value="${esc(p?p.docDate||'':'')}">
   <label>產調狀態</label><select id="${pre}_docState">${['已列印','未列印'].map(x=>`<option${p&&(p.docState||'已列印')===x?' selected':''}>${x}</option>`).join('')}</select>
@@ -483,7 +483,7 @@ function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=docume
 function agentValue(pre){const ag=document.getElementById(pre+'_agent');
   return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),layout:g('layout'),feature:g('feature'),warning:g('warning'),buildPing:g('buildPing'),landPing:g('landPing'),landCounty:g('landCounty'),landTown:g('landTown'),landSection:g('landSection'),landNo:g('landNo'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
+  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),layout:g('layout'),feature:g('feature'),warning:g('warning'),buildPing:g('buildPing'),landPing:g('landPing'),landCounty:g('landCounty'),landTown:g('landTown'),landSection:g('landSection'),landNo:g('landNo'),ownerName:g('ownerName'),ownerPhone:g('ownerPhone'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))return;
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
@@ -530,9 +530,9 @@ async function reviewAction(id,action){const by=document.getElementById('rv_'+id
   try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus,correctedPrice});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);goPage('manage');showTab('manage');
   m_code.value=p.code;addrFill('m',p.address);m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';document.getElementById('m_agent').innerHTML='<option value="">請選擇承辦人</option>'+agentOptions(p.agent)+'<option value="__custom__">其他（手動輸入）</option>';document.getElementById('m_agent').value=p.agent;
-  m_end.value=p.commissionEnd||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
+  m_end.value=p.commissionEnd||'';m_ownerName.value=p.ownerName||'';m_ownerPhone.value=p.ownerPhone||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
 async function saveProperty(){await post('/api/property',{code:m_code.value,address:addrCompose('m'),agent:agentValue('m'),
-  agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,layout:m_layout.value,feature:m_feature.value,warning:m_warning.value,buildPing:m_buildPing.value,landPing:m_landPing.value,landCounty:m_landCounty.value,landTown:m_landTown.value,landSection:m_landSection.value,landNo:m_landNo.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
+  agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,layout:m_layout.value,feature:m_feature.value,warning:m_warning.value,buildPing:m_buildPing.value,landPing:m_landPing.value,landCounty:m_landCounty.value,landTown:m_landTown.value,landSection:m_landSection.value,landNo:m_landNo.value,ownerName:m_ownerName.value,ownerPhone:m_ownerPhone.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
 async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
   await post('/api/property-delete',{code});home()}
 function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?\n/);
