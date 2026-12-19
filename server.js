@@ -152,13 +152,8 @@ if(t<=now&&p.status!=='已過期'){p.status='已過期'}
 }
 }
 const twNow=new Date(now).toLocaleString('en-CA',{timeZone:'Asia/Taipei',hour12:false});
-const twDate=twNow.slice(0,10),twHour=Number(twNow.slice(12,14));
-const twDay=new Date(now).toLocaleDateString('en-US',{timeZone:'Asia/Taipei',weekday:'short'});
-if(twHour>=9&&db.settings.lastDigest!==twDate){db.settings.lastDigest=twDate;
-const out=db.records.filter(r=>r.status==='借出中'&&db.properties.some(p=>p.code===r.code)).length;
-const pend=db.records.filter(r=>r.status==='待確認歸還'&&db.properties.some(p=>p.code===r.code)).length;
-const expList=db.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&(sender.role!=='業務'||p.agentLineId===id||(sender.name&&p.agent===sender.name))&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)<7*86400e3&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)>0);
-linePush(`☀️ 每日彙總 ${twDate}\n借出未還：${out} 件\n待確認歸還：${pend} 件\n委託 7 天內到期：${expList.length} 件`+(expList.length?'\n'+expList.map(p=>'・'+p.address+'（'+p.commissionEnd+'，承辦 '+p.agent+'）').join('\n'):''),null);}
+const twDate=twNow.slice(0,10);
+// 每日彙總改指令回覆查詢（「今日彙總」），不自動推播、不佔額度（Chen 2026-12-18 定案）
 // 每日自動備份（保留最近 14 份）
 if(db.settings.lastBackup!==twDate){try{
 const dir=path.dirname(DB);
