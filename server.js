@@ -37,7 +37,7 @@ const area=String(prop.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,
 for(const tr of (db.tracks||[])){if(matchScore(prop,tr.text)>=3)pushOne(tr.id,(kind==='drop'?'💰 降價符合您的追蹤！':'🆕 新物件符合您的追蹤！')+'\n🏠 '+area+'一帶 '+(prop.type||'')+'\n💰 價格：'+(prop.price||'')+'\n有興趣回覆我們預約賞屋 🙋')}}
 
 function fallbackReply(text,guest){
-const list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).map(p=>({p,sc:matchScore(p,text)})).sort((a,b)=>b.sc-a.sc).slice(0,guest?5:8);
+let list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).map(p=>({p,sc:matchScore(p,text)+(SEED_URLS[p.code]?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _withUrl=list.filter(x=>SEED_URLS[x.p.code]&&x.sc>0);if(_withUrl.length>=3)list=_withUrl;list=list.slice(0,guest?5:8);
 if(!list.length||list[0].sc<=0)return null;
 const lines=list.map(({p})=>{const meta=SEED_META[p.code]||{};const store=meta.store||p.store||'吉安和平';const url=SEED_URLS[p.code]||(store==='重劃和平'?'https://shop.yungching.com.tw/038576777/list':'https://shop.yungching.com.tw/038460888/list');
 if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return '🏠 區域：'+area+'一帶\n🏡 類型：'+(meta.type||p.type||'住宅')+'\n💰 價格：'+(p.price||'')+'萬'+(p.buildPing?'\n📐 建坪：'+p.buildPing+' 坪':'')+(p.landPing?'\n📐 地坪：'+p.landPing+' 坪':'')+(p.layout?'\n🛋️ 格局：'+p.layout:'')+(p.feature?'\n✨ 特色：'+p.feature:'')+'\n🔗 '+url}
