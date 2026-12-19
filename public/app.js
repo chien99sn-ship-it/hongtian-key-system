@@ -296,6 +296,13 @@ function showTab(t,elOverride){
     <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
     ${s.settings.secretaryId?'<button class="danger" onclick="unbindSecretary()">解綁秘書</button>':'<p>目前未綁定秘書。</p>'}
     <label>Gemini AI 金鑰（LINE 智能回覆用，填入後儲存不會顯示）</label><input id="geminiKey" type="password" placeholder="貼上 Gemini API key">
+    <h3>🔐 安全設定</h3>
+    <label>目前管理員 PIN</label><input id="curPin" type="password">
+    <label>新管理員 PIN（至少 6 碼，可不填）</label><input id="newAdminPin" type="password">
+    <label>新店內人員 PIN（至少 6 碼，可不填）</label><input id="newStaffPin" type="password">
+    <button onclick="changePin()">重設 PIN（重設後全部重新登入）</button>
+    <p>店內人員只能在店內網路登入；管理員手機任何地方都能操作。在店內按下面按鈕，把店內 IP 加入允許清單（兩家店各按一次）。</p>
+    <button class="ghost" onclick="allowIp()">把目前 IP 加入店內允許清單</button>
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
@@ -726,3 +733,6 @@ async function home(keep){try{await homeInner(keep)}catch(e){app.innerHTML='<div
 async function restoreTrash(code){await post('/api/trash-restore',{code});alert('已還原');home(true)}
 async function mergeDup(keep,drop){if(!confirm('把 '+drop+' 合併到 '+keep+'？'))return;await post('/api/merge-duplicate',{keep,drop});alert('已合併');home(true)}
 async function downloadBackup(){const r=await fetch('/api/backup-download',{headers:{Authorization:'Bearer '+localStorage.getItem('token')}});if(!r.ok)return alert('下載失敗');const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='hongtian-backup.json';a.click()}
+
+async function changePin(){try{await post('/api/change-pin',{currentPin:curPin.value,newAdminPin:newAdminPin.value,newStaffPin:newStaffPin.value});alert('PIN 已重設，請用新 PIN 重新登入');localStorage.removeItem('token');location.reload()}catch(e){alert(e.message)}}
+async function allowIp(){try{const d=await post('/api/allow-ip',{});alert('已加入店內 IP：'+d.ip+'\n目前允許清單：'+d.allowedIps.join('、'))}catch(e){alert(e.message)}}
