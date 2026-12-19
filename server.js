@@ -187,6 +187,7 @@ db.settings.lastBackup=twDate;
 }catch(e){console.error('backup failed',e.message)}}
 save();
 }
+for(const x of db.properties){if(String(x.address||'').includes('北昌三街')&&x.agent==='邱廉芳')x.status='已過期'}save();
 periodicCheck();setInterval(periodicCheck,3600e3);
 
 const server=http.createServer(async(req,res)=>{
