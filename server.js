@@ -186,8 +186,19 @@ if(src.userId&&src.userId!==id&&!db.lineContacts.find(c=>c.id===src.userId))db.l
 const _c=db.lineContacts.find(c=>c.id===(src.userId||id));
 if(_c&&!_c.name&&src.userId&&db.settings.lineToken){try{const _r=await fetch('https://api.line.me/v2/bot/profile/'+src.userId,{headers:{Authorization:'Bearer '+db.settings.lineToken}});if(_r.ok){const _d=await _r.json();if(_d.displayName){_c.name=_d.displayName;autoMatchContact(_c)}}}catch(e){}}
 save();
+const rawText=(ev.message&&ev.message.text||'').trim();
+if(type!=='user'&&rawText){db.groupMsgs=db.groupMsgs||[];db.groupMsgs.push({g:id,u:src.userId||'',name:(_c&&_c.name)||'成員',text:rawText.replace(/^@\S+\s*/,'').trim(),at:Date.now()});db.groupMsgs=db.groupMsgs.slice(-1000);save();}
 if(type!=='user'){const _mn=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];if(!_mn.some(m=>m.isSelf))continue;}
-const text=(ev.message&&ev.message.text||'').trim().replace(/^@\S+\s*/,'').trim();
+const text=rawText.replace(/^@\S+\s*/,'').trim();
+if(type!=='user'&&/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(text)){
+const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
+const msgs=(db.groupMsgs||[]).filter(m=>m.g===id&&new Date(m.at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today&&!/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(m.text));
+if(/點餐|訂餐/.test(text)){const list=msgs.filter(m=>/(點餐|訂餐|便當|飲料|咖啡|奶茶|紅茶|綠茶|午餐|晚餐|餐)/.test(m.text));
+await lineReply(ev.replyToken,list.length?'🍱 今日點餐統計（'+list.length+' 筆）\n'+list.map((m,i)=>(i+1)+'. '+m.name+'：'+m.text).join('\n'):'🍱 今天還沒有點餐紀錄。大家在群組打點餐內容，我就會統計。');}
+else{const seen={};msgs.filter(m=>/(報名|參加|\+1|＋1)/.test(m.text)).forEach(m=>{seen[m.u||m.name]=m});const list=Object.values(seen);
+await lineReply(ev.replyToken,list.length?'📋 今日報名統計（'+list.length+' 人）\n'+list.map((m,i)=>(i+1)+'. '+m.name+'：'+m.text).join('\n'):'📋 今天還沒有報名紀錄。大家在群組打「報名+1」，我就會統計。');}
+continue;}
+if(type!=='user'&&!/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text))continue;
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
 const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&text.includes(x.address)));
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&c.name===prop.agent)));
