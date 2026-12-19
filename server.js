@@ -42,7 +42,7 @@ const prompt=(guest?'你是弘天團隊的 LINE 客服助理，親切回答客�
 try{let out=null,lastErr='';
 for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash']){
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
-{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:900}})});
+{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(15000),body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:900}})});
 const d=await r.json();
 out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('');
 if(out)break;lastErr=model+' '+JSON.stringify(d).slice(0,200)}
