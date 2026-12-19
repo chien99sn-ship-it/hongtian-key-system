@@ -273,6 +273,7 @@ function showTab(t,elOverride){
     <button class="ghost" onclick="downloadTemplate()">下載範本</button>
     <button class="ghost" onclick="downloadBackup()">⬇️ 下載全部資料備份</button></div>
     ${(s.duplicates||[]).length?'<div class="card"><h3>⚠️ 重複物件（同地址）</h3>'+s.duplicates.map(d=>'<p>'+esc(d.address)+'：'+d.codes.join('、')+' <button onclick="mergeDup(\''+d.codes[0]+'\',\''+d.codes[1]+'\')">合併保留 '+d.codes[0]+'</button></p>').join('')+'</div>':''}
+    <div class="card"><h3>📦 批次上傳謄本／照片／地籍圖／成果圖</h3><p>檔名用物件編號命名：AA1234567_謄本.jpg、AA1234567_地籍圖.jpg、AA1234567_成果圖.jpg、AA1234567_照片1.jpg，一次全選上傳，自動分到各物件。</p><input type="file" id="bulkFiles" multiple accept="image/jpeg,image/png"><button onclick="bulkUpload()" style="width:100%;font-size:20px">⚡ 批次上傳</button><div id="bulkBox"></div></div>
     <div class="card"><h3>🗂️ 物件整理</h3><div class="tabs">
     <button class="ghost" onclick="orgList('valid')">✅ 有效 ${s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&!(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now())).length}</button>
     <button class="ghost" onclick="orgList('expired')">⏰ 過期 ${s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now()).length}</button>
@@ -758,3 +759,13 @@ async function deleteAgent(){const from=document.getElementById('trFrom').value;
 function orgList(k){window._org=k;const ag=document.getElementById('orgAgent').value;const list=window._state.properties.filter(p=>{const e=p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now();const ok=k==='valid'?['委託中','已延期'].includes(p.status)&&!e:k==='expired'?['委託中','已延期'].includes(p.status)&&e:k==='closed'?['委託結束','屋主不賣'].includes(p.status):p.status==='已成交';return ok&&(!ag||p.agent===ag)});document.getElementById('orgBox').innerHTML='<p><b>'+list.length+' 件</b></p>'+list.slice(0,100).map(p=>'<p>'+esc(p.code)+' '+esc(p.address)+'（承辦 '+esc(p.agent)+'）</p>').join('')+(list.length>100?'<p>先顯示100件</p>':'')}
 
 async function dutyPaste(){const text=document.getElementById('dutyPaste').value;const r=await api('/api/duty-paste',{method:'POST',body:JSON.stringify({text})});alert('已填入 '+r.n+' 天'+(r.miss&&r.miss.length?'\n找不到的人：\n'+r.miss.join('\n'):''));home(true)}
+
+async function bulkUpload(){const files=[...document.getElementById('bulkFiles').files];if(!files.length)return alert('先選檔案');
+let ok=0;const miss=[];
+for(const f of files){const m=f.name.match(/^([A-Za-z]{2}\d+)[_\- ]?(謄本|地籍圖|成果圖|建物成果圖|租約|照片)?/);
+if(!m){miss.push(f.name);continue}
+const code=m[1].toUpperCase();let kind=m[2]||'照片';if(kind==='成果圖')kind='建物成果圖';if(kind==='租約')kind='國有承租租約';
+try{const data=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
+const img=await new Promise(res=>{const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');const sc=Math.min(1,3000/im.width);cv.width=im.width*sc;cv.height=im.height*sc;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',0.92))};im.onerror=()=>res(data);im.src=data});
+if(kind==='照片')await post('/api/property-photo',{code,image:img});else await post('/api/property-doc',{code,kind,image:img});ok++}catch(e){miss.push(f.name)}}
+document.getElementById('bulkBox').innerHTML='<p><b>成功 '+ok+' 張</b>'+(miss.length?'<br>失敗 '+miss.length+' 張：<br>'+miss.slice(0,20).map(esc).join('<br>'):'')+'</p>'}
