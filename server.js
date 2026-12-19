@@ -7,7 +7,10 @@ function save(){fs.writeFileSync(DB,JSON.stringify(db,null,2))}
 load();db.lineContacts=db.lineContacts||[];db.settings.lineSecret=db.settings.lineSecret||'';db.reviews=db.reviews||[];save();
 db.sessions=db.sessions||{};const sessions={get:t=>db.sessions[t]||null,set:(t,v)=>{db.sessions[t]=v;save()}};
 const hash=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
-function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-cache, no-store, must-revalidate'});res.end(typeof body==='string'?body:JSON.stringify(body))}
+if(!db.settings.docSecret){db.settings.docSecret=crypto.randomBytes(32).toString('hex');save()}
+function docToken(code,kind){const exp=Date.now()+7*86400e3;const data=Buffer.from(code+'|'+kind+'|'+exp).toString('base64url');const sig=crypto.createHmac('sha256',db.settings.docSecret).update(data).digest('base64url');return data+'.'+sig}
+function docVerify(tok){try{const[data,sig]=String(tok).split('.');const ok=crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(crypto.createHmac('sha256',db.settings.docSecret).update(data).digest('base64url')));if(!ok)return null;const[code,kind,exp]=Buffer.from(data,'base64url').toString().split('|');if(Date.now()>+exp)return null;return{code,kind}}catch{return null}}
+function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-cache, no-store, must-revalidate','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'});res.end(typeof body==='string'?body:JSON.stringify(body))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({raw:d})}})})}
 function rawBody(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d))})}
 function autoMatchContact(c){
@@ -558,13 +561,13 @@ if(p==='/api/setup'&&req.method==='POST'){const b=await body(req);
 if(db.settings.adminPinHash)return send(res,400,{error:'已設定過 PIN'});
 if(!b.adminPin||!b.staffPin)return send(res,400,{error:'請填管理員與店內人員 PIN'});
 db.settings.adminPinHash=hash(b.adminPin);db.settings.staffPinHash=hash(b.staffPin);save();return send(res,200,{ok:true});}
-if(p==='/api/login'&&req.method==='POST'){const b=await body(req);
+if(p==='/api/login'&&req.method==='POST'){const _ip=req.headers['x-forwarded-for']||req.socket.remoteAddress||'';global._loginTry=global._loginTry||{};const _t=global._loginTry[_ip]||{n:0,until:0};if(Date.now()<_t.until)return send(res,429,{error:'登入失敗太多次，請 10 分鐘後再試'});const b=await body(req);
 let role=null,name=(b.name||'').trim();
 const user=(db.users||[]).find(u=>u.name===name&&u.pinHash===hash(b.pin||''));
 if(user)role=user.role;
 else if(!name&&hash(b.pin||'')===db.settings.adminPinHash){role='admin';name='管理員'}
 else if(!name&&hash(b.pin||'')===db.settings.staffPinHash){role='staff';name='店內人員'}
-if(!role)return send(res,401,{error:'姓名或 PIN 錯誤'});
+if(!role){_t.n++;if(_t.n>=5){_t.until=Date.now()+10*60e3;_t.n=0}global._loginTry[_ip]=_t;return send(res,401,{error:'姓名或 PIN 錯誤'})}delete global._loginTry[_ip];
 const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role,name});return send(res,200,{token,role,name});}
 if(p==='/api/users'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
 return send(res,200,{users:(db.users||[]).map(u=>({name:u.name,role:u.role}))});}
@@ -583,7 +586,7 @@ const prop=db.properties.find(x=>x.code===decodeURIComponent(m[1]));
 if(!prop)return send(res,404,{error:'找不到此物件'});
 const k=keyState(prop.code,'key'),d=keyState(prop.code,'doc');
 return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,status:propStatus(prop),expired:prop.status==='已過期'||(prop.commissionEnd&&new Date(prop.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(prop.status)),
-keyBorrowed:!!k,borrower:k?{name:k.name,phone:k.phone,store:k.store}:null,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還',keyInStore:(prop.keyState||'在店內')==='在店內',docPrinted:(prop.docState||'已列印')==='已列印'});
+keyBorrowed:!!k,borrower:k?{name:k.name,phone:String(k.phone||'').replace(/^(\d{4})\d{3}(\d{3})$/,'$1***$2'),store:k.store}:null,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還',keyInStore:(prop.keyState||'在店內')==='在店內',docPrinted:(prop.docState||'已列印')==='已列印'});
 }
 if(p==='/api/public-list'&&req.method==='GET'){
 return send(res,200,{properties:db.properties.filter(x=>!['已成交','委託結束','屋主不賣'].includes(x.status)).map(x=>({
@@ -795,7 +798,7 @@ const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].
 if(out){const j=JSON.parse(out.replace(/```json|```/g,''));if(j.ping>0){if(j.type==='土地')prop.landPing=String(j.ping);else prop.buildPing=String(j.ping);converted=(j.type||'')+' '+j.sqm+'㎡ = '+j.ping+'坪，已自動填入'}break}}}
 catch(e){}}
 save();return send(res,200,{ok:true,converted})}
-if(req.method==='GET'&&p.startsWith('/docpdf/')){const code=decodeURIComponent(p.split('/')[2]||'');const kind=decodeURIComponent(p.split('/')[3]||'');const prop=db.properties.find(x=>x.code===code);let urls=prop&&prop.docs?prop.docs[kind]:null;if(!urls)return send(res,404,{error:'not found'});if(!Array.isArray(urls))urls=[urls];
+if(req.method==='GET'&&p.startsWith('/docpdf/')){const _v=docVerify(decodeURIComponent(p.split('/')[2]||''));if(!_v)return send(res,403,{error:'連結已失效，請重新查詢'});const code=_v.code;const kind=_v.kind;const prop=db.properties.find(x=>x.code===code);let urls=prop&&prop.docs?prop.docs[kind]:null;if(!urls)return send(res,404,{error:'not found'});if(!Array.isArray(urls))urls=[urls];
 let objs=[],pages=[];let n=3;
 for(const u of urls){const fn=path.basename(u);const fp=path.join(path.dirname(DB),'docs',fn);if(!fs.existsSync(fp))continue;const img=fs.readFileSync(fp);
 const isPng=fn.endsWith('.png');let w=1240,h=1754;
