@@ -845,6 +845,14 @@ const fn=Date.now()+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(d
 prop.photos=prop.photos||(prop.photo?[prop.photo]:[]);prop.photos.push('https://hongtian-key-system.fly.dev/photos/'+fn);prop.photo=prop.photos[0];save();return send(res,200,{ok:true,photo:prop.photo,count:prop.photos.length})}
 if(req.method==='GET'&&p.startsWith('/photos/')){const fn=path.basename(p);const fp=path.join(path.dirname(DB),'photos',fn);
 if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
+if(p==='/api/duty-paste'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0,miss=[];db.duty=db.duty||{};
+for(const line of String(b.text||'').split(/\n/)){const m=line.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})|(\d{1,2})[\/月](\d{1,2})/);if(!m)continue;
+const y=m[1]?+m[1]:new Date().getFullYear(),mo=+(m[2]||m[4]),da=+(m[3]||m[5]);const ds=y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0');
+const store=line.includes('重劃')?'重劃和平':'吉安和平';
+const c=(db.lineContacts||[]).find(x=>x.name&&line.includes(x.name));
+if(!c){miss.push(line.trim());continue}
+db.duty[store]=db.duty[store]||{};db.duty[store][ds]=c.id;n++}
+audit(req,'貼上值班表',n+' 天');save();return send(res,200,{ok:true,n,miss:miss.slice(0,10)});}
 if(p==='/api/duty-auto'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const ids=(b.ids||[]).filter(Boolean);if(!ids.length)return send(res,400,{error:'請先勾選值班業務'});
 db.duty=db.duty||{};db.duty[b.store]=db.duty[b.store]||{};for(let i=0;i<30;i++){const d=new Date(Date.now()+i*86400e3).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});db.duty[b.store][d]=ids[i%ids.length]}save();return send(res,200,{ok:true})}
