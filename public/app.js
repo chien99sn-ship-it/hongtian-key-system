@@ -27,7 +27,7 @@ async function borrowPage(code){
   ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?`<label>帶看回饋（可不選）</label><select id="feedback"><option value="">不填</option><option>買方有興趣</option><option>買方考慮中</option><option>買方會出價</option><option>買方沒興趣</option><option>價格太高</option><option>格局不合</option></select><button id="returnBtn" style="background:linear-gradient(180deg,#00acc1,#006064);width:100%;margin:10px 0;font-size:22px">↩️ 申請歸還</button>`:''}
   <p id="msg"></p><button class="ghost" onclick="location.href='/'">🏠 返回首頁</button>`}</div>`;
   const mb=document.getElementById('mapBtn');
-  if(mb)mb.onclick=()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.address.includes('花蓮')?p.address:'花蓮縣 '+p.address)),'_blank');
+  if(mb)mb.onclick=()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.address),'_blank');
   const nb=document.getElementById('notifyBtn');
   if(nb)nb.onclick=async()=>{try{const d=await post('/api/notify-agent-expired',{code,
     name:document.getElementById('n_name').value,phone:document.getElementById('n_phone').value,store:document.getElementById('n_store').value});
@@ -187,7 +187,7 @@ function showTab(t,elOverride){
     (list.length?list.map(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
       const hrs=(Date.now()-new Date(r.borrowedAt))/3600e3,over=r.status==='借出中'&&hrs>10;
       const dur=hrs<1?Math.max(1,Math.round(hrs*60))+' 分鐘':hrs.toFixed(1).replace(/\.0$/,'')+' 小時';
-      const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.address||'').includes('花蓮')?p.address:'花蓮縣 '+(p.address||''));
+      const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.address||'');
       return `<div class="card" style="${over?'border:3px solid #e03131':''}"><h3>${esc(r.code)} ${r.itemType==='doc'?'產調':'鑰匙'} <span class="badge ${over?'over':'out'}">${r.status}${over?'・逾時':''}</span></h3>
       <p>${esc(p.address||'')}<br>承辦人：${esc(p.agent||'')}<br><b style="font-size:20px">在 ${esc(r.name)}（${esc(r.store)}）身上</b><br>電話：${esc(r.phone)}<br>借出：${new Date(r.borrowedAt).toLocaleString('zh-TW')}（已 ${dur}）</p>
       <button class="ghost" onclick="location.href='tel:${esc(r.phone)}'">📞 打給借用人</button>
@@ -260,7 +260,7 @@ function showTab(t,elOverride){
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
     <label>委託起日</label><input id="m_start" type="date"><label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
-    <label>土地資料（農地／建地填）縣市</label><select id="m_landCounty"><option value="">不填</option>${['花蓮縣','台東縣','宜蘭縣'].map(x=>'<option'+''+'>'+x+'</option>').join('')}</select>
+    <label>土地資料（農地／建地填）縣市</label><select id="m_landCounty"><option value="">不填</option>${['基隆市','臺北市','新北市','桃園市','新竹市','新竹縣','苗栗縣','臺中市','彰化縣','南投縣','雲林縣','嘉義市','嘉義縣','臺南市','高雄市','屏東縣','宜蘭縣','花蓮縣','臺東縣','澎湖縣','金門縣','連江縣'].map(x=>'<option'+''+'>'+x+'</option>').join('')}</select>
 <label>鄉鎮市區</label><input id="m_landTown" value="" placeholder="例：吉安鄉">
 <label>地段</label><input id="m_landSection" value="" placeholder="例：吉安段">
 <label>地號</label><input id="m_landNo" value="" placeholder="例：123-4">
@@ -439,8 +439,8 @@ function autoLinkAgent(){const c=(window._contacts||[]).find(x=>x.name&&x.name==
 const TOWNS=['花蓮市','吉安鄉','新城鄉','壽豐鄉','鳳林鎮','光復鄉','瑞穗鄉','玉里鎮','富里鄉','秀林鄉','萬榮鄉','卓溪鄉','豐濱鄉'];
 function addrFields(pre){return `<label>地址（像郵局一樣分欄填）</label>
 <div style="display:flex;gap:8px;flex-wrap:wrap">
-<select id="${pre}_city" style="flex:1 1 40%" onchange="addrPreview('${pre}')"><option>花蓮縣</option><option>台東縣</option><option>宜蘭縣</option><option>其他</option></select>
-<select id="${pre}_town" style="flex:1 1 40%" onchange="addrPreview('${pre}')">${TOWNS.map(t=>`<option>${t}</option>`).join('')}<option>其他</option></select></div>
+<select id="${pre}_city" style="flex:1 1 40%" onchange="addrPreview('${pre}')">${['基隆市','臺北市','新北市','桃園市','新竹市','新竹縣','苗栗縣','臺中市','彰化縣','南投縣','雲林縣','嘉義市','嘉義縣','臺南市','高雄市','屏東縣','宜蘭縣','花蓮縣','臺東縣','澎湖縣','金門縣','連江縣'].map(c=>`<option${c==='花蓮縣'?' selected':''}>${c}</option>`).join('')}</select>
+<input id="${pre}_town" list="${pre}_towns" value="花蓮市" placeholder="鄉鎮市區" style="flex:1 1 40%" oninput="addrPreview('${pre}')"><datalist id="${pre}_towns">${TOWNS.map(t=>`<option value="${t}">`).join('')}</datalist></div>
 <input id="${pre}_road" placeholder="路／街／段／巷／弄（例：和平路一段）" oninput="addrPreview('${pre}')">
 <div style="display:flex;gap:8px;flex-wrap:wrap">
 <input id="${pre}_no" placeholder="號（例：6號）" style="flex:1 1 40%" oninput="addrPreview('${pre}')">
@@ -454,8 +454,8 @@ g('address').value=addr;return addr}
 function addrPreview(pre){const p=document.getElementById(pre+'_addrPreview');if(p)p.textContent='📍 '+addrCompose(pre)}
 function addrFill(pre,addr){const g=id=>document.getElementById(pre+'_'+id);if(!g('city'))return;
 let rest=(addr||'').replace(/\s/g,'');
-const city=['花蓮縣','台東縣','宜蘭縣'].find(c=>rest.startsWith(c));g('city').value=city||'花蓮縣';if(city)rest=rest.slice(city.length);
-const town=TOWNS.find(t=>rest.startsWith(t));g('town').value=town||'花蓮市';if(town)rest=rest.slice(town.length);
+const city=['基隆市','臺北市','新北市','桃園市','新竹市','新竹縣','苗栗縣','臺中市','彰化縣','南投縣','雲林縣','嘉義市','嘉義縣','臺南市','高雄市','屏東縣','宜蘭縣','花蓮縣','臺東縣','澎湖縣','金門縣','連江縣'].find(c=>rest.startsWith(c));g('city').value=city||'花蓮縣';if(city)rest=rest.slice(city.length);
+const tm=rest.match(/^(.{2,4}?(?:市|鄉|鎮|區))/);const town=tm?tm[1]:'';g('town').value=town||'花蓮市';if(town)rest=rest.slice(town.length);
 const m=rest.match(/^(.*?)(\d+(?:之\d+)?號)?(\d+樓(?:之\d+)?)?$/);
 g('road').value=m?m[1]:rest;g('no').value=m&&m[2]?m[2]:'';g('floor').value=m&&m[3]?m[3]:'';addrPreview(pre)}
 
@@ -468,7 +468,7 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
   <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
   <label>委託起日</label><input id="${pre}_start" type="date" value="${esc(p?p.commissionStart||'':'')}"><label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
   <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
-  <label>土地資料（農地／建地填）縣市</label><select id="${pre}_landCounty"><option value="">不填</option>${['花蓮縣','台東縣','宜蘭縣'].map(x=>'<option'+(p&&p.landCounty===x?' selected':'')+'>'+x+'</option>').join('')}</select>
+  <label>土地資料（農地／建地填）縣市</label><select id="${pre}_landCounty"><option value="">不填</option>${['基隆市','臺北市','新北市','桃園市','新竹市','新竹縣','苗栗縣','臺中市','彰化縣','南投縣','雲林縣','嘉義市','嘉義縣','臺南市','高雄市','屏東縣','宜蘭縣','花蓮縣','臺東縣','澎湖縣','金門縣','連江縣'].map(x=>'<option'+(p&&p.landCounty===x?' selected':'')+'>'+x+'</option>').join('')}</select>
 <label>鄉鎮市區</label><input id="${pre}_landTown" value="${esc(p?p.landTown||'':'')}" placeholder="例：吉安鄉">
 <label>地段</label><input id="${pre}_landSection" value="${esc(p?p.landSection||'':'')}" placeholder="例：吉安段">
 <label>地號</label><input id="${pre}_landNo" value="${esc(p?p.landNo||'':'')}" placeholder="例：123-4">
