@@ -182,14 +182,16 @@ for(const ev of payload.events||[]){const src=ev.source||{};const id=src.groupId
 const type=src.groupId?'group':src.roomId?'room':'user';
 const old=db.lineContacts.find(c=>c.id===id);
 if(old){old.type=type;old.lastSeenAt=new Date().toISOString()}else db.lineContacts.unshift({id,type,firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()});
-const _c=db.lineContacts.find(c=>c.id===id);
+if(src.userId&&src.userId!==id&&!db.lineContacts.find(c=>c.id===src.userId))db.lineContacts.unshift({id:src.userId,type:'user',firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()});
+const _c=db.lineContacts.find(c=>c.id===(src.userId||id));
 if(_c&&!_c.name&&src.userId&&db.settings.lineToken){try{const _r=await fetch('https://api.line.me/v2/bot/profile/'+src.userId,{headers:{Authorization:'Bearer '+db.settings.lineToken}});if(_r.ok){const _d=await _r.json();if(_d.displayName){_c.name=_d.displayName;autoMatchContact(_c)}}}catch(e){}}
 save();
-const text=(ev.message&&ev.message.text||'').trim();
+if(type!=='user'){const _mn=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];if(!_mn.some(m=>m.isSelf))continue;}
+const text=(ev.message&&ev.message.text||'').trim().replace(/^@\S+\s*/,'').trim();
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
 const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&text.includes(x.address)));
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&c.name===prop.agent)));
-const sender=db.lineContacts.find(c=>c.id===id);
+const sender=db.lineContacts.find(c=>c.id===(src.userId||id))||db.lineContacts.find(c=>c.id===id);
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 const codeMatches=db.properties.filter(x=>x.code&&text.includes(x.code));
 const addrMatches=db.properties.filter(x=>x.address&&(text.includes(x.address.replace(/\s/g,''))||text.includes(x.address)));
@@ -317,7 +319,7 @@ await lineReply(ev.replyToken,out.length?'🔑 '+nm+' 被借出的鑰匙\n'+out.
 else if(/追蹤/.test(text)){
 db.tracks=db.tracks||[];db.tracks.push({id,text,at:Date.now()});save();
 await lineReply(ev.replyToken,'✅ 已幫您追蹤「'+text.replace('我想自動追蹤','').trim()+'」\n有符合預算或降價的物件，我會推播通知您 🔔');}
-else if(/^(值班|今天值班|值班人員|值班業務)$/.test(text)){
+else if(/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const lines=['吉安和平','重劃和平'].map(store=>{const c=(db.lineContacts||[]).find(x=>x.id===((db.duty||{})[store]||{})[today]);return '【'+store+'店】'+(c?c.name:'弘天團隊為你服務')});
 await lineReply(ev.replyToken,'🗓️ 今天值班業務\n'+lines.join('\n')+'\n請留下姓名和電話，專人馬上與你聯絡。');}
@@ -435,6 +437,13 @@ const over=recs.filter(r=>r.status==='借出中'&&Date.now()-new Date(r.borrowed
 await lineReply(ev.replyToken,q?(recs.length?'🔎 借用人「'+q+'」共借 '+recs.length+' 次，目前逾時 '+over+' 件\n'+recs.slice(-10).reverse().map(r=>{const p=db.properties.find(x=>x.code===r.code)||{};return '・'+new Date(r.borrowedAt).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'})+' '+p.address+' '+(r.itemType==='doc'?'產調':'鑰匙')+'，'+r.status}).join('\n'):'查不到「'+q+'」的借閱紀錄。'):'請打「查借用人 姓名」或電話。');
 }
 }
+else if(isInternal&&/(委託到什麼時候|委託到何時|委託期限|委託到期|到期日)/.test(text)){
+const core=text.replace(/委託到什麼時候|委託到何時|委託期限|委託到期|到期日|什麼時候|何時|\s/g,'');
+const list=db.properties.filter(p=>p.address&&core&&p.address.replace(/\s/g,'').includes(core));
+if(list.length===1){const p=list[0];const can=sender.role==='秘書'||sender.role==='主管'||p.agentLineId===(src.userId||id)||(sender.name&&p.agent===sender.name);
+await lineReply(ev.replyToken,can?'📅 '+p.address+'\n承辦人：'+(p.agent||'')+'\n委託期限：'+(p.commissionEnd||'未填')+'\n物件狀態：'+p.status:'📅 '+p.address+'\n承辦人：'+(p.agent||'')+'\n委託期限只有承辦本人、秘書、主管可以查，請洽承辦。');}
+else if(list.length>1)await lineReply(ev.replyToken,'找到 '+list.length+' 件，請打物件編號再問一次：\n'+list.slice(0,5).map(p=>'・'+p.code+' '+p.address).join('\n'));
+else await lineReply(ev.replyToken,'查不到「'+core+'」這件物件，請確認地址。');}
 else if(prop&&isInternal&&/(價格|多少錢|誰承辦|承辦是誰)/.test(text)){
 await lineReply(ev.replyToken,'🏠 '+prop.address+'\n承辦人：'+(prop.agent||'')+'\n委託價格：'+(prop.price||'未填')+'\n物件狀態：'+prop.status+((sender.role==='秘書'||sender.role==='主管'||prop.agentLineId===id||(sender.name&&prop.agent===sender.name))?'\n委託期限：'+(prop.commissionEnd||'未填'):''));
 }
