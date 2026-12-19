@@ -192,7 +192,7 @@ if(type!=='user'){const _mn=(ev.message&&ev.message.mention&&ev.message.mention.
 const text=rawText.replace(/^@\S+\s*/,'').trim();
 if(type!=='user'&&/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
-const msgs=(db.groupMsgs||[]).filter(m=>m.g===id&&new Date(m.at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today&&!/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(m.text));
+const msgs=(db.groupMsgs||[]).filter(m=>(m.g===id||m.g==='dm')&&new Date(m.at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today&&!/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(m.text));
 if(/點餐|訂餐/.test(text)){const list=msgs.filter(m=>/(點餐|訂餐|便當|飲料|咖啡|奶茶|紅茶|綠茶|午餐|晚餐|餐)/.test(m.text));
 await lineReply(ev.replyToken,list.length?'🍱 今日點餐統計（'+list.length+' 筆）\n'+list.map((m,i)=>(i+1)+'. '+m.name+'：'+m.text).join('\n'):'🍱 今天還沒有點餐紀錄。大家在群組打點餐內容，我就會統計。');}
 else{const seen={};msgs.filter(m=>/(報名|參加|\+1|＋1)/.test(m.text)).forEach(m=>{seen[m.u||m.name]=m});const list=Object.values(seen);
@@ -209,7 +209,10 @@ const addrMatches=db.properties.filter(x=>x.address&&(text.includes(x.address.re
 const propMatches=codeMatches.length?codeMatches:addrMatches;
 const ambiguous=propMatches.length>1;
 
-if(/^(綁定|綁定ID|綁定 ID)$/.test(text)){
+if(type==='user'&&isInternal&&/^(點餐|訂餐|報名)[\s:：]/.test(text)){
+db.groupMsgs=db.groupMsgs||[];db.groupMsgs.push({g:'dm',u:src.userId||id,name:(sender&&sender.name)||'成員',text,at:Date.now()});db.groupMsgs=db.groupMsgs.slice(-1000);save();
+await lineReply(ev.replyToken,'✅ 已記錄：'+text+'\n群組 @我打「點餐統計」或「報名統計」就會列名單。');}
+else if(/^(綁定|綁定ID|綁定 ID)$/.test(text)){
 await lineReply(ev.replyToken,'✅ 綁定收到\n'+(sender&&sender.name?sender.name+'，':'')+'你的 LINE 已記錄到弘天團隊系統。\n請等管理員在後台設定身分，設定完成就能使用內部功能。');}
 else if(/^(指令|說明|幫助|help)$/i.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'指令說明只有內部人員可以使用，請先綁定並設定身分。');
