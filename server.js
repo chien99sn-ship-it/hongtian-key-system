@@ -32,7 +32,7 @@ if(budget&&price){if(price<=+budget)sc+=3;else if(price<=+budget*1.2)sc+=1;else 
 for(const k of ['透天','別墅','農舍','華廈','大樓','公寓','套房','店面','土地','農地','建地','車位','廠房'])if(t.includes(k)&&(propType(p).includes(k)||(k==='農地'||k==='土地'||k==='建地')&&p.landPing&&!p.buildPing))sc+=3;
 const words=t.replace(/追蹤|訂閱|我想|我要|我的客人|客人|想找|找|買|賣|預算|以內|以下|一帶|附近|萬|透天|別墅|華廈|大樓|公寓|套房|店面|土地|農地|建地|車位|廠房/g,' ').split(/[\s,，、]+/).filter(w=>w.length>=2);
 for(const w of words)if((p.address||'').includes(w)||(p.feature||'').includes(w))sc+=2;
-const LM={'火車站':['國聯','國盛','富國','國富','花蓮市'],'市區':['花蓮市'],'吉安':['吉安鄉'],'新城':['新城鄉'],'壽豐':['壽豐鄉'],'鳳林':['鳳林鎮'],'玉里':['玉里鎮'],'美崙':['美崙','民權','民德','民孝','民享'],'東大門':['中山路','中華路','重慶路'],'慈濟':['中央路','建國路','慈濟'],'機場':['新城鄉','北埔','嘉里'],'太魯閣':['新城鄉','秀林鄉'],'遠百':['和平路','林森路','花蓮市'],'遠東百貨':['和平路','林森路','花蓮市'],'夜市':['東大門','中山路','重慶路','花蓮市'],'慈濟醫院':['中央路','建國路','花蓮市'],'門諾':['民權路','花蓮市']};
+const LM={'火車站':['國聯','國盛','富國','國富','花蓮市'],'市區':['花蓮市'],'吉安':['吉安鄉'],'新城':['新城鄉'],'壽豐':['壽豐鄉'],'鳳林':['鳳林鎮'],'玉里':['玉里鎮'],'美崙':['美崙','民權','民德','民孝','民享'],'東大門':['中山路','中華路','重慶路'],'慈濟':['中央路','建國路','慈濟'],'機場':['新城鄉','北埔','嘉里'],'太魯閣':['新城鄉','秀林鄉'],'遠百':['和平路','林森路','花蓮市'],'遠東百貨':['和平路','林森路','花蓮市'],'夜市':['東大門','中山路','重慶路','花蓮市'],'慈濟醫院':['中央路','建國路','花蓮市'],'門諾':['民權路','花蓮市'],'北昌':['北昌','吉安鄉'],'南昌':['南昌','吉安鄉'],'太昌':['太昌','吉安鄉'],'慶豐':['慶豐','吉安鄉'],'宜昌':['宜昌','吉安鄉'],'仁里':['仁里','吉安鄉'],'東昌':['東昌','吉安鄉'],'化仁':['化仁','吉安鄉']};
 for(const k in LM)if(t.includes(k)&&LM[k].some(x=>(p.address||'').includes(x)))sc+=2;
 return sc}
 function trackPush(prop,kind){if(!['委託中','已延期'].includes(prop.status))return;
@@ -45,7 +45,8 @@ const SEED_ADDR=[{"s": "花蓮縣花蓮市國富十七街", "p": 498, "b": 30.35
 function urlOf(p){const c=String(p.code||'').trim().toUpperCase();if(SEED_URLS[c])return SEED_URLS[c];const addr=String(p.address||'').replace(/台/g,'臺');const price=parseFloat(String(p.price||'').replace(/[^\d.]/g,''))||0;const bp=parseFloat(p.buildPing)||0;let best='',bs=0;for(const x of SEED_ADDR){const st=x.s.replace(/台/g,'臺');if(!addr.includes(st.replace(/^花蓮縣/,''))&&!addr.includes(st))continue;let sc=1;if(price&&x.p===price)sc+=3;if(bp&&x.b&&Math.abs(x.b-bp)<0.6)sc+=2;if(sc>bs){bs=sc;best=x.u}}return bs>=4?best:''}
 function propType(p){const addr=String(p.address||'');if(/\d+\s*樓/.test(addr))return '華廈';const m=(SEED_META[String(p.code||'').trim().toUpperCase()]||SEED_META[p.code]||{}).type;if(m)return m;const t=(p.type||'').trim();if(t&&t!=='一般物件'&&t!=='住宅')return t;const bp=parseFloat(p.buildPing)||0,lp=parseFloat(p.landPing)||0;if(!bp&&lp)return '土地';if(bp>=25&&lp>=100)return '農舍';if(bp>=50)return '別墅';if(bp)return '透天';return '住宅'}
 function fallbackReply(text,guest){
-let list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(!/花蓮|遠百|火車站|吉安|市區|美崙|東大門|慈濟|門諾/.test(text)||String(p.address||'').includes('花蓮'))).map(p=>({p,sc:matchScore(p,text)+(urlOf(p)?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _withUrl=list.filter(x=>urlOf(x.p)&&x.sc>0);if(_withUrl.length>=1)list=_withUrl;list=list.slice(0,guest?5:8);
+const _area=/北昌|南昌|太昌|慶豐|宜昌|仁里|東昌|化仁/.test(text)?['吉安鄉','花蓮市']:/鳳林/.test(text)?['鳳林鎮']:/玉里/.test(text)?['玉里鎮']:/壽豐/.test(text)?['壽豐鄉']:/新城|北埔/.test(text)?['新城鄉','花蓮市']:null;
+let list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(!_area||_area.some(a=>String(p.address||'').includes(a)))&&(!/花蓮|遠百|火車站|吉安|市區|美崙|東大門|慈濟|門諾/.test(text)||String(p.address||'').includes('花蓮'))).map(p=>({p,sc:matchScore(p,text)+(urlOf(p)?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _withUrl=list.filter(x=>urlOf(x.p)&&x.sc>0);if(_withUrl.length>=1)list=_withUrl;list=list.slice(0,guest?5:8);
 if(!list.length||list[0].sc<2.5)return null;
 const lines=list.map(({p})=>{const meta=SEED_META[p.code]||{};const store=propStore(p);const url=urlOf(p)||(store==='重劃和平'?'https://shop.yungching.com.tw/038576777/list':'https://shop.yungching.com.tw/038460888/list');
 if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return '🏠 區域：'+area+'一帶\n🏡 類型：'+propType(p)+'\n💰 價格：'+(p.price||'')+(String(p.price).includes('萬')?'':'萬')+(p.buildPing?'\n📐 建坪：'+p.buildPing+' 坪':'')+(p.landPing?'\n📐 地坪：'+p.landPing+' 坪':'')+(p.layout?'\n🛋️ 格局：'+p.layout:'')+(p.feature?'\n✨ 特色：'+p.feature:'')+'\n🔗 '+url}
@@ -228,7 +229,7 @@ await lineReply(ev.replyToken,list.length?'🍱 今日點餐統計（'+list.leng
 else{const seen={};msgs.filter(m=>/(報名|參加|\+1|＋1)/.test(m.text)).forEach(m=>{seen[m.u||m.name]=m});const list=Object.values(seen);
 await lineReply(ev.replyToken,list.length?'📋 今日報名統計（'+list.length+' 人）\n'+list.map((m,i)=>(i+1)+'. '+m.name+'：'+m.text).join('\n'):'📋 今天還沒有報名紀錄。大家在群組打「報名+1」，我就會統計。');}
 continue;}
-if(type!=='user'&&!/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text))continue;
+if(type!=='user'&&!/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$|介紹業務|推薦業務|找業務|業務介紹|有業務嗎/.test(text))continue;
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
 const _addrCore=a=>String(a||'').replace(/\s/g,'').replace(/^.*?(市|鄉|鎮|區)/,'').replace(/\d+樓.*$/,'');
 const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&_addrCore(x.address)&&text.replace(/\s/g,'').includes(_addrCore(x.address))));
@@ -330,8 +331,9 @@ else if(/(謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約)/
 if(!isInternal)await lineReply(ev.replyToken,'這是內部資料，只有秘書、主管、業務可以查詢。');
 else{
 const kind=/謄本/.test(text)?'謄本':/地籍圖/.test(text)?'地籍圖':/成果圖/.test(text)?'建物成果圖':'國有承租租約';
-const q=text.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約|查詢|查|\s/g,'');
-const matches=db.properties.filter(x=>x.code===q||(x.address&&x.address.replace(/\s/g,'').includes(q))||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
+const q=text.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約|查詢|查一下|查|我需要|我要|幫我|請給我|給我|麻煩|一下|的|\s/g,'').replace(/台/g,'臺');
+let matches=db.properties.filter(x=>x.code===q||(x.address&&x.address.replace(/\s/g,'').replace(/台/g,'臺').includes(q))||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
+if(!matches.length&&q){const road=(q.match(/([\u4e00-\u9fff]{2,6}?(?:路|街|巷|段)(?:[一二三四五六七八九十]+段)?)/)||[])[1]||'';const num=(q.match(/(\d+)號/)||[])[1]||'';if(road)matches=db.properties.filter(x=>x.address&&x.address.includes(road)&&(!num||x.address.includes(num+'號')))}
 if(!q||matches.length!==1)await lineReply(ev.replyToken,matches.length>1?'符合多筆，請打完整一點（含樓層/戶別）：\n'+matches.slice(0,5).map(p=>p.code+' '+p.address).join('\n'):'查'+kind+'打路段門牌就好，例如：\n東里一街192 謄本\n東里一街192號3樓之1 謄本\n吉安段123-4 地籍圖');
 else{const p=matches[0];let url=(p.docs||{})[kind];if(Array.isArray(url)){await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+' '+kind+' 共 '+url.length+' 張\nPDF下載：https://hongtian-key-system.fly.dev/docpdf/'+encodeURIComponent(p.code)+'/'+encodeURIComponent(kind));url=null}
 if(url&&!url.endsWith('.pdf'))await lineReplyImage(ev.replyToken,url,'📄 '+p.code+' '+p.address+' '+kind);
@@ -364,7 +366,7 @@ await lineReply(ev.replyToken,out.length?'🔑 '+nm+' 被借出的鑰匙\n'+out.
 else if(/追蹤/.test(text)){
 db.tracks=db.tracks||[];db.tracks.push({id,text,at:Date.now()});save();
 await lineReply(ev.replyToken,'✅ 已幫您追蹤「'+text.replace('我想自動追蹤','').trim()+'」\n有符合預算或降價的物件，我會推播通知您 🔔');}
-else if(/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text)){
+else if(/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$|介紹業務|推薦業務|找業務|業務介紹|有業務嗎/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const lines=['吉安和平','重劃和平'].map(store=>{const v=((db.duty||{})[store]||{})[today];const ids=Array.isArray(v)?v:(v?[v]:[]);const names=ids.map(id=>{if(String(id).startsWith('name:'))return String(id).slice(5);const c=(db.lineContacts||[]).find(x=>x.id===id);return c?c.name:id}).filter(Boolean);return '【'+store+'店】'+(names.length?names.join('、'):'弘天團隊為你服務')});
 await lineReply(ev.replyToken,'🗓️ 今天值班業務\n'+lines.join('\n')+'\n請留下姓名和電話，專人馬上與你聯絡。');}
