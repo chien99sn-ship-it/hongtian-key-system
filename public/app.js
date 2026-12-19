@@ -89,7 +89,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   window._contacts=s.contacts||[];window._secretaryId=s.settings.secretaryId||'';
   app.innerHTML=`
   <div class="page" data-page="home"><div class="stats">
-    <div class="card stat" style="cursor:pointer" onclick="statGo('all')"><b>${s.properties.length}</b>物件</div>
+    <div class="card stat" style="cursor:pointer" onclick="statGo('all')"><b>${s.properties.filter(p=>['委託中','已延期'].includes(p.status)).length}</b>有效物件</div>
     <div class="card stat" style="cursor:pointer" onclick="statGo('out')"><b>${out.length}</b>借出中</div>
     <div class="card stat" style="cursor:pointer" onclick="goPage('pending')"><b>${pending.length}</b>待確認歸還</div>
     <div class="card stat" style="cursor:pointer" onclick="statGo('overdue')"><b>${overdue.length}</b>逾時未還</div>
