@@ -202,7 +202,7 @@ if(req.method==='GET'&&p==='/cheer.png'){res.writeHead(200,{'Content-Type':'imag
 if(req.method==='GET'&&p==='/icon.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','icon.png')))}
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
 
-if(p==='/api/health')return send(res,200,{ok:true,lastWebhook:db.settings.lastWebhook||global._lastWebhook||null,lastReply:db.settings.lastReply||global._lastReply||null,lastError:db.settings.lastError||null});
+if(p==='/api/health')return send(res,200,{ok:true,lastWebhook:db.settings.lastWebhook||global._lastWebhook||null,lastReply:db.settings.lastReply||global._lastReply||null,lastError:db.settings.lastError||null,seed:Object.keys(SEED_URLS).length,matched:db.properties.filter(x=>urlOf(x)).length,valid:db.properties.filter(x=>['委託中','已延期'].includes(x.status)).length,sample:db.properties.slice(0,5).map(x=>x.code)});
 if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);global._lastWebhook=new Date().toISOString();db.settings.lastWebhook=global._lastWebhook;save();
 if(db.settings.lineSecret){const sig=crypto.createHmac('sha256',db.settings.lineSecret).update(raw).digest('base64');
 if(sig!==req.headers['x-line-signature']){global._lastReply='signature fail '+new Date().toISOString();return send(res,401,{error:'invalid signature'});}}
