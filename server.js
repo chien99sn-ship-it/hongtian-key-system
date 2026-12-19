@@ -187,7 +187,7 @@ db.settings.lastBackup=twDate;
 }catch(e){console.error('backup failed',e.message)}}
 save();
 }
-for(const x of db.properties){if(String(x.address||'').includes('北昌三街')&&x.agent==='邱廉芳')x.status='已過期'}save();
+for(const x of db.properties){const a=String(x.address||'');if(a.includes('北昌三街')&&x.agent==='邱廉芳')x.status='已過期';if(a.includes('國盛七街97號')&&x.agent==='彭曉君')x.status='解約';if(['AA1094335','AG1964351'].includes(x.code))x.status='解約';if(a.includes('中和街214巷17號'))x.status='解約'}save();
 periodicCheck();setInterval(periodicCheck,3600e3);
 
 const server=http.createServer(async(req,res)=>{
