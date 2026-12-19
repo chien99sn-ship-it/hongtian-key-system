@@ -163,6 +163,7 @@ const u=url.parse(req.url,true),p=u.pathname;
 if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels'||p==='/counter')){
 return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8'),'text/html; charset=utf-8');
 }
+if(req.method==='GET'&&p==='/order'){return send(res,200,`<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>弘天點餐報名</title><style>body{font-family:sans-serif;background:#fff8ec;margin:0;padding:20px}h1{font-size:28px}input{width:100%;font-size:22px;padding:14px;margin:8px 0 16px;border:2px solid #e8a33d;border-radius:12px;box-sizing:border-box}button{width:100%;font-size:24px;font-weight:900;padding:16px;margin:8px 0;border:0;border-radius:14px;color:#fff}.o{background:linear-gradient(135deg,#ff7a18,#e63b2e)}.s{background:linear-gradient(135deg,#0aa,#077)}#list{font-size:20px;line-height:1.7}</style></head><body><h1>🍱 弘天點餐／報名</h1><label>姓名</label><input id="n" placeholder="你的名字"><label>餐點／報名項目</label><input id="i" placeholder="例：雞腿便當+1"><button class="o" onclick="send('點餐')">🍱 點餐送出</button><button class="s" onclick="send('報名')">📋 報名送出</button><div id="msg" style="font-size:22px;font-weight:900"></div><h2>今日名單</h2><div id="list"></div><script>n.value=localStorage.getItem('orderName')||'';async function load(){const r=await fetch('/api/order-today');const d=await r.json();list.innerHTML=d.list.map((m,x)=>(x+1)+'. '+m.name+'：'+m.text).join('<br>')||'還沒有人'}async function send(k){if(!n.value.trim()||!i.value.trim()){msg.textContent='姓名和項目都要填';return}localStorage.setItem('orderName',n.value.trim());await fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n.value.trim(),item:i.value.trim(),kind:k})});msg.textContent='✅ 已送出：'+k+' '+i.value;i.value='';load()}load()</script></body></html>`,'text/html; charset=utf-8');}
 if(req.method==='GET'&&p==='/deal'){res.writeHead(302,{Location:'/'});return res.end()}
 if(req.method==='GET'&&/^\/tpl[1-8]o?\.webp$|^\/tpl[1-8]o\.png$|^\/frame(?:10|[1-9])\.png$/.test(p)){res.writeHead(200,{'Content-Type':p.endsWith('.png')?'image/png':'image/webp','Cache-Control':'public, max-age=86400'});return res.end(fs.readFileSync(path.join(__dirname,'public',p.slice(1))))}
 if(req.method==='GET'&&p==='/app.js')return send(res,200,fs.readFileSync(path.join(__dirname,'public','app.js'),'utf8'),'text/javascript; charset=utf-8');
@@ -637,6 +638,11 @@ db.reviews.unshift({id:'rv'+Date.now(),code:prop.code,address:prop.address,agent
 type:'過期外借通報（'+b.name+'／'+b.store+'／'+b.phone+'）',text:'有人要外借過期物件：'+b.name+'（'+b.store+'）'+b.phone,
 proposed:{},status:'待審核',createdAt:new Date().toISOString()});save();
 return send(res,200,{ok:true,agentNotified:!!prop.agentLineId});}
+if(p==='/api/order'&&req.method==='POST'){const b=await body(req);if(!b.name||!b.item)return send(res,400,{error:'姓名和項目都要填'});
+db.groupMsgs=db.groupMsgs||[];db.groupMsgs.push({g:'dm',u:'web:'+b.name,name:String(b.name).slice(0,20),text:(b.kind==='報名'?'報名 ':'點餐 ')+String(b.item).slice(0,60),at:Date.now()});db.groupMsgs=db.groupMsgs.slice(-1000);save();return send(res,200,{ok:true});}
+if(p==='/api/order-today'&&req.method==='GET'){const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
+const list=(db.groupMsgs||[]).filter(m=>new Date(m.at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today&&/^(點餐|訂餐|報名)/.test(m.text)).map(m=>({name:m.name,text:m.text}));
+return send(res,200,{list});}
 if(p==='/api/borrower-by-name'&&req.method==='GET'){const name=(u.searchParams.get('name')||'').trim();
 const r=[...db.records].reverse().find(x=>x.name===name);
 return send(res,200,r?{phone:r.phone,store:r.store}:{});}
