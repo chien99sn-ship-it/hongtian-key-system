@@ -346,7 +346,7 @@ db.tracks=db.tracks||[];db.tracks.push({id,text,at:Date.now()});save();
 await lineReply(ev.replyToken,'✅ 已幫您追蹤「'+text.replace('我想自動追蹤','').trim()+'」\n有符合預算或降價的物件，我會推播通知您 🔔');}
 else if(/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
-const lines=['吉安和平','重劃和平'].map(store=>{const v=((db.duty||{})[store]||{})[today];const ids=Array.isArray(v)?v:(v?[v]:[]);const names=ids.map(id=>{const c=(db.lineContacts||[]).find(x=>x.id===id);return c?c.name:''}).filter(Boolean);return '【'+store+'店】'+(names.length?names.join('、'):'弘天團隊為你服務')});
+const lines=['吉安和平','重劃和平'].map(store=>{const v=((db.duty||{})[store]||{})[today];const ids=Array.isArray(v)?v:(v?[v]:[]);const names=ids.map(id=>{if(String(id).startsWith('name:'))return String(id).slice(5);const c=(db.lineContacts||[]).find(x=>x.id===id);return c?c.name:''}).filter(Boolean);return '【'+store+'店】'+(names.length?names.join('、'):'弘天團隊為你服務')});
 await lineReply(ev.replyToken,'🗓️ 今天值班業務\n'+lines.join('\n')+'\n請留下姓名和電話，專人馬上與你聯絡。');}
 else if(/名片/.test(text)){
 const who=(db.lineContacts||[]).filter(c=>c.name&&c.card&&text.includes(c.name));
@@ -743,6 +743,9 @@ save();return send(res,200,{ok:true});}
 if(p==='/api/property-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const _del=db.properties.find(x=>x.code===b.code);audit(req,'刪除物件',b.code+' '+(_del?_del.address:''));db.trash=db.trash||[];if(_del)db.trash.push({prop:_del,records:db.records.filter(r=>r.code===b.code),deletedAt:Date.now()});db.trash=db.trash.filter(t=>Date.now()-t.deletedAt<30*86400e3);db.properties=db.properties.filter(x=>x.code!==b.code);db.records=db.records.filter(r=>r.code!==b.code);db.reviews=(db.reviews||[]).filter(r=>r.code!==b.code);save();return send(res,200,{ok:true});}
 if(p==='/api/batch-expired'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0;db.properties.forEach(x=>{const exp=x.commissionEnd&&new Date(x.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期','已過期'].includes(x.status);if(exp&&(!b.agent||x.agent===b.agent)){if(b.action==='close')x.status='委託結束';if(b.action==='transfer'&&b.to){x.agent=b.to;const c=(db.lineContacts||[]).find(y=>normName(y.name)===normName(b.to));x.agentLineId=c?c.id:''}n++}});audit(req,'批次處理過期物件',n+' 件 '+(b.action||''));save();return send(res,200,{ok:true,n});}
+if(p==='/api/mark-valid'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const set=new Set(b.codes||[]);let v=0,c=0;
+db.properties.forEach(x=>{if(set.has(x.code)){if(['委託結束','屋主不賣','已成交'].includes(x.status))x.status='委託中';v++}else if(['委託中','已延期'].includes(x.status)){x.status='委託結束';c++}});
+audit(req,'有效清單整理','有效 '+v+' 解約 '+c);save();return send(res,200,{ok:true,valid:v,closed:c,total:db.properties.length});}
 if(p==='/api/delete-agent'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const list=db.properties.filter(x=>x.agent===b.from);db.trash=db.trash||[];list.forEach(x=>db.trash.push({prop:x,records:db.records.filter(r=>r.code===x.code),at:Date.now()}));db.properties=db.properties.filter(x=>x.agent!==b.from);audit(req,'移除離職業務資料',(b.from||'')+' '+list.length+' 件');save();return send(res,200,{ok:true,n:list.length});}
 if(p==='/api/transfer-agent'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0;db.properties.forEach(x=>{if(x.agent===b.from){x.agent=b.to||'秘書代管';const c=(db.lineContacts||[]).find(y=>normName(y.name)===normName(x.agent));x.agentLineId=c?c.id:'';n++}});audit(req,'批次轉承辦',(b.from||'')+'→'+(b.to||'秘書代管')+' '+n+' 件');save();return send(res,200,{ok:true,n});}
 if(p==='/api/trash-restore'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);db.trash=db.trash||[];const i=db.trash.findIndex(t=>t.prop.code===b.code);if(i<0)return send(res,404,{error:'回收桶找不到'});const t=db.trash.splice(i,1)[0];if(!db.properties.some(x=>x.code===t.prop.code))db.properties.push(t.prop);db.records.push(...(t.records||[]));audit(req,'還原物件',b.code);save();return send(res,200,{ok:true});}
@@ -850,8 +853,8 @@ if(p==='/api/duty-paste'&&req.method==='POST'){if(!requireRole(req,res,['admin']
 for(const line of String(b.text||'').split(/\n/)){const m=line.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})|(\d{1,2})[\/月](\d{1,2})/);if(!m)continue;
 const y=m[1]?+m[1]:new Date().getFullYear(),mo=+(m[2]||m[4]),da=+(m[3]||m[5]);const ds=y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0');
 const store=line.includes('重劃')?'重劃和平':'吉安和平';
-const cs=(db.lineContacts||[]).filter(x=>x.name&&line.includes(x.name));const c=cs[0];
-if(!c){miss.push(line.trim());continue}
+const cs=(db.lineContacts||[]).filter(x=>x.name&&line.replace(/温/g,'溫').includes(normName(x.name)));const c=cs[0]||{id:'name:'+line.split(/\s+/).slice(2).join('、')};
+
 db.duty[store]=db.duty[store]||{};db.duty[store][ds]=cs.map(x=>x.id);n++}
 audit(req,'貼上值班表',n+' 天');save();return send(res,200,{ok:true,n,miss:miss.slice(0,10)});}
 if(p==='/api/duty-auto'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
