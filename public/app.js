@@ -270,7 +270,7 @@ function showTab(t,elOverride){
     <button onclick="saveProperty()">儲存物件</button></div>
     <div class="card"><h3>Excel/CSV 匯入</h3>
     <p>匯入欄位：物件編號,物件型態,類型,總售價,合併地址,委託起始,委託到期,主建物面積,土地持分,屋齡,房,衛,廳,委託客戶,客戶行動電話,主要承辦人,特別注意（兩店資料互通；同編號或同地址自動更新合併不重複建；空白欄位不會覆蓋原資料）</p>
-    <input type="file" id="csvFile" accept=".csv,.xlsx,.xls"><button onclick="importCsv()">上傳檔案匯入（Excel 直接上傳）</button><p>或在 Excel 全選複製，貼到下面直接匯入：</p><textarea id="pasteBox" rows="5" style="width:100%" placeholder="貼上 Excel 內容（含標題列）"></textarea><button onclick="importPaste()">貼上匯入</button>
+    <input type="file" id="csvFile" accept=".csv,.xlsx,.xls"><button onclick="importCsv()">上傳檔案匯入（Excel 直接上傳）</button><div id="importPreview"></div><p>或在 Excel 全選複製，貼到下面直接匯入：</p><textarea id="pasteBox" rows="5" style="width:100%" placeholder="貼上 Excel 內容（含標題列）"></textarea><button onclick="importPaste()">貼上匯入</button>
     <button class="ghost" onclick="downloadTemplate()">下載範本</button>
     <button class="ghost" onclick="downloadBackup()">⬇️ 下載全部資料備份</button></div>
     ${(s.duplicates||[]).length?'<div class="card"><h3>⚠️ 重複物件（同地址）</h3>'+s.duplicates.map(d=>'<p>'+esc(d.address)+'：'+d.codes.join('、')+' <button onclick="mergeDup(\''+d.codes[0]+'\',\''+d.codes[1]+'\')">合併保留 '+d.codes[0]+'</button></p>').join('')+'</div>':''}
@@ -556,7 +556,7 @@ function mapRows(list){return list.map(r=>({code:r['物件編號']||r.code,addre
     commissionStart:normDate(r['委託起始']||r['委託起始日']||r['委託起日']||r.commissionStart),commissionEnd:normDate(r['委託到期']||r['委託到期日']||r['委託期限']||r.commissionEnd),ownerName:r['委託客戶']||r['屋主姓名']||r.ownerName,ownerPhone:r['客戶行動電話']||r['屋主電話']||r.ownerPhone,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['總售價']||r['總售價(含車位)']||r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['物件型態']||r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局']||((r['房']||r['廳']||r['衛'])?((r['房']||0)+'房'+(r['廳']||0)+'廳'+(r['衛']||0)+'衛'):''),feature:r['特色'],warning:r['特別注意'],age:r['屋齡'],buildPing:r['主建物面積']||r['建坪'],landPing:r['土地持分']||r['土地持分面積坪']||r['地坪'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}))}
 async function doImport(rows){if(!rows.length)return alert('沒有可匯入的資料，請確認有標題列和地址');
   const codes=new Set(window._state.properties.map(p=>p.code));const dup=rows.filter(r=>codes.has(r.code)).length;const noPhone=rows.filter(r=>!r.ownerPhone).length;const noAddr=rows.filter(r=>!r.address).length;
-  if(!confirm('匯入預覽：共 '+rows.length+' 筆\n與系統重複（自動合併）'+dup+' 筆\n缺屋主電話 '+noPhone+' 筆\n缺地址（會跳過）'+noAddr+' 筆\n確定匯入？'))return;
+  if(!window._importOk){window._pendingImport=rows;const el=document.getElementById('importPreview');if(el){el.innerHTML='<p style="font-weight:900">匯入預覽：共 '+rows.length+' 筆・與系統重複（自動合併）'+dup+' 筆・缺屋主電話 '+noPhone+' 筆・缺地址（跳過）'+noAddr+' 筆</p><button onclick="window._importOk=1;doImport(window._pendingImport)">確定匯入</button>';el.scrollIntoView()}return}window._importOk=0;
   const d=await post('/api/import',{rows});alert('匯入完成：新增 '+d.added+' 筆、更新舊資料 '+d.updated+' 筆（其中同地址合併 '+d.merged+' 筆）'+(d.missingCount?'\n有 '+d.missingCount+' 筆缺委託期間或屋主資料：\n'+d.missing.join('\n'):''));home(true)}
 async function importPaste(){const t=document.getElementById('pasteBox').value;if(!t.trim())return alert('先貼上 Excel 內容');doImport(mapRows(parseCsv(t)))}
 async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選檔案');
