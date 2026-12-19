@@ -455,7 +455,7 @@ else if(isInternal&&/(委託到什麼時候|委託到何時|委託期限|委託�
 const core=text.replace(/委託到什麼時候|委託到何時|委託期限|委託到期|到期日|什麼時候|何時|\s/g,'');
 const list=db.properties.filter(p=>p.address&&core&&p.address.replace(/\s/g,'').includes(core));
 if(list.length===1){const p=list[0];const can=sender.role==='秘書'||sender.role==='主管'||p.agentLineId===(src.userId||id)||(sender.name&&p.agent===sender.name);
-await lineReply(ev.replyToken,can?'📅 '+p.address+'\n承辦人：'+(p.agent||'')+'\n委託期限：'+(p.commissionEnd||'未填')+'\n物件狀態：'+p.status:'📅 '+p.address+'\n承辦人：'+(p.agent||'')+'\n委託期限只有承辦本人、秘書、主管可以查，請洽承辦。');}
+await lineReply(ev.replyToken,can?'📅 '+p.address+'\n承辦人：'+(p.agent||'')+'\n委託期間：'+(p.commissionStart||'未填')+' ～ '+(p.commissionEnd||'未填')+'\n物件狀態：'+p.status:'📅 '+p.address+'\n承辦人：'+(p.agent||'')+'\n委託期限只有承辦本人、秘書、主管可以查，請洽承辦。');}
 else if(list.length>1)await lineReply(ev.replyToken,'找到 '+list.length+' 件，請打物件編號再問一次：\n'+list.slice(0,5).map(p=>'・'+p.code+' '+p.address).join('\n'));
 else await lineReply(ev.replyToken,'查不到「'+core+'」這件物件，請確認地址。');}
 else if(isInternal&&/(屋主電話|屋主姓名|屋主聯絡|屋主手機)/.test(text)){
@@ -683,7 +683,7 @@ if(p==='/api/property'&&req.method==='POST'){if(!requireRole(req,res,['admin']))
 if(!b.code||!b.address)return send(res,400,{error:'請填物件編號與地址'});
 const i=db.properties.findIndex(x=>x.code===b.code);
 const old=i>=0?db.properties[i]:null;
-const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),layout:b.layout!==undefined?b.layout:(old?old.layout||'':''),feature:b.feature!==undefined?b.feature:(old?old.feature||'':''),warning:b.warning!==undefined?b.warning:(old?old.warning||'':''),buildPing:b.buildPing!==undefined?b.buildPing:(old?old.buildPing||'':''),landPing:b.landPing!==undefined?b.landPing:(old?old.landPing||'':''),landCounty:b.landCounty!==undefined?b.landCounty:(old?old.landCounty||'':''),landTown:b.landTown!==undefined?b.landTown:(old?old.landTown||'':''),landSection:b.landSection!==undefined?b.landSection:(old?old.landSection||'':''),landNo:b.landNo!==undefined?b.landNo:(old?old.landNo||'':''),store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),ownerName:b.ownerName!==undefined?b.ownerName:(old?old.ownerName||'':''),ownerPhone:b.ownerPhone!==undefined?b.ownerPhone:(old?old.ownerPhone||'':''),
+const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),layout:b.layout!==undefined?b.layout:(old?old.layout||'':''),feature:b.feature!==undefined?b.feature:(old?old.feature||'':''),warning:b.warning!==undefined?b.warning:(old?old.warning||'':''),buildPing:b.buildPing!==undefined?b.buildPing:(old?old.buildPing||'':''),landPing:b.landPing!==undefined?b.landPing:(old?old.landPing||'':''),landCounty:b.landCounty!==undefined?b.landCounty:(old?old.landCounty||'':''),landTown:b.landTown!==undefined?b.landTown:(old?old.landTown||'':''),landSection:b.landSection!==undefined?b.landSection:(old?old.landSection||'':''),landNo:b.landNo!==undefined?b.landNo:(old?old.landNo||'':''),store:b.store||(old?old.store||'吉安和平':'吉安和平'),agent:b.agent||'',agentLineId:b.agentLineId||'',commissionStart:b.commissionStart!==undefined?b.commissionStart:(old?old.commissionStart||'':''),commissionEnd:b.commissionEnd||'',status:b.status||'委託中',note:b.note!==undefined?b.note:(old?old.note||'':''),ownerName:b.ownerName!==undefined?b.ownerName:(old?old.ownerName||'':''),ownerPhone:b.ownerPhone!==undefined?b.ownerPhone:(old?old.ownerPhone||'':''),
 price:b.price!==undefined?(b.price&&!/萬$|元$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false),keyCount:b.keyCount!==undefined?Number(b.keyCount)||1:(old?old.keyCount||1:1),keyLost:old?!!old.keyLost:false,reservations:old?old.reservations||[]:[],docDate:b.docDate!==undefined?b.docDate:(old?old.docDate||'':''),keyReturned:old?!!old.keyReturned:false};
@@ -730,17 +730,22 @@ save();return send(res,200,{ok:true});}
 if(p==='/api/property-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const _del=db.properties.find(x=>x.code===b.code);audit(req,'刪除物件',b.code+' '+(_del?_del.address:''));db.properties=db.properties.filter(x=>x.code!==b.code);db.records=db.records.filter(r=>r.code!==b.code);db.reviews=(db.reviews||[]).filter(r=>r.code!==b.code);save();return send(res,200,{ok:true});}
 if(p==='/api/import'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
-const rows=b.rows||[];let n=0;
-for(const r of rows){if(!r.code||!r.address)continue;
-const i=db.properties.findIndex(x=>x.code===String(r.code));
+const rows=b.rows||[];let added=0,updated=0,merged=0;const missing=[];
+const norm=a=>String(a||'').replace(/\s/g,'').replace(/台/g,'臺');
+for(const r of rows){if(!r.address)continue;
+let i=r.code?db.properties.findIndex(x=>x.code===String(r.code)):-1;
+if(i<0){const j=db.properties.findIndex(x=>norm(x.address)===norm(r.address));if(j>=0){i=j;merged++}}
 const old=i>=0?db.properties[i]:null;
-const prop={code:String(r.code),address:r.address,agent:r.agent||(old?old.agent||'':''),agentLineId:r.agentLineId||(old?old.agentLineId||'':''),commissionEnd:r.commissionEnd||(old?old.commissionEnd||'':''),status:r.status||(old?old.status||'委託中':'委託中'),note:r.note!==undefined&&r.note!==''?r.note:(old?old.note||'':''),
+const code=old?old.code:String(r.code||('IMP'+Date.now()+added));
+const prop={code,address:r.address,agent:r.agent||(old?old.agent||'':''),agentLineId:r.agentLineId||(old?old.agentLineId||'':''),commissionStart:r.commissionStart||(old?old.commissionStart||'':''),commissionEnd:r.commissionEnd||(old?old.commissionEnd||'':''),ownerName:r.ownerName||(old?old.ownerName||'':''),ownerPhone:r.ownerPhone||(old?old.ownerPhone||'':''),status:r.status||(old?old.status||'委託中':'委託中'),note:r.note!==undefined&&r.note!==''?r.note:(old?old.note||'':''),
 price:r.price!==undefined&&r.price!==''?(/萬$|元$/.test(String(r.price).trim())?String(r.price).trim():String(r.price).trim()+'萬'):(old?old.price||'':''),
 keyState:r.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:r.docState||(old?old.docState||'已列印':'已列印'),type:r.type||(old?old.type||'':''),store:r.store||(old?old.store||'吉安和平':'吉安和平'),layout:r.layout||(old?old.layout||'':''),feature:r.feature||(old?old.feature||'':''),buildPing:r.buildPing||(old?old.buildPing||'':''),landPing:r.landPing||(old?old.landPing||'':''),landCounty:r.landCounty||(old?old.landCounty||'':''),landTown:r.landTown||(old?old.landTown||'':''),landSection:r.landSection||(old?old.landSection||'':''),landNo:r.landNo||(old?old.landNo||'':'')};
 if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
-if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);n++}
-save();return send(res,200,{ok:true,imported:n});}
+if(i>=0){db.properties[i]={...db.properties[i],...prop};updated++}else{db.properties.push(prop);added++}
+const miss=[];if(!prop.commissionStart||!prop.commissionEnd)miss.push('委託期間');if(!prop.ownerName)miss.push('屋主姓名');if(!prop.ownerPhone)miss.push('屋主電話');
+if(miss.length)missing.push(prop.code+' '+prop.address+' 缺'+miss.join('、'))}
+save();return send(res,200,{ok:true,imported:added+updated,added,updated,merged,missing:missing.slice(0,20),missingCount:missing.length});}
 if(p==='/api/settings'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 if(b.lineToken!==undefined&&b.lineToken!=='')db.settings.lineToken=b.lineToken;
 if(b.lineSecret!==undefined&&b.lineSecret!=='')db.settings.lineSecret=b.lineSecret;
