@@ -39,7 +39,7 @@ for(const tr of (db.tracks||[])){if(matchScore(prop,tr.text)>=3)pushOne(tr.id,(k
 function propType(p){const m=(SEED_META[p.code]||{}).type;if(m)return m;const t=(p.type||'').trim();if(t&&t!=='一般物件'&&t!=='住宅')return t;const bp=parseFloat(p.buildPing)||0,lp=parseFloat(p.landPing)||0;if(!bp&&lp)return '土地';if(bp&&lp>=80)return '農舍';if(bp>=50)return '別墅';if(bp)return '透天';return '住宅'}
 function fallbackReply(text,guest){
 let list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).map(p=>({p,sc:matchScore(p,text)+(SEED_URLS[p.code]?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _withUrl=list.filter(x=>SEED_URLS[x.p.code]&&x.sc>0);if(_withUrl.length>=3)list=_withUrl;list=list.slice(0,guest?5:8);
-if(!list.length||list[0].sc<=0)return null;
+if(!list.length||list[0].sc<2.5)return null;
 const lines=list.map(({p})=>{const meta=SEED_META[p.code]||{};const store=meta.store||p.store||'吉安和平';const url=SEED_URLS[p.code]||(store==='重劃和平'?'https://shop.yungching.com.tw/038576777/list':'https://shop.yungching.com.tw/038460888/list');
 if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return '🏠 區域：'+area+'一帶\n🏡 類型：'+propType(p)+'\n💰 價格：'+(p.price||'')+'萬'+(p.buildPing?'\n📐 建坪：'+p.buildPing+' 坪':'')+(p.landPing?'\n📐 地坪：'+p.landPing+' 坪':'')+(p.layout?'\n🛋️ 格局：'+p.layout:'')+(p.feature?'\n✨ 特色：'+p.feature:'')+'\n🔗 '+url}
 return '🏠 物件編號：'+p.code+'\n📍 地址：'+p.address+'\n💰 價格：'+(p.price||'')+'萬'+(p.buildPing?'\n📐 建坪：'+p.buildPing+' 坪':'')+(p.landPing?'\n📐 地坪：'+p.landPing+' 坪':'')+(p.layout?'\n🛋️ 格局：'+p.layout:'')+'\n👤 承辦人：'+(p.agent||'')+'\n🔗 '+url});
@@ -556,7 +556,7 @@ await lineReply(ev.replyToken,`已收到回報\n物件：${prop.code} ${prop.add
 linePush(`待審核：承辦回報\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent}\n類型：${type}\n回報：${text}\n請到鑰匙管理後台「待審核」核准或退回。`,null);
 }
 else if(isInternal){
-const _fb=fallbackReply(text,false);const ai=(_fb&&/我要|想找|想買|預算|別墅|透天|農地|華廈|大樓|公寓|套房|店面|建地|萬|房子|物件|配對|找房/.test(text))?null:await aiReply(text,sender);
+const _fb=fallbackReply(text,false);const ai=_fb?null:await aiReply(text,sender);
 await lineReply(ev.replyToken,ai||_fb||(db.settings.geminiKey?'這個指令我看不懂':'AI 智能回覆還沒啟用：請管理員到後台 LINE 設定→推播與金鑰，填入 Gemini 金鑰後儲存。\n這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。'));
 }
 else if(/綁定|ID/i.test(text)&&text.length<10)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');
@@ -572,7 +572,7 @@ if(seekC)targets=[seekC.id];
 else{targets=[]}
 for(const t of targets)await pushOne((seekC?'🆕 有客人找你':'🆕 新客人需求')+'\n客人：'+((sender&&sender.name)||'客人')+(phone?'\n電話：'+phone:'')+'\n內容：'+text.slice(0,150),t);}
 save();
-const _fb=fallbackReply(text,true);const ai=(_fb&&/我要|想找|想買|預算|別墅|透天|農地|華廈|大樓|公寓|套房|店面|建地|萬|房子|物件|配對|找房/.test(text))?null:await aiReply(text,sender,true);
+const _fb=fallbackReply(text,true);const ai=_fb?null:await aiReply(text,sender,true);
 await lineReply(ev.replyToken,ai||_fb||'您好，弘天團隊為您服務🏠\n想找房子直接打字告訴我們，例如「預算500萬想找吉安透天」，我們幫您配對店內物件。\n也可以點下方選單：最新物件／買房諮詢／賣房評估／預約賞屋。');
 const _ph=[];db.properties.filter(x=>(x.status==='委託中'||x.status==='已延期')&&x.photos&&x.photos.length&&matchScore(x,text)>=3).slice(0,3);for(const p of _ph)await pushOneImage(id,p.photos[0]);}
 if(false)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');
