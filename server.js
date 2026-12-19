@@ -685,7 +685,7 @@ if(rv.proposed.price){if(prop.price&&parseFloat(rv.proposed.price)<parseFloat(pr
 if(rv.proposed.agent){prop.agent=rv.proposed.agent;prop.agentLineId=rv.proposed.agentLineId||''}
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
 rv.status='已核准';rv.reviewedBy=(auth(req)||{}).name||b.by||'';audit(req,'審核核准',rv.code+' '+rv.type);rv.reviewedAt=new Date().toISOString();save();
-if(prop&&prop.agentLineId)linePushAgentOnly(`審核通過\n物件：${prop.code} ${prop.address}\n你的回報「${rv.text}」已核准，系統已更新狀態。`,prop.agentLineId);
+if(false&&prop&&prop.agentLineId)linePushAgentOnly(`審核通過\n物件：${prop.code} ${prop.address}\n你的回報「${rv.text}」已核准，系統已更新狀態。`,prop.agentLineId);
 return send(res,200,{ok:true});}
 if(b.action==='reject'){rv.status='已退回';rv.reviewedBy=(auth(req)||{}).name||b.by||'';audit(req,'審核退回',rv.code+' '+rv.type);rv.reviewedAt=new Date().toISOString();save();
 if(prop&&prop.agentLineId)linePushAgentOnly(`審核退回\n物件：${prop.code} ${prop.address}\n你的回報「${rv.text}」未通過，請確認後重新回報或洽秘書。`,prop.agentLineId);
