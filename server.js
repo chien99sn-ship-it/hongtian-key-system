@@ -519,17 +519,17 @@ if(!recs.length){await lineReply(ev.replyToken,(mine||otherAgent)?'🔎 '+(other
 else{await lineReply(ev.replyToken,'🔎 '+((mine||otherAgent)?(otherAgent||'你')+'承辦物件借出清單':'目前借出清單')+'（'+recs.length+' 件）\n'+recs.slice(0,20).map(r=>{const p=db.properties.find(x=>x.code===r.code)||{};const over=r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;return '・'+p.address+' '+(r.itemType==='doc'?'產調':'鑰匙')+'：'+r.status+(over?'（逾時）':'')+'，'+r.name+'（'+r.store+'）'+(r.phone?' '+r.phone:'')+'，'+new Date(r.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})}).join('\n')+(recs.length>20?'\n還有 '+(recs.length-20)+' 件，請到後台查看。':''))}}
 else if(!q){await lineReply(ev.replyToken,'請打地址或物件編號加「狀態查詢」，例如：\n大馬路100號 狀態查詢\n也可以打「借出清單」看全部借出中。')}
 else{
-const matches=db.properties.filter(x=>(otherAgent&&_road?x.agent===otherAgent&&x.address&&x.address.includes(_road):x.code===q||q.includes(x.code)||(x.address&&x.address.replace(/\s/g,'').includes(q))||(x.address&&q.includes(x.address.replace(/\s/g,''))))&&!(sender.role==='業務'&&['已成交','委託結束','屋主不賣'].includes(x.status)));
+const matches=db.properties.filter(x=>(_road?(!otherAgent||x.agent===otherAgent)&&x.address&&x.address.includes(_road)&&(!/(\d+)號/.test(text)||x.address.includes((text.match(/(\d+)號/)||[])[1]+'號')):x.code===q||q.includes(x.code)||(x.address&&x.address.replace(/\s/g,'').includes(q))||(x.address&&q.includes(x.address.replace(/\s/g,''))))&&!(sender.role==='業務'&&['已成交','委託結束','屋主不賣'].includes(x.status)));
 if(!matches.length){await lineReply(ev.replyToken,'查不到「'+q+'」這個物件，請確認地址或物件編號。')}
 else{
 const fmt=(x)=>{
 const kr=keyState(x.code,'key'),dr=keyState(x.code,'doc');
-const ks=kr?kr.status+'，借用人：'+kr.name+'（'+kr.store+'）'+(kr.phone?' '+kr.phone:'')+'，借出：'+new Date(kr.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):((x.keyState||'在店內')==='未在店內'?'未在店內，洽承辦':'在店內，可以借出');
+const ks=kr?(kr.status==='借出中'&&Date.now()-new Date(kr.borrowedAt)>10*3600e3?'⚠️逾時未還 ':'')+kr.status+'，借用人：'+kr.name+'（'+kr.store+'）'+(kr.phone?' '+kr.phone:'')+'，借出：'+new Date(kr.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):((x.keyState||'在店內')==='未在店內'?'未在店內，洽承辦':'在店內，可以借出');
 const ds=dr?dr.status+'，借用人：'+dr.name+'（'+dr.store+'）'+(dr.phone?' '+dr.phone:'')+'，借出：'+new Date(dr.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):((x.docState||'已列印')==='未列印'?'未列印，不能外借':'已列印，在店內');
 const cnt=db.records.filter(r=>r.code===x.code&&r.itemType==='key').length;
 const cnt30=db.records.filter(r=>r.code===x.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length;
 return '物件：'+x.code+' '+x.address+'\n承辦人：'+(x.agent||'')+'\n物件狀態：'+x.status+'\n鑰匙：'+ks+'\n產調：'+ds+'\n鑰匙已借出：'+cnt+' 次（近30天 '+cnt30+' 次）'};
-await lineReply(ev.replyToken,'🔎 狀態查詢\n'+matches.slice(0,5).map(fmt).join('\n\n')+(matches.length>5?'\n\n還有 '+(matches.length-5)+' 筆，請打更完整地址。':''));}
+await lineReply(ev.replyToken,'🔎 共 '+matches.length+' 間，'+matches.filter(x=>keyState(x.code,'key')).length+' 間鑰匙借出中\n\n'+matches.slice(0,5).map(fmt).join('\n\n')+(matches.length>5?'\n\n還有 '+(matches.length-5)+' 筆，請打更完整地址。':''));}
 }}
 }
 else if(ambiguous&&(isInternal||isAgent)&&(/^(借|還|歸還)\s/.test(text)||/(延期|續約|不賣|收回|成交|降價)/.test(text))){
