@@ -556,7 +556,7 @@ const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const seekName=(db.guestSeek||{})[id];const seekC=seekName?(db.lineContacts||[]).find(c=>c.name===seekName):null;
 let targets=[];
 if(seekC)targets=[seekC.id];
-else{for(const store of ['吉安和平','重劃和平']){const did=((db.duty||{})[store]||{})[today];(Array.isArray(did)?did:(did?[did]:[])).forEach(x=>targets.push(x))}if(!targets.length)targets=(db.lineContacts||[]).filter(c=>c.role==='主管').map(c=>c.id)}
+else{targets=[]}
 for(const t of targets)await pushOne((seekC?'🆕 有客人找你':'🆕 新客人需求')+'\n客人：'+((sender&&sender.name)||'客人')+(phone?'\n電話：'+phone:'')+'\n內容：'+text.slice(0,150),t);}
 save();
 const ai=await aiReply(text,sender,true);
