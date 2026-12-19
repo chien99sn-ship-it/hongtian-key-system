@@ -857,6 +857,10 @@ const cs=(db.lineContacts||[]).filter(x=>x.name&&line.replace(/温/g,'溫').incl
 
 db.duty[store]=db.duty[store]||{};db.duty[store][ds]=cs.map(x=>x.id);n++}
 audit(req,'貼上值班表',n+' 天');save();return send(res,200,{ok:true,n,miss:miss.slice(0,10)});}
+if(p==='/api/duty-auto-month'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const roster={'吉安和平':['盧姿妙','古家銘','葉蕙菱','戴淑萍','王靜雪','黎杭菊','黃進財','周靖富','洪慈君','邱慧玲','林煥鈞','羅傑','彭曉君','溫珞廷','錢宜邦','陳詩羽','林瑋倢','馮郁涵','陳姸妤','張美姝','賴柏元','陳姸邑','楊居龍','彭穎蓁','鍾元迪','余立夫','林億盈','高銘謙'],'重劃和平':['彭康政','羅建櫻','周麗娟','李麗華','李建明','楊耀華','許琳','吳福隆','林宣瑤','郭逢英','游貴宏','張秀娟','彭康治','黃玥靜','鍾嘉祐','陳芊卉','韓叢任','彭勝銀','賴偉鴻','楊士寬','游立銘','林佳樺','游繪民']};
+db.duty=db.duty||{};let n=0;const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));const y=now.getFullYear(),mo=now.getMonth();const days=new Date(y,mo+1,0).getDate();
+for(const store of ['吉安和平','重劃和平']){const list=roster[store];db.duty[store]=db.duty[store]||{};for(let d=1;d<=days;d++){const ds=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');const a=list[(d*2-2)%list.length],bb=list[(d*2-1)%list.length];const idOf=n=>{const c=(db.lineContacts||[]).find(x=>normName(x.name)===normName(n));return c?c.id:'name:'+n};db.duty[store][ds]=[idOf(a),idOf(bb)];n++}}
+audit(req,'一鍵自動排班',n+' 天');save();return send(res,200,{ok:true,n});}
 if(p==='/api/duty-auto'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const ids=(b.ids||[]).filter(Boolean);if(!ids.length)return send(res,400,{error:'請先勾選值班業務'});
 db.duty=db.duty||{};db.duty[b.store]=db.duty[b.store]||{};for(let i=0;i<30;i++){const d=new Date(Date.now()+i*86400e3).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});db.duty[b.store][d]=ids[i%ids.length]}save();return send(res,200,{ok:true})}
