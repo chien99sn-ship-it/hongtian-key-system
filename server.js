@@ -332,7 +332,7 @@ await pushOne('💰 比價結果\n'+(out||p.address+' 查無其他開價').slice
 }catch(e){await pushOne('比價失敗：'+p.address,id)}}})();}}}
 else if(/^(業績|營運報表|今日報表|額度|推播額度|客資|客人清單)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'這是內部功能，只有秘書、主管、業務可以使用。');
-else if(/額度/.test(text))await lineReply(ev.replyToken,'本月 LINE 推播：'+(db.settings.lineCount||0)+' / 200 則');
+else if(/額度/.test(text))await lineReply(ev.replyToken,['秘書','主管'].includes(sender.role)?'本月 LINE 推播：'+(db.settings.lineCount||0)+' / 200 則':'額度查詢限秘書、主管。');
 else if(/客資|客人/.test(text)){const list=(db.guestNeeds||[]).slice(0,15);await lineReply(ev.replyToken,list.length?'🆕 客人需求（最新15筆）\n'+list.map(x=>'・'+x.name+' '+(x.phone||'')+' '+x.text.slice(0,40)+(x.done?'（已處理）':'')).join('\n'):'目前沒有客人需求。')}
 else if(/報表/.test(text)){const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});const tb=db.records.filter(r=>new Date(r.borrowedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today).length;const out=db.records.filter(r=>r.status==='借出中').length;const pend=db.records.filter(r=>r.status==='待確認歸還').length;const gn=(db.guestNeeds||[]).filter(x=>new Date(x.at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today).length;await lineReply(ev.replyToken,'📊 今日營運\n今天借出 '+tb+' 件・借出中 '+out+'・待確認 '+pend+'\n今天新客人 '+gn+' 位\n委託中物件 '+db.properties.filter(x=>x.status==='委託中').length+' 件')}
 else{const mine=db.properties.filter(x=>x.agent===(sender&&sender.name));const sold=db.properties.filter(x=>x.agent===(sender&&sender.name)&&x.status==='已成交').length;await lineReply(ev.replyToken,'👤 '+(sender&&sender.name)+' 業績\n承辦物件 '+mine.length+' 件・已成交 '+sold+' 件\n被借走 '+db.records.filter(r=>mine.some(p=>p.code===r.code)&&r.status==='借出中').length+' 件')}}
