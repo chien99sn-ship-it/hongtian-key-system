@@ -99,7 +99,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
   ${pending.map(r=>`<p style="cursor:pointer" onclick="goPage('pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
   ${role==='admin'&&expiring.length?`<button style="background:#f0b429;color:#333" onclick="document.getElementById('expSoon').style.display=document.getElementById('expSoon').style.display==='none'?'block':'none'">⚠️ 快過期 ${expiring.length} 件（點開看清單）</button><div id="expSoon" style="display:none"><label>選業務查詢</label><select onchange="document.querySelectorAll('#expSoon p[data-agent]').forEach(el=>el.style.display=(!this.value||el.dataset.agent===this.value)?'block':'none')"><option value="">全部業務（${expiring.length} 件）</option>${[...new Set(expiring.map(p=>p.agent||'未填'))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'（'+expiring.filter(p=>(p.agent||'未填')===n).length+' 件）</option>').join('')}</select>${expiring.map(p=>`<p data-agent="${esc(p.agent||'未填')}" style="background:#fff3b0;border:2px solid #f0b429;border-radius:12px;padding:10px 14px">${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join('')}</div>`:''}
-  ${role==='admin'&&expired.length?`<button class="danger" onclick="document.getElementById('expDone').style.display=document.getElementById('expDone').style.display==='none'?'block':'none'">委託已過期 ${expired.length} 件（點開看清單）</button><div id="expDone" style="display:none"><label>選業務查詢</label><select onchange="document.querySelectorAll('#expDone p[data-agent]').forEach(el=>el.style.display=(!this.value||el.dataset.agent===this.value)?'block':'none')"><option value="">全部業務（${expired.length} 件）</option>${[...new Set(expired.map(p=>p.agent||'未填'))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'（'+expired.filter(p=>(p.agent||'未填')===n).length+' 件）</option>').join('')}</select>${expired.map(p=>`<p data-agent="${esc(p.agent||'未填')}"><span class="badge over">已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join('')}</div>`:''}
+  ${role==='admin'&&expired.length?`<button class="danger" onclick="document.getElementById('expDone').style.display=document.getElementById('expDone').style.display==='none'?'block':'none'">委託已過期 ${expired.length} 件（點開看清單）</button><div id="expDone" style="display:none"><button class="danger" onclick="batchExpired('close')">批次改委託結束</button><button class="ghost" onclick="batchExpired('transfer')">批次轉承辦</button><label>選業務查詢</label><select id="expAgentSel" onchange="document.querySelectorAll('#expDone p[data-agent]').forEach(el=>el.style.display=(!this.value||el.dataset.agent===this.value)?'block':'none')"><option value="">全部業務（${expired.length} 件）</option>${[...new Set(expired.map(p=>p.agent||'未填'))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'（'+expired.filter(p=>(p.agent||'未填')===n).length+' 件）</option>').join('')}</select>${expired.map(p=>`<p data-agent="${esc(p.agent||'未填')}"><span class="badge over">已過期</span> ${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join('')}</div>`:''}
   ${role==='admin'&&unbound.length?`<p><span class="badge over">承辦未綁 LINE</span> ${unbound.length} 件物件通知不到承辦：${unbound.slice(0,10).map(p=>esc(p.agent)+'（'+esc(p.address)+'）').join('、')}${unbound.length>10?' 等':''}</p>`:''}
   </div>`:''}
   ${(()=>{const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
@@ -177,7 +177,7 @@ function showTab(t,elOverride){
     ${role==='admin'?'<button class="ghost" onclick="location.href=\'/labels\'">🖨️ 一鍵列印全部 QR</button>':''}
     </div>
     <div id="addBox"></div>
-    <div class="grid" id="cabinetGrid">${s.properties.map(p=>cabinetCard(p)).join('')||'<div class="card">尚無物件，點上方「新增物件」開始。</div>'}</div>`;
+    <div class="grid" id="cabinetGrid">${s.properties.slice(0,60).map(p=>cabinetCard(p)).join('')}</div><p style="text-align:center;font-weight:800">共 ${s.properties.length} 件，先顯示 60 件，搜尋地址／編號／承辦人找物件</p>`;
   }
   if(t==='outlist'){
     const codes=new Set(s.properties.map(p=>p.code));
@@ -274,6 +274,8 @@ function showTab(t,elOverride){
     <button class="ghost" onclick="downloadTemplate()">下載範本</button>
     <button class="ghost" onclick="downloadBackup()">⬇️ 下載全部資料備份</button></div>
     ${(s.duplicates||[]).length?'<div class="card"><h3>⚠️ 重複物件（同地址）</h3>'+s.duplicates.map(d=>'<p>'+esc(d.address)+'：'+d.codes.join('、')+' <button onclick="mergeDup(\''+d.codes[0]+'\',\''+d.codes[1]+'\')">合併保留 '+d.codes[0]+'</button></p>').join('')+'</div>':''}
+    <div class="card"><h3>👥 批次轉承辦（離職員工）</h3><p>沒有接手人就選「秘書代管」，物件照樣查得到，到期通知改給秘書主管。</p><label>原承辦</label><select id="trFrom">${[...new Set(s.properties.map(p=>p.agent).filter(Boolean))].sort().map(n=>'<option>'+esc(n)+'</option>').join('')}</select><label>接手人</label><select id="trTo"><option value="">秘書代管（無接手人）</option>${[...new Set(s.properties.map(p=>p.agent).filter(Boolean))].sort().map(n=>'<option>'+esc(n)+'</option>').join('')}</select><button onclick="transferAgent()">批次轉移</button></div>
+    ${(()=>{const miss=s.properties.filter(p=>!p.ownerPhone);return miss.length?'<div class="card"><h3>📞 缺屋主電話 '+miss.length+' 件</h3><button class="ghost" onclick="document.getElementById(\'missPhone\').style.display=document.getElementById(\'missPhone\').style.display===\'none\'?\'block\':\'none\'">點開看清單</button><div id="missPhone" style="display:none">'+miss.slice(0,200).map(p=>'<p>'+esc(p.code)+' '+esc(p.address)+'（承辦 '+esc(p.agent)+'）</p>').join('')+'</div></div>':''})()}
     ${(s.trash||[]).length?'<div class="card"><h3>🗑️ 回收桶（30 天可還原）</h3>'+s.trash.map(t=>'<p>'+esc(t.code)+' '+esc(t.address)+' <button onclick="restoreTrash(\''+t.code+'\')">還原</button></p>').join('')+'</div>':''}
     <div class="card"><h3>QR 標籤列印</h3><a href="/labels"><button>開啟標籤列印頁</button></a></div>`;
   }
@@ -434,10 +436,11 @@ if(!keep)window.scrollTo(0,0);const _tb=document.querySelector('#app>.tabs'),_cs
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
-  document.querySelectorAll('.prop-card').forEach(c=>{
-    const okQ=c.dataset.text.includes(q)&&(!agent||c.dataset.agent===agent)&&(!store||c.dataset.store===store);
-    const okF=_filter==='all'||(_filter==='expiring'?c.dataset.exp==='1':_filter==='out'?(c.dataset.state==='out'||c.dataset.state==='overdue'):c.dataset.state===_filter);
-    c.style.display=okQ&&okF?'':'none'})}
+  const list=window._state.properties.filter(p=>{const st=p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+    const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
+    const okF=_filter==='all'||(_filter==='expiring'?exp:_filter==='out'?st==='out':st===_filter);
+    return okF&&(!q||(p.code+p.address+p.agent).includes(q))&&(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store)});
+  document.getElementById('cabinetGrid').innerHTML=list.slice(0,100).map(p=>cabinetCard(p)).join('')||'<div class="card">查不到符合的物件</div>'}
 function filterRecords(){const q=document.getElementById('rq').value;
   document.querySelectorAll('.rec-row').forEach(r=>r.style.display=r.dataset.text.includes(q)?'':'none')}
 function agentOptions(sel){const names=[...new Set([...(window._contacts||[]).filter(c=>c.name&&['業務','主管'].includes(c.role)).map(c=>c.name),...(window._state?window._state.properties.map(p=>p.agent).filter(Boolean):[])])];
@@ -736,3 +739,6 @@ async function downloadBackup(){const r=await fetch('/api/backup-download',{head
 
 async function changePin(){try{await post('/api/change-pin',{currentPin:curPin.value,newAdminPin:newAdminPin.value,newStaffPin:newStaffPin.value});alert('PIN 已重設，請用新 PIN 重新登入');localStorage.removeItem('token');location.reload()}catch(e){alert(e.message)}}
 async function allowIp(){try{const d=await post('/api/allow-ip',{});alert('已加入店內 IP：'+d.ip+'\n目前允許清單：'+d.allowedIps.join('、'))}catch(e){alert(e.message)}}
+
+async function batchExpired(action){const agent=document.getElementById('expAgentSel')?document.getElementById('expAgentSel').value:'';let to='';if(action==='transfer'){to=prompt('轉給哪位承辦？');if(!to)return}if(!confirm('確定批次處理'+(agent?'「'+agent+'」的':'全部')+'已過期物件？'))return;const d=await post('/api/batch-expired',{action,agent,to});alert('已處理 '+d.n+' 件');home(true)}
+async function transferAgent(){if(!confirm('把「'+trFrom.value+'」的物件全部轉給「'+(trTo.value||'秘書代管')+'」？'))return;const d=await post('/api/transfer-agent',{from:trFrom.value,to:trTo.value});alert('已轉移 '+d.n+' 件');home(true)}
