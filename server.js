@@ -45,7 +45,8 @@ try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',header
 async function pushOneImage(to,url){const token=db.settings.lineToken;if(!token||!to)return;try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});db.settings.lineCount=(db.settings.lineCount||0)+1;save()}catch(e){}}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text}]})})}catch(e){console.error('LINE reply failed',e.message)}}
-function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');return sessions.get(t)||null}
+function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const v=sessions.get(t);if(v&&v.exp&&Date.now()>v.exp)return null;return v||null}
+function clientIp(req){return String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim()}
 function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
 function audit(req,action,detail){const s=auth(req);db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:s?s.name:'',action,detail});db.audit=db.audit.slice(0,500)}
 function propStatus(p){ // derive overdue commission
@@ -567,8 +568,8 @@ const user=(db.users||[]).find(u=>u.name===name&&u.pinHash===hash(b.pin||''));
 if(user)role=user.role;
 else if(!name&&hash(b.pin||'')===db.settings.adminPinHash){role='admin';name='管理員'}
 else if(!name&&hash(b.pin||'')===db.settings.staffPinHash){role='staff';name='店內人員'}
-if(!role){_t.n++;if(_t.n>=5){_t.until=Date.now()+10*60e3;_t.n=0}global._loginTry[_ip]=_t;return send(res,401,{error:'姓名或 PIN 錯誤'})}delete global._loginTry[_ip];
-const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role,name});return send(res,200,{token,role,name});}
+if(!role){_t.n++;if(_t.n>=5){_t.until=Date.now()+10*60e3;_t.n=0;(db.lineContacts||[]).filter(c=>c.role==='主管').forEach(c=>pushOne(c.id,'⚠️ 異常登入警告\n有人連續試錯 PIN 5 次，已鎖定 10 分鐘。\nIP：'+_ip))}global._loginTry[_ip]=_t;return send(res,401,{error:'姓名或 PIN 錯誤'})}delete global._loginTry[_ip];if(role==='staff'&&(db.settings.allowedIps||[]).length&&!(db.settings.allowedIps||[]).includes(clientIp(req)))return send(res,403,{error:'店內人員只能在店內網路登入'});
+const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role,name,exp:Date.now()+7*86400e3});return send(res,200,{token,role,name});}
 if(p==='/api/users'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
 return send(res,200,{users:(db.users||[]).map(u=>({name:u.name,role:u.role}))});}
 if(p==='/api/user-save'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
@@ -753,6 +754,8 @@ if(i>=0){db.properties[i]={...db.properties[i],...prop};updated++}else{db.proper
 const miss=[];if(!prop.commissionStart||!prop.commissionEnd)miss.push('委託期間');if(!prop.ownerName)miss.push('屋主姓名');if(!prop.ownerPhone)miss.push('屋主電話');
 if(miss.length)missing.push(prop.code+' '+prop.address+' 缺'+miss.join('、'))}
 save();return send(res,200,{ok:true,imported:added+updated,added,updated,merged,missing:missing.slice(0,20),missingCount:missing.length});}
+if(p==='/api/change-pin'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);if(hash(b.currentPin||'')!==db.settings.adminPinHash)return send(res,401,{error:'目前管理員 PIN 不正確'});if(b.newAdminPin){if(String(b.newAdminPin).length<6)return send(res,400,{error:'管理員 PIN 至少 6 碼'});db.settings.adminPinHash=hash(b.newAdminPin)}if(b.newStaffPin){if(String(b.newStaffPin).length<6)return send(res,400,{error:'店內人員 PIN 至少 6 碼'});db.settings.staffPinHash=hash(b.newStaffPin)}db.sessions={};audit(req,'重設 PIN','');save();return send(res,200,{ok:true});}
+if(p==='/api/allow-ip'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const ip=clientIp(req);db.settings.allowedIps=db.settings.allowedIps||[];if(!db.settings.allowedIps.includes(ip))db.settings.allowedIps.push(ip);save();return send(res,200,{ok:true,ip,allowedIps:db.settings.allowedIps});}
 if(p==='/api/settings'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 if(b.lineToken!==undefined&&b.lineToken!=='')db.settings.lineToken=b.lineToken;
 if(b.lineSecret!==undefined&&b.lineSecret!=='')db.settings.lineSecret=b.lineSecret;
