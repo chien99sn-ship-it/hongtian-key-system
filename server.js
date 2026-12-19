@@ -652,7 +652,8 @@ return send(res,200,{ok:true,agentNotified:!!prop.agentLineId});}
 if(p==='/api/borrower-by-name'&&req.method==='GET'){const name=(u.searchParams.get('name')||'').trim();
 const r=[...db.records].reverse().find(x=>x.name===name);
 return send(res,200,r?{phone:r.phone,store:r.store}:{});}
-if(p==='/api/borrower-lookup'){const phone=u.query.phone;const r=[...db.records].reverse().find(x=>x.phone===phone);
+const SEED_PEOPLE=[{"name": "何怡珍", "phone": "0986061138", "store": "吉安和平"}, {"name": "唐語茜", "phone": "0907099796", "store": "吉安和平"}, {"name": "陳子茜", "phone": "0916806060", "store": "吉安和平"}, {"name": "林素鈴", "phone": "0984251430", "store": "吉安和平"}, {"name": "唐嘉萍", "phone": "0926519639", "store": "吉安和平"}, {"name": "黎杭菊", "phone": "09199126266", "store": "吉安和平"}, {"name": "羅君容", "phone": "0928688378", "store": "吉安和平"}, {"name": "戴淑萍", "phone": "0915473473", "store": "吉安和平"}, {"name": "黃進財", "phone": "0932655562", "store": "吉安和平"}, {"name": "林佳樺", "phone": "0916330332", "store": "重劃和平"}, {"name": "洪慈君", "phone": "0981557937", "store": "吉安和平"}, {"name": "鄭志偉", "phone": "0925120261", "store": "吉安和平"}, {"name": "周靖富", "phone": "0989554354", "store": "吉安和平"}, {"name": "羅毅展", "phone": "0937621529", "store": "吉安和平"}, {"name": "温珞廷", "phone": "0922655883", "store": "吉安和平"}, {"name": "盧姿妙", "phone": "0937975437", "store": "吉安和平"}, {"name": "邱慧玲", "phone": "0913929282", "store": "吉安和平"}, {"name": "林煥鈞", "phone": "0903530994", "store": "吉安和平"}, {"name": "游繪民", "phone": "0922910430", "store": "重劃和平"}];
+if(p==='/api/borrower-lookup'){const phone=String(u.query.phone||'').replace(/\D/g,'');const seed=SEED_PEOPLE.find(x=>x.phone===phone);if(seed)return send(res,200,seed);const r=[...db.records].reverse().find(x=>String(x.phone||'').replace(/\D/g,'')===phone);
 return send(res,200,r?{name:r.name,store:r.store}:{});}
 
 // staff/admin
