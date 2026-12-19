@@ -22,9 +22,19 @@ if(!c.store)c.store=props[0].store||'吉安和平';
 let changed=false;
 props.forEach(p=>{if(p.agentLineId!==c.id){p.agentLineId=c.id;changed=true}});
 return true}
+function matchScore(p,text){let sc=0;const t=String(text||'');
+const budget=(t.match(/(\d+(?:\.\d+)?)\s*萬/)||[])[1];const price=parseFloat(p.price);
+if(budget&&price){if(price<=+budget)sc+=3;else if(price<=+budget*1.2)sc+=1;else sc-=3}
+for(const k of ['透天','別墅','華廈','大樓','公寓','套房','店面','土地','農地','建地','車位','廠房'])if(t.includes(k)&&(p.type||'').includes(k))sc+=3;
+const words=t.replace(/追蹤|訂閱|我想|我要|找|買|賣|預算|以內|以下|萬|透天|別墅|華廈|大樓|公寓|套房|店面|土地|農地|建地|車位|廠房/g,' ').split(/[\s,，、]+/).filter(w=>w.length>=2);
+for(const w of words)if((p.address||'').includes(w)||(p.feature||'').includes(w))sc+=2;
+return sc}
+function trackPush(prop,kind){if(!['委託中','已延期'].includes(prop.status))return;
+const area=String(prop.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');
+for(const tr of (db.tracks||[])){if(matchScore(prop,tr.text)>=3)pushOne(tr.id,(kind==='drop'?'💰 降價符合您的追蹤！':'🆕 新物件符合您的追蹤！')+'\n🏠 '+area+'一帶 '+(prop.type||'')+'\n💰 價格：'+(prop.price||'')+'\n有興趣回覆我們預約賞屋 🙋')}}
 async function aiReply(text,sender,guest){
 const key=db.settings.geminiKey;if(!key)return null;
-const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).slice(0,200).map(p=>{
+const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).map(p=>({p,sc:matchScore(p,text)})).sort((a,b)=>b.sc-a.sc).filter(x=>x.sc>0).slice(0,60).map(x=>x.p).map(p=>{
 const kr=keyState(p.code,'key'),dr=keyState(p.code,'doc');
 if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return area+'一帶 '+(p.type||'')+' 價格'+(p.price||'')+(p.buildPing?' 建坪'+p.buildPing:'')+(p.landPing?' 地坪'+p.landPing:'')+(p.layout?' 格局'+p.layout:'')+(p.feature?' 特色'+p.feature:'');}
 return p.code+' '+p.address+' '+(p.type||'')+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'')+(p.buildPing?' 建坪'+p.buildPing:'')+(p.landPing?' 地坪'+p.landPing:'')+(p.layout?' 格局'+p.layout:'')+(p.feature?' 特色'+p.feature:'')+' 鑰匙:'+(kr?(kr.status+' '+kr.name+' '+kr.store+' '+kr.phone):'在店內')+' 產調:'+(dr?(dr.status+' '+dr.name):'在店內')}).join('\n');
@@ -554,7 +564,7 @@ for(const t of targets)await pushOne((seekC?'🆕 有客人找你':'🆕 新客�
 save();
 const ai=await aiReply(text,sender,true);
 await lineReply(ev.replyToken,ai||'您好，弘天團隊為您服務🏠\n想找房子直接打字告訴我們，例如「預算500萬想找吉安透天」，我們幫您配對店內物件。\n也可以點下方選單：最新物件／買房諮詢／賣房評估／預約賞屋。');
-const _ph=/評估|估價|賣房/.test(text)?[]:db.properties.filter(x=>(x.status==='委託中'||x.status==='已延期')&&x.photos&&x.photos.length).slice(0,3);for(const p of _ph)await pushOneImage(id,p.photos[0]);}
+const _ph=/評估|估價|賣房/.test(text)?[]:db.properties.filter(x=>(x.status==='委託中'||x.status==='已延期')&&x.photos&&x.photos.length&&matchScore(x,text)>=3).slice(0,3);for(const p of _ph)await pushOneImage(id,p.photos[0]);}
 if(false)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
 db.lineContacts=db.lineContacts.slice(0,500);save();return send(res,200,{ok:true});}
 if(p==='/api/setup-status')return send(res,200,{needsSetup:!db.settings.adminPinHash});
@@ -674,7 +684,7 @@ if(b.correctedEnd)rv.proposed.commissionEnd=b.correctedEnd;
 if(rv.proposed.status)prop.status=rv.proposed.status;markSold(prop);
 if(rv.proposed.commissionEnd&&rv.proposed.commissionEnd!==prop.commissionEnd){prop.commissionEnd=rv.proposed.commissionEnd;prop.expiryNotified=false;prop.expiredAskNotified=false;prop.expiryNotifiedDays=(prop.expiryNotifiedDays||[]).filter(x=>!x.endsWith(':'+prop.commissionEnd));if(prop.status==='已過期'&&new Date(prop.commissionEnd+'T23:59:59+08:00')>=Date.now())prop.status='已延期'}
 if(rv.proposed.note)prop.note=rv.proposed.note;
-if(rv.proposed.price){if(prop.price&&parseFloat(rv.proposed.price)<parseFloat(prop.price)){prop.priceDrop={from:prop.price,to:rv.proposed.price,at:new Date().toISOString()}}prop.price=rv.proposed.price;}
+if(rv.proposed.price){if(prop.price&&parseFloat(rv.proposed.price)<parseFloat(prop.price)){prop.priceDrop={from:prop.price,to:rv.proposed.price,at:new Date().toISOString()};setTimeout(()=>trackPush(prop,'drop'),500)}prop.price=rv.proposed.price;}
 if(rv.proposed.agent){prop.agent=rv.proposed.agent;prop.agentLineId=rv.proposed.agentLineId||''}
 prop.agentReport={text:rv.text,at:new Date().toISOString(),by:rv.agent};}
 rv.status='已核准';rv.reviewedBy=(auth(req)||{}).name||b.by||'';audit(req,'審核核准',rv.code+' '+rv.type);rv.reviewedAt=new Date().toISOString();save();
@@ -696,10 +706,11 @@ if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
 const _saved=db.properties.find(x=>x.code===prop.code);markSold(_saved);
 audit(req,i>=0?'編輯物件':'新增物件',prop.code+' '+prop.address);
-if(old&&old.price&&prop.price&&parseFloat(prop.price)<parseFloat(old.price))prop.priceDrop={from:old.price,to:prop.price,at:new Date().toISOString()};if(old&&old.price!==prop.price)audit(req,'改價格',prop.code+' '+prop.address+'：'+(old.price||'未填')+' → '+(prop.price||'未填'));
+if(old&&old.price&&prop.price&&parseFloat(prop.price)<parseFloat(old.price)){prop.priceDrop={from:old.price,to:prop.price,at:new Date().toISOString()};setTimeout(()=>trackPush(prop,'drop'),500)}if(old&&old.price!==prop.price)audit(req,'改價格',prop.code+' '+prop.address+'：'+(old.price||'未填')+' → '+(prop.price||'未填'));
 if(old&&old.status!==prop.status)audit(req,'改狀態',prop.code+' '+prop.address+'：'+old.status+' → '+prop.status);
 if(old&&old.agent!==prop.agent)audit(req,'改承辦人',prop.code+' '+prop.address+'：'+(old.agent||'')+' → '+(prop.agent||''));
 save();
+if(!old)setTimeout(()=>trackPush(_saved,'new'),500);
 if(!old&&db.settings.geminiKey){(async()=>{try{
 const prompt='你是房仲助理。檢查這筆新開發物件資料有沒有需要特別注意的事項：兇殺、非自然死亡、凶宅、漏水、違建、產權糾紛、查封、抵押異常、坪數異常（建坪地坪為0或不合理）。請用 Google 搜尋查這個地址的公開資訊：凶宅、兇殺、非自然死亡、法拍、漏水糾紛、實價行情異常。只能根據搜尋結果和以下資料判斷，不要編造，查不到就說無。資料：'+JSON.stringify({code:prop.code,address:prop.address,type:prop.type,price:prop.price,buildPing:prop.buildPing,landPing:prop.landPing,layout:prop.layout,feature:prop.feature,warning:prop.warning,note:prop.note})+'。有注意事項就簡短列出，沒有就只回「無」。';
 for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash']){
@@ -734,6 +745,8 @@ for(const code of (b.codes||[])){const pr=db.properties.find(x=>x.code===code);i
 save();return send(res,200,{ok:true});}
 if(p==='/api/property-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const _del=db.properties.find(x=>x.code===b.code);audit(req,'刪除物件',b.code+' '+(_del?_del.address:''));db.trash=db.trash||[];if(_del)db.trash.push({prop:_del,records:db.records.filter(r=>r.code===b.code),deletedAt:Date.now()});db.trash=db.trash.filter(t=>Date.now()-t.deletedAt<30*86400e3);db.properties=db.properties.filter(x=>x.code!==b.code);db.records=db.records.filter(r=>r.code!==b.code);db.reviews=(db.reviews||[]).filter(r=>r.code!==b.code);save();return send(res,200,{ok:true});}
+if(p==='/api/batch-expired'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0;db.properties.forEach(x=>{const exp=x.commissionEnd&&new Date(x.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期','已過期'].includes(x.status);if(exp&&(!b.agent||x.agent===b.agent)){if(b.action==='close')x.status='委託結束';if(b.action==='transfer'&&b.to){x.agent=b.to;const c=(db.lineContacts||[]).find(y=>y.name===b.to);x.agentLineId=c?c.id:''}n++}});audit(req,'批次處理過期物件',n+' 件 '+(b.action||''));save();return send(res,200,{ok:true,n});}
+if(p==='/api/transfer-agent'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0;db.properties.forEach(x=>{if(x.agent===b.from){x.agent=b.to||'秘書代管';const c=(db.lineContacts||[]).find(y=>y.name===x.agent);x.agentLineId=c?c.id:'';n++}});audit(req,'批次轉承辦',(b.from||'')+'→'+(b.to||'秘書代管')+' '+n+' 件');save();return send(res,200,{ok:true,n});}
 if(p==='/api/trash-restore'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);db.trash=db.trash||[];const i=db.trash.findIndex(t=>t.prop.code===b.code);if(i<0)return send(res,404,{error:'回收桶找不到'});const t=db.trash.splice(i,1)[0];if(!db.properties.some(x=>x.code===t.prop.code))db.properties.push(t.prop);db.records.push(...(t.records||[]));audit(req,'還原物件',b.code);save();return send(res,200,{ok:true});}
 if(p==='/api/merge-duplicate'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const keep=db.properties.find(x=>x.code===b.keep),drop=db.properties.find(x=>x.code===b.drop);if(!keep||!drop)return send(res,404,{error:'找不到物件'});for(const k in drop)if(!keep[k])keep[k]=drop[k];db.records.forEach(r=>{if(r.code===b.drop)r.code=b.keep});db.properties=db.properties.filter(x=>x.code!==b.drop);audit(req,'合併重複物件',b.drop+'→'+b.keep);save();return send(res,200,{ok:true});}
 if(p==='/api/backup-download'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;const copy=JSON.parse(JSON.stringify(db));if(copy.settings){delete copy.settings.lineToken;delete copy.settings.lineSecret;delete copy.settings.geminiKey;delete copy.settings.docSecret;delete copy.settings.adminPinHash;delete copy.settings.staffPinHash}copy.sessions={};res.writeHead(200,{'Content-Type':'application/json','Content-Disposition':'attachment; filename=hongtian-backup.json','Cache-Control':'no-store'});return res.end(JSON.stringify(copy,null,2))}
