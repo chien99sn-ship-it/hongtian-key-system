@@ -62,7 +62,7 @@ const msgs=[{type:'image',originalContentUrl:url,previewImageUrl:url}];if(text)m
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:msgs})})}catch(e){console.error('LINE reply image failed',e.message)}}
 async function pushOneImage(to,url){const token=db.settings.lineToken;if(!token||!to)return;try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});db.settings.lineCount=(db.settings.lineCount||0)+1;save()}catch(e){}}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
-try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text}]})})}catch(e){console.error('LINE reply failed',e.message)}}
+try{const r=await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const v=sessions.get(t);if(v&&v.exp&&Date.now()>v.exp)return null;return v||null}
 function clientIp(req){return String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim()}
 function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
@@ -551,8 +551,8 @@ await lineReply(ev.replyToken,`已收到回報\n物件：${prop.code} ${prop.add
 linePush(`待審核：承辦回報\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent}\n類型：${type}\n回報：${text}\n請到鑰匙管理後台「待審核」核准或退回。`,null);
 }
 else if(isInternal){
-const ai=await aiReply(text,sender);
-await lineReply(ev.replyToken,ai||fallbackReply(text,false)||(db.settings.geminiKey?'這個指令我看不懂':'AI 智能回覆還沒啟用：請管理員到後台 LINE 設定→推播與金鑰，填入 Gemini 金鑰後儲存。\n這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。'));
+const _fb=fallbackReply(text,false);const ai=(_fb&&/我要|想找|想買|預算|別墅|透天|農地|華廈|大樓|公寓|套房|店面|建地/.test(text))?null:await aiReply(text,sender);
+await lineReply(ev.replyToken,ai||_fb||(db.settings.geminiKey?'這個指令我看不懂':'AI 智能回覆還沒啟用：請管理員到後台 LINE 設定→推播與金鑰，填入 Gemini 金鑰後儲存。\n這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。'));
 }
 else if(/綁定|ID/i.test(text)&&text.length<10)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');
 else{
@@ -567,8 +567,8 @@ if(seekC)targets=[seekC.id];
 else{targets=[]}
 for(const t of targets)await pushOne((seekC?'🆕 有客人找你':'🆕 新客人需求')+'\n客人：'+((sender&&sender.name)||'客人')+(phone?'\n電話：'+phone:'')+'\n內容：'+text.slice(0,150),t);}
 save();
-const ai=await aiReply(text,sender,true);
-await lineReply(ev.replyToken,ai||fallbackReply(text,true)||'您好，弘天團隊為您服務🏠\n想找房子直接打字告訴我們，例如「預算500萬想找吉安透天」，我們幫您配對店內物件。\n也可以點下方選單：最新物件／買房諮詢／賣房評估／預約賞屋。');
+const _fb=fallbackReply(text,true);const ai=(_fb&&/我要|想找|想買|預算|別墅|透天|農地|華廈|大樓|公寓|套房|店面|建地/.test(text))?null:await aiReply(text,sender,true);
+await lineReply(ev.replyToken,ai||_fb||'您好，弘天團隊為您服務🏠\n想找房子直接打字告訴我們，例如「預算500萬想找吉安透天」，我們幫您配對店內物件。\n也可以點下方選單：最新物件／買房諮詢／賣房評估／預約賞屋。');
 const _ph=[];db.properties.filter(x=>(x.status==='委託中'||x.status==='已延期')&&x.photos&&x.photos.length&&matchScore(x,text)>=3).slice(0,3);for(const p of _ph)await pushOneImage(id,p.photos[0]);}
 if(false)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
 db.lineContacts=db.lineContacts.slice(0,500);save();return send(res,200,{ok:true});}
