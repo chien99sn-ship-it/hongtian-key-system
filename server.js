@@ -34,7 +34,7 @@ const area=String(prop.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,
 for(const tr of (db.tracks||[])){if(matchScore(prop,tr.text)>=3)pushOne(tr.id,(kind==='drop'?'💰 降價符合您的追蹤！':'🆕 新物件符合您的追蹤！')+'\n🏠 '+area+'一帶 '+(prop.type||'')+'\n💰 價格：'+(prop.price||'')+'\n有興趣回覆我們預約賞屋 🙋')}}
 async function aiReply(text,sender,guest){
 const key=db.settings.geminiKey;if(!key)return null;
-const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).map(p=>({p,sc:matchScore(p,text)})).sort((a,b)=>b.sc-a.sc).filter(x=>x.sc>0).slice(0,60).map(x=>x.p).map(p=>{
+const props=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).map(p=>({p,sc:matchScore(p,text)})).sort((a,b)=>b.sc-a.sc).filter((x,i,arr)=>x.sc>0||arr[0].sc<=0).slice(0,60).map(x=>x.p).map(p=>{
 const kr=keyState(p.code,'key'),dr=keyState(p.code,'doc');
 if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return area+'一帶 '+(p.type||'')+' 價格'+(p.price||'')+(p.buildPing?' 建坪'+p.buildPing:'')+(p.landPing?' 地坪'+p.landPing:'')+(p.layout?' 格局'+p.layout:'')+(p.feature?' 特色'+p.feature:'');}
 return p.code+' '+p.address+' '+(p.type||'')+' 承辦'+(p.agent||'')+' '+(p.store||'吉安和平')+' 價格'+(p.price||'')+(p.buildPing?' 建坪'+p.buildPing:'')+(p.landPing?' 地坪'+p.landPing:'')+(p.layout?' 格局'+p.layout:'')+(p.feature?' 特色'+p.feature:'')+' 鑰匙:'+(kr?(kr.status+' '+kr.name+' '+kr.store+' '+kr.phone):'在店內')+' 產調:'+(dr?(dr.status+' '+dr.name):'在店內')}).join('\n');
