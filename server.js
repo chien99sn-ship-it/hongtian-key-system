@@ -346,7 +346,7 @@ db.tracks=db.tracks||[];db.tracks.push({id,text,at:Date.now()});save();
 await lineReply(ev.replyToken,'✅ 已幫您追蹤「'+text.replace('我想自動追蹤','').trim()+'」\n有符合預算或降價的物件，我會推播通知您 🔔');}
 else if(/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
-const lines=['吉安和平','重劃和平'].map(store=>{const v=((db.duty||{})[store]||{})[today];const ids=Array.isArray(v)?v:(v?[v]:[]);const names=ids.map(id=>{if(String(id).startsWith('name:'))return String(id).slice(5);const c=(db.lineContacts||[]).find(x=>x.id===id);return c?c.name:''}).filter(Boolean);return '【'+store+'店】'+(names.length?names.join('、'):'弘天團隊為你服務')});
+const lines=['吉安和平','重劃和平'].map(store=>{const v=((db.duty||{})[store]||{})[today];const ids=Array.isArray(v)?v:(v?[v]:[]);const names=ids.map(id=>{if(String(id).startsWith('name:'))return String(id).slice(5);const c=(db.lineContacts||[]).find(x=>x.id===id);return c?c.name:id}).filter(Boolean);return '【'+store+'店】'+(names.length?names.join('、'):'弘天團隊為你服務')});
 await lineReply(ev.replyToken,'🗓️ 今天值班業務\n'+lines.join('\n')+'\n請留下姓名和電話，專人馬上與你聯絡。');}
 else if(/名片/.test(text)){
 const who=(db.lineContacts||[]).filter(c=>c.name&&c.card&&text.includes(c.name));
