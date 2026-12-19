@@ -104,7 +104,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   </div>`:''}
   ${(()=>{const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
   const tb=_recs.filter(r=>new Date(r.borrowedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today);
-  return `<div class="card"><h3>📋 今日彙總</h3><p style="font-size:20px;font-weight:800">今天借出 ${tb.length} 件・還沒還 ${out.length} 件・待確認歸還 ${pending.length} 件・逾時 ${overdue.length} 件${role==='admin'?'・委託 7 天內到期 '+expiring.length+' 件':''}</p></div>`})()}
+  return `<div class="card"><h3>📋 今日彙總</h3><p style="font-size:20px;font-weight:800">今天借出 ${tb.length} 件・還沒還 ${out.length} 件・待確認歸還 ${pending.length} 件・逾時 ${overdue.length} 件${role==='admin'?'・委託 7 天內到期 '+expiring.length+' 件':''}</p>${overdue.length?'<p style=\'color:#c00;font-weight:900\'>⚠️ 逾時未還：'+overdue.map(r=>{const p=props.find(x=>x.code===r.code);return (p?p.address:r.code)+'（'+r.name+'）'}).join('、')+'</p>':''}</div>`})()}
   </div>
   <div class="tabs no-print" style="position:sticky;top:0;z-index:20"><button data-page="home" onclick="goPage('home')">🏠 首頁</button>
     <button data-page="cabinet" onclick="goPage('cabinet')">鑰匙櫃</button>
@@ -271,7 +271,10 @@ function showTab(t,elOverride){
     <div class="card"><h3>Excel/CSV 匯入</h3>
     <p>匯入欄位：物件編號,物件型態,類型,總售價,合併地址,委託起始,委託到期,主建物面積,土地持分,屋齡,房,衛,廳,委託客戶,客戶行動電話,主要承辦人,特別注意（兩店資料互通；同編號或同地址自動更新合併不重複建；空白欄位不會覆蓋原資料）</p>
     <input type="file" id="csvFile" accept=".csv,.xlsx,.xls"><button onclick="importCsv()">上傳檔案匯入（Excel 直接上傳）</button><p>或在 Excel 全選複製，貼到下面直接匯入：</p><textarea id="pasteBox" rows="5" style="width:100%" placeholder="貼上 Excel 內容（含標題列）"></textarea><button onclick="importPaste()">貼上匯入</button>
-    <button class="ghost" onclick="downloadTemplate()">下載範本</button></div>
+    <button class="ghost" onclick="downloadTemplate()">下載範本</button>
+    <button class="ghost" onclick="downloadBackup()">⬇️ 下載全部資料備份</button></div>
+    ${(s.duplicates||[]).length?'<div class="card"><h3>⚠️ 重複物件（同地址）</h3>'+s.duplicates.map(d=>'<p>'+esc(d.address)+'：'+d.codes.join('、')+' <button onclick="mergeDup(\''+d.codes[0]+'\',\''+d.codes[1]+'\')">合併保留 '+d.codes[0]+'</button></p>').join('')+'</div>':''}
+    ${(s.trash||[]).length?'<div class="card"><h3>🗑️ 回收桶（30 天可還原）</h3>'+s.trash.map(t=>'<p>'+esc(t.code)+' '+esc(t.address)+' <button onclick="restoreTrash(\''+t.code+'\')">還原</button></p>').join('')+'</div>':''}
     <div class="card"><h3>QR 標籤列印</h3><a href="/labels"><button>開啟標籤列印頁</button></a></div>`;
   }
   if(t==='settings'){
@@ -531,9 +534,12 @@ async function reviewAction(id,action){const by=document.getElementById('rv_'+id
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);goPage('manage');showTab('manage');
   m_code.value=p.code;addrFill('m',p.address);m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';document.getElementById('m_agent').innerHTML='<option value="">請選擇承辦人</option>'+agentOptions(p.agent)+'<option value="__custom__">其他（手動輸入）</option>';document.getElementById('m_agent').value=p.agent;
   m_start.value=p.commissionStart||'';m_end.value=p.commissionEnd||'';m_ownerName.value=p.ownerName||'';m_ownerPhone.value=p.ownerPhone||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
-async function saveProperty(){await post('/api/property',{code:m_code.value,address:addrCompose('m'),agent:agentValue('m'),
+async function saveProperty(){const _price=parseFloat(String(m_price.value).replace(/[^0-9.]/g,''));if(m_price.value&&(_price>20000||_price<10)&&!confirm('價格 '+m_price.value+' 萬看起來異常，確定沒打錯位數？'))return;
+  if(m_ownerPhone.value&&!/^0\d{8,9}$/.test(m_ownerPhone.value.replace(/[\s-]/g,''))&&!confirm('屋主電話格式看起來不對：'+m_ownerPhone.value+'，確定儲存？'))return;
+  if(m_start.value&&m_end.value&&m_end.value<m_start.value)return alert('委託到期日比起始日早，請修正');
+  await post('/api/property',{code:m_code.value,address:addrCompose('m'),agent:agentValue('m'),
   agentLineId:m_agentLineId.value,commissionStart:m_start.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,layout:m_layout.value,feature:m_feature.value,warning:m_warning.value,buildPing:m_buildPing.value,landPing:m_landPing.value,landCounty:m_landCounty.value,landTown:m_landTown.value,landSection:m_landSection.value,landNo:m_landNo.value,ownerName:m_ownerName.value,ownerPhone:m_ownerPhone.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
-async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
+async function deleteProperty(code){const t=prompt('刪除後進回收桶 30 天可還原。請輸入物件編號確認刪除：'+code);if(t!==code)return alert('編號不符，已取消刪除');
   await post('/api/property-delete',{code});home()}
 function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?\n/);
   const sep=lines[0].includes('\t')?'\t':',';const head=lines[0].split(sep).map(h=>h.trim());
@@ -542,6 +548,8 @@ function normDate(v){if(!v)return '';const m=String(v).trim().match(/(\d{4})[\/-
 function mapRows(list){return list.map(r=>({code:r['物件編號']||r.code,address:r['合併地址']||r['地址']||r.address,agent:r['主要承辦人']||r['主要承辦']||r['承辦人']||r.agent,
     commissionStart:normDate(r['委託起始']||r['委託起始日']||r['委託起日']||r.commissionStart),commissionEnd:normDate(r['委託到期']||r['委託到期日']||r['委託期限']||r.commissionEnd),ownerName:r['委託客戶']||r['屋主姓名']||r.ownerName,ownerPhone:r['客戶行動電話']||r['屋主電話']||r.ownerPhone,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['總售價']||r['總售價(含車位)']||r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['物件型態']||r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局']||((r['房']||r['廳']||r['衛'])?((r['房']||0)+'房'+(r['廳']||0)+'廳'+(r['衛']||0)+'衛'):''),feature:r['特色'],warning:r['特別注意'],age:r['屋齡'],buildPing:r['主建物面積']||r['建坪'],landPing:r['土地持分']||r['土地持分面積坪']||r['地坪'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}))}
 async function doImport(rows){if(!rows.length)return alert('沒有可匯入的資料，請確認有標題列和地址');
+  const codes=new Set(window._state.properties.map(p=>p.code));const dup=rows.filter(r=>codes.has(r.code)).length;const noPhone=rows.filter(r=>!r.ownerPhone).length;const noAddr=rows.filter(r=>!r.address).length;
+  if(!confirm('匯入預覽：共 '+rows.length+' 筆\n與系統重複（自動合併）'+dup+' 筆\n缺屋主電話 '+noPhone+' 筆\n缺地址（會跳過）'+noAddr+' 筆\n確定匯入？'))return;
   const d=await post('/api/import',{rows});alert('匯入完成：新增 '+d.added+' 筆、更新舊資料 '+d.updated+' 筆（其中同地址合併 '+d.merged+' 筆）'+(d.missingCount?'\n有 '+d.missingCount+' 筆缺委託期間或屋主資料：\n'+d.missing.join('\n'):''));home(true)}
 async function importPaste(){const t=document.getElementById('pasteBox').value;if(!t.trim())return alert('先貼上 Excel 內容');doImport(mapRows(parseCsv(t)))}
 async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選檔案');
@@ -714,3 +722,7 @@ const r=new SR();r.lang='zh-TW';document.getElementById('voiceBtn').textContent=
 
 
 async function home(keep){try{await homeInner(keep)}catch(e){app.innerHTML='<div class="card"><h3>載入出錯</h3><p>'+esc(e.message||e)+'</p><button onclick="location.reload()">重新整理</button></div>'}}
+
+async function restoreTrash(code){await post('/api/trash-restore',{code});alert('已還原');home(true)}
+async function mergeDup(keep,drop){if(!confirm('把 '+drop+' 合併到 '+keep+'？'))return;await post('/api/merge-duplicate',{keep,drop});alert('已合併');home(true)}
+async function downloadBackup(){const r=await fetch('/api/backup-download',{headers:{Authorization:'Bearer '+localStorage.getItem('token')}});if(!r.ok)return alert('下載失敗');const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='hongtian-backup.json';a.click()}
