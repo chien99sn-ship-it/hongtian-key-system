@@ -25,8 +25,8 @@ return true}
 function matchScore(p,text){let sc=0;const t=String(text||'');
 const budget=(t.match(/(\d+(?:\.\d+)?)\s*萬/)||[])[1];const price=parseFloat(p.price);
 if(budget&&price){if(price<=+budget)sc+=3;else if(price<=+budget*1.2)sc+=1;else sc-=3}
-for(const k of ['透天','別墅','華廈','大樓','公寓','套房','店面','土地','農地','建地','車位','廠房'])if(t.includes(k)&&(p.type||'').includes(k))sc+=3;
-const words=t.replace(/追蹤|訂閱|我想|我要|找|買|賣|預算|以內|以下|萬|透天|別墅|華廈|大樓|公寓|套房|店面|土地|農地|建地|車位|廠房/g,' ').split(/[\s,，、]+/).filter(w=>w.length>=2);
+for(const k of ['透天','別墅','華廈','大樓','公寓','套房','店面','土地','農地','建地','車位','廠房'])if(t.includes(k)&&((p.type||'').includes(k)||(k==='農地'||k==='土地'||k==='建地')&&p.landPing&&!p.buildPing))sc+=3;
+const words=t.replace(/追蹤|訂閱|我想|我要|我的客人|客人|想找|找|買|賣|預算|以內|以下|一帶|附近|萬|透天|別墅|華廈|大樓|公寓|套房|店面|土地|農地|建地|車位|廠房/g,' ').split(/[\s,，、]+/).filter(w=>w.length>=2);
 for(const w of words)if((p.address||'').includes(w)||(p.feature||'').includes(w))sc+=2;
 return sc}
 function trackPush(prop,kind){if(!['委託中','已延期'].includes(prop.status))return;
