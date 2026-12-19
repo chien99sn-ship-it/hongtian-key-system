@@ -48,7 +48,7 @@ function urlOf(p){const c=String(p.code||'').trim().toUpperCase();if(SEED_URLS[c
 function propType(p){const addr=String(p.address||'');if(/\d+\s*樓/.test(addr))return '華廈';const m=(SEED_META[String(p.code||'').trim().toUpperCase()]||SEED_META[p.code]||{}).type;if(m)return m;const t=(p.type||'').trim();if(t&&t!=='一般物件'&&t!=='住宅')return t;const bp=parseFloat(p.buildPing)||0,lp=parseFloat(p.landPing)||0;if(!bp&&lp)return '土地';if(bp>=25&&lp>=100)return '農舍';if(bp>=50)return '別墅';if(bp)return '透天';return '住宅'}
 function fallbackReply(text,guest,uid){text=normText(text);
 const _area=/北昌|南昌|太昌|慶豐|宜昌|仁里|東昌|化仁/.test(text)?['吉安鄉','花蓮市']:/鳳林/.test(text)?['鳳林鎮']:/玉里/.test(text)?['玉里鎮']:/壽豐/.test(text)?['壽豐鄉']:/新城|北埔/.test(text)?['新城鄉','花蓮市']:null;
-let list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(!_area||_area.some(a=>String(p.address||'').includes(a)))&&(!/花蓮|遠百|火車站|吉安|市區|美崙|東大門|慈濟|門諾/.test(text)||String(p.address||'').includes('花蓮'))).map(p=>({p,sc:matchScore(p,text)+(urlOf(p)?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _withUrl=list.filter(x=>urlOf(x.p)&&x.sc>0);if(_withUrl.length>=1)list=_withUrl;db.shown=db.shown||{};if(uid&&/還有|別的|其他|換一批/.test(text)&&db.shown[uid]){const ex=list.filter(x=>!db.shown[uid].includes(x.p.code));if(ex.length)list=ex}list=list.slice(0,guest?5:8);if(uid){db.shown[uid]=/還有|別的|其他|換一批/.test(text)?[...(db.shown[uid]||[]),...list.map(x=>x.p.code)]:list.map(x=>x.p.code);save()}
+let list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(!_area||_area.some(a=>String(p.address||'').includes(a)))&&(!/花蓮|遠百|火車站|吉安|市區|美崙|東大門|慈濟|門諾/.test(text)||String(p.address||'').includes('花蓮'))).map(p=>({p,sc:matchScore(p,text)+(urlOf(p)?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _withUrl=list.filter(x=>urlOf(x.p)&&x.sc>0);if(_withUrl.length>=1)list=_withUrl;db.shown=db.shown||{};if(uid&&/還有|別的|其他|換一批/.test(text)&&db.shown[uid]){const ex=list.filter(x=>!db.shown[uid].includes(x.p.code));if(ex.length)list=ex}list=list.slice(0,guest?5:8);if(uid){db.lastProp=db.lastProp||{};if(list[0])db.lastProp[uid]=list[0].p.code;db.shown[uid]=/還有|別的|其他|換一批/.test(text)?[...(db.shown[uid]||[]),...list.map(x=>x.p.code)]:list.map(x=>x.p.code);save()}
 if(!list.length||list[0].sc<2.5)return null;
 const lines=list.map(({p})=>{const meta=SEED_META[p.code]||{};const store=propStore(p);const url=urlOf(p)||(store==='重劃和平'?'https://shop.yungching.com.tw/038576777/list':'https://shop.yungching.com.tw/038460888/list');
 if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return '🏠 區域：'+area+'一帶\n🏡 類型：'+propType(p)+'\n💰 價格：'+(p.price||'')+(String(p.price).includes('萬')?'':'萬')+(p.buildPing?'\n📐 建坪：'+p.buildPing+' 坪':'')+(p.landPing?'\n📐 地坪：'+p.landPing+' 坪':'')+(p.layout?'\n🛋️ 格局：'+p.layout:'')+(p.feature?'\n✨ 特色：'+p.feature:'')+'\n🔗 '+url}
@@ -568,6 +568,22 @@ db.reviews.unshift(review);save();
 await lineReply(ev.replyToken,`已收到回報\n物件：${prop.code} ${prop.address}\n回報內容：${text}\n已送秘書審核，核准後系統自動更新。`);
 linePush(`待審核：承辦回報\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent}\n類型：${type}\n回報：${text}\n請到鑰匙管理後台「待審核」核准或退回。`,null);
 }
+else if(db.lastProp&&db.lastProp[id]&&/這間|多少錢|太貴|還在嗎|電梯|車位|照片|學校|貸款|頭期|誰承辦|屋主電話|降價了嗎|帶看幾次|委託到|可以看房|約看/.test(text)){
+const lp=db.properties.find(x=>x.code===db.lastProp[id]);
+if(lp){
+if(/誰承辦/.test(text)&&isInternal)await lineReply(ev.replyToken,'承辦：'+(lp.agent||'')+'（'+propStore(lp)+'店）');
+else if(/屋主電話/.test(text)){if(isInternal&&(sender.role!=='業務'||lp.agent===(sender.name||'')))await lineReply(ev.replyToken,'屋主：'+(lp.owner||'未登記')+' '+(lp.ownerPhone||'未登記'));else await lineReply(ev.replyToken,'屋主電話只有承辦本人、秘書、主管可以查。')}
+else if(/委託到/.test(text)){if(isInternal&&(sender.role!=='業務'||lp.agent===(sender.name||'')))await lineReply(ev.replyToken,'委託到：'+(lp.commissionEnd||'未登記'));else await lineReply(ev.replyToken,'委託期限只有承辦本人、秘書、主管可以查。')}
+else if(/帶看幾次/.test(text)&&isInternal)await lineReply(ev.replyToken,'鑰匙借出 '+db.records.filter(r=>r.code===lp.code&&r.itemType==='key').length+' 次');
+else if(/降價了嗎/.test(text))await lineReply(ev.replyToken,lp.priceDrop?'有降價紀錄，目前 '+lp.price:'目前價格 '+lp.price+'，沒有降價紀錄。');
+else if(/太貴/.test(text)){const r=fallbackReply((db.lastQ&&db.lastQ[id]||'')+' 再便宜',!isInternal,id);await lineReply(ev.replyToken,r||'我幫您找便宜一點的，請告訴我預算上限。')}
+else if(/貸款|頭期/.test(text)){const pr=parseFloat(lp.price)||0;await lineReply(ev.replyToken,'這間 '+lp.price+'\n頭期款大概 '+(pr?Math.round(pr*0.2)+'～'+Math.round(pr*0.3)+'萬':'請洽專員')+'\n實際成數依個人信用與物件條件，留電話專員幫您算。')}
+else if(/照片/.test(text))await lineReply(ev.replyToken,'照片在物件網址裡：\n'+(urlOf(lp)||'https://shop.yungching.com.tw/038460888/list'));
+else if(/電梯|車位/.test(text))await lineReply(ev.replyToken,'這間特色：'+(lp.feature||'未登記')+'\n格局：'+(lp.layout||'')+'\n網址：'+(urlOf(lp)||''));
+else if(/學校/.test(text))await lineReply(ev.replyToken,'這間在 '+(lp.address||'').replace(/\d+號.*$/,'')+' 一帶，周邊學校專員帶看時一起介紹。\n留電話幫您約。');
+else if(/可以看房|約看/.test(text))await lineReply(ev.replyToken,'可以，方便什麼時間？\n留下姓名電話，專員馬上跟您約。');
+else await lineReply(ev.replyToken,'這間目前還在售，'+lp.price+'。\n'+(urlOf(lp)||'')+'\n要約看嗎？留電話幫您安排。');
+}}
 else if(isInternal){
 db.lastQ=db.lastQ||{};const _t2=/再便宜|便宜一點|換|還有|其他|別的/.test(text)&&db.lastQ[id]?db.lastQ[id]+' '+text:text;db.lastQ[id]=_t2;save();const _fb=fallbackReply(_t2,false,id);const ai=_fb?null:await aiReply(text,sender);
 await lineReply(ev.replyToken,ai||_fb||(db.settings.geminiKey?'這個指令我看不懂':'AI 智能回覆還沒啟用：請管理員到後台 LINE 設定→推播與金鑰，填入 Gemini 金鑰後儲存。\n這個指令我看不懂，請確認格式，例如：\n・大馬路100號 狀態查詢\n・借出清單\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n打「指令」看全部指令。'));
