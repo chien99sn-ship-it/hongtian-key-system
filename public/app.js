@@ -258,7 +258,7 @@ function showTab(t,elOverride){
     <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect('m_agent','',"agentPick('m')")}
     <input id="m_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
     <label>承辦人 LINE 推播 ID（自動連結，可不填）</label><input id="m_agentLineId">
-    <label>委託期限</label><input id="m_end" type="date">
+    <label>委託起日</label><input id="m_start" type="date"><label>委託期限</label><input id="m_end" type="date">
     <label>狀態</label><select id="m_status"><option>委託中</option><option>已延期</option><option>已過期</option><option>屋主不賣</option><option>委託結束</option><option>已成交</option></select>
     <label>土地資料（農地／建地填）縣市</label><select id="m_landCounty"><option value="">不填</option>${['花蓮縣','台東縣','宜蘭縣'].map(x=>'<option'+''+'>'+x+'</option>').join('')}</select>
 <label>鄉鎮市區</label><input id="m_landTown" value="" placeholder="例：吉安鄉">
@@ -269,7 +269,7 @@ function showTab(t,elOverride){
     <label>產調狀態</label><select id="m_docState"><option>已列印</option><option>未列印</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
     <div class="card"><h3>Excel/CSV 匯入</h3>
-    <p>CSV 欄位：物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號（Excel 請另存 CSV 後上傳；空白欄位不會覆蓋原資料）</p>
+    <p>CSV 欄位：物件編號,地址,承辦人,委託起日,委託期限,屋主姓名,屋主電話,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號（兩店資料互通；同編號或同地址自動更新合併不重複建；空白欄位不會覆蓋原資料）</p>
     <input type="file" id="csvFile" accept=".csv"><button onclick="importCsv()">匯入</button>
     <button class="ghost" onclick="downloadTemplate()">下載範本</button></div>
     <div class="card"><h3>QR 標籤列印</h3><a href="/labels"><button>開啟標籤列印頁</button></a></div>`;
@@ -466,7 +466,7 @@ function propForm(p,pre){return `<label>物件編號</label><input id="${pre}_co
   <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect(pre+'_agent',p?p.agent:'',"agentPick('"+pre+"')")}
   <input id="${pre}_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
   <label>承辦人 LINE ID（自動連結，可不填）</label><input id="${pre}_line" value="${esc(p?p.agentLineId||'':'')}">
-  <label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
+  <label>委託起日</label><input id="${pre}_start" type="date" value="${esc(p?p.commissionStart||'':'')}"><label>委託期限</label><input id="${pre}_end" type="date" value="${esc(p?p.commissionEnd||'':'')}">
   <label>狀態</label><select id="${pre}_status">${['委託中','已延期','已過期','屋主不賣','委託結束','已成交'].map(x=>`<option${p&&p.status===x?' selected':''}>${x}</option>`).join('')}</select>
   <label>土地資料（農地／建地填）縣市</label><select id="${pre}_landCounty"><option value="">不填</option>${['花蓮縣','台東縣','宜蘭縣'].map(x=>'<option'+(p&&p.landCounty===x?' selected':'')+'>'+x+'</option>').join('')}</select>
 <label>鄉鎮市區</label><input id="${pre}_landTown" value="${esc(p?p.landTown||'':'')}" placeholder="例：吉安鄉">
@@ -483,7 +483,7 @@ function agentPick(pre){const ag=document.getElementById(pre+'_agent'),cu=docume
 function agentValue(pre){const ag=document.getElementById(pre+'_agent');
   return ag.value==='__custom__'?document.getElementById(pre+'_agentCustom').value.trim():ag.value}
 async function saveInline(pre){const g=id=>document.getElementById(pre+'_'+id).value;
-  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionEnd:g('end'),status:g('status'),price:g('price'),layout:g('layout'),feature:g('feature'),warning:g('warning'),buildPing:g('buildPing'),landPing:g('landPing'),landCounty:g('landCounty'),landTown:g('landTown'),landSection:g('landSection'),landNo:g('landNo'),ownerName:g('ownerName'),ownerPhone:g('ownerPhone'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
+  try{await post('/api/property',{code:g('code'),address:addrCompose(pre),type:g('type'),store:g('store'),agent:agentValue(pre),agentLineId:g('line'),commissionStart:g('start'),commissionEnd:g('end'),status:g('status'),price:g('price'),layout:g('layout'),feature:g('feature'),warning:g('warning'),buildPing:g('buildPing'),landPing:g('landPing'),landCounty:g('landCounty'),landTown:g('landTown'),landSection:g('landSection'),landNo:g('landNo'),ownerName:g('ownerName'),ownerPhone:g('ownerPhone'),keyState:g('keyState'),docState:g('docState'),docDate:g('docDate')});
   alert('已儲存');home()}catch(e){alert(e.message)}}
 async function keyReturned(code){if(!confirm('確定鑰匙已交還屋主？'))return;
   try{await post('/api/key-returned',{code,returned:true});home()}catch(e){alert(e.message)}}
@@ -530,9 +530,9 @@ async function reviewAction(id,action){const by=document.getElementById('rv_'+id
   try{await post('/api/review-action',{id,action,by,correctedEnd,correctedStatus,correctedPrice});alert(action==='approve'?'已核准並更新':'已退回');home()}catch(e){alert(e.message)}}
 function editProperty(code){const p=window._state.properties.find(x=>x.code===code);goPage('manage');showTab('manage');
   m_code.value=p.code;addrFill('m',p.address);m_agent.value=p.agent;m_agentLineId.value=p.agentLineId||'';document.getElementById('m_agent').innerHTML='<option value="">請選擇承辦人</option>'+agentOptions(p.agent)+'<option value="__custom__">其他（手動輸入）</option>';document.getElementById('m_agent').value=p.agent;
-  m_end.value=p.commissionEnd||'';m_ownerName.value=p.ownerName||'';m_ownerPhone.value=p.ownerPhone||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
+  m_start.value=p.commissionStart||'';m_end.value=p.commissionEnd||'';m_ownerName.value=p.ownerName||'';m_ownerPhone.value=p.ownerPhone||'';m_status.value=p.status;m_price.value=p.price||'';m_keyState.value=p.keyState||'在店內';m_docState.value=p.docState||'已列印';window.scrollTo(0,0)}
 async function saveProperty(){await post('/api/property',{code:m_code.value,address:addrCompose('m'),agent:agentValue('m'),
-  agentLineId:m_agentLineId.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,layout:m_layout.value,feature:m_feature.value,warning:m_warning.value,buildPing:m_buildPing.value,landPing:m_landPing.value,landCounty:m_landCounty.value,landTown:m_landTown.value,landSection:m_landSection.value,landNo:m_landNo.value,ownerName:m_ownerName.value,ownerPhone:m_ownerPhone.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
+  agentLineId:m_agentLineId.value,commissionStart:m_start.value,commissionEnd:m_end.value,status:m_status.value,price:m_price.value,layout:m_layout.value,feature:m_feature.value,warning:m_warning.value,buildPing:m_buildPing.value,landPing:m_landPing.value,landCounty:m_landCounty.value,landTown:m_landTown.value,landSection:m_landSection.value,landNo:m_landNo.value,ownerName:m_ownerName.value,ownerPhone:m_ownerPhone.value,keyState:m_keyState.value,docState:m_docState.value});alert('已儲存');home()}
 async function deleteProperty(code){if(!confirm('確定刪除 '+code+'？借還紀錄會保留。'))return;
   await post('/api/property-delete',{code});home()}
 function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?\n/);
@@ -540,9 +540,9 @@ function parseCsv(text){const lines=text.replace(/^\ufeff/,'').trim().split(/\r?
   return lines.slice(1).map(l=>{const cells=l.split(',');const o={};head.forEach((h,i)=>o[h]=(cells[i]||'').trim());return o})}
 async function importCsv(){const f=document.getElementById('csvFile').files[0];if(!f)return alert('請先選 CSV 檔');
   const rows=parseCsv(await f.text()).map(r=>({code:r['物件編號']||r.code,address:r['地址']||r.address,agent:r['承辦人']||r.agent,
-    commissionEnd:r['委託期限']||r.commissionEnd,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局'],feature:r['特色'],buildPing:r['建坪'],landPing:r['地坪'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}));
-  const d=await post('/api/import',{rows});alert('匯入 '+d.imported+' 筆');home(true)}
-function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託期限,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號\nA001,花蓮縣吉安鄉範例路1號,王小明,2027-12-31,委託中,,980萬,在店內,未列印,透天,吉安和平,3房2廳,近車站,,,,\nA002,花蓮縣吉安鄉範例段,王小明,2027-12-31,委託中,,500萬,未在店內,未列印,農地,吉安和平,,臨路,花蓮縣,吉安鄉,範例段,123-4\n';
+    commissionStart:r['委託起日']||r.commissionStart,commissionEnd:r['委託期限']||r.commissionEnd,ownerName:r['屋主姓名']||r.ownerName,ownerPhone:r['屋主電話']||r.ownerPhone,status:r['狀態']||r.status,agentLineId:r['承辦人LINE_ID']||r.agentLineId,price:r['委託價格']||r.price,keyState:r['鑰匙狀態']||r.keyState,docState:r['產調狀態']||r.docState,type:r['標的物類型']||r.type,store:r['店別']||r.store,layout:r['格局'],feature:r['特色'],buildPing:r['建坪'],landPing:r['地坪'],landCounty:r['縣市'],landTown:r['鄉鎮市區'],landSection:r['地段'],landNo:r['地號']}));
+  const d=await post('/api/import',{rows});alert('匯入完成：新增 '+d.added+' 筆、更新舊資料 '+d.updated+' 筆（其中同地址合併 '+d.merged+' 筆）'+(d.missingCount?'\n有 '+d.missingCount+' 筆缺委託期間或屋主資料：\n'+d.missing.join('\n'):''));home(true)}
+function downloadTemplate(){const csv='\ufeff物件編號,地址,承辦人,委託起日,委託期限,屋主姓名,屋主電話,狀態,承辦人LINE_ID,委託價格,鑰匙狀態,產調狀態,標的物類型,店別,格局,特色,建坪,地坪,縣市,鄉鎮市區,地段,地號\nA001,花蓮縣吉安鄉範例路1號,王小明,2026-01-01,2027-12-31,陳屋主,0912345678,委託中,,980萬,在店內,未列印,透天,吉安和平,3房2廳,近車站,,,,\nA002,花蓮縣吉安鄉範例段,王小明,2026-01-01,2027-12-31,林屋主,0987654321,委託中,,500萬,未在店內,未列印,農地,重劃和平,,臨路,花蓮縣,吉安鄉,範例段,123-4\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='物件匯入範本.csv';a.click()}
 
 function monthlyData(){
