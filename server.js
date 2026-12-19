@@ -15,7 +15,7 @@ function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on
 function rawBody(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d))})}
 function autoMatchContact(c){
 if(!c||!c.name)return false;
-const props=db.properties.filter(p=>p.agent&&p.agent===c.name);
+const props=db.properties.filter(p=>p.agent&&normName(p.agent)===normName(c.name));
 if(!props.length)return false;
 if(!c.role||c.role==='非公司人員')c.role='業務';
 if(!c.store)c.store=props[0].store||'吉安和平';
@@ -81,7 +81,8 @@ if(agentId)await pushOne(text,agentId);
 }
 async function linePushAgentOnly(text,to){await pushOne(text,to)}
 function markSold(prop){if(prop&&prop.status==='已成交'&&!prop.soldAt){prop.soldAt=new Date().toISOString();prop.soldViewings=db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length}}
-function storeOf(p){const c=(db.lineContacts||[]).find(x=>x.name&&p.agent&&x.name.trim()===p.agent.trim());return (c&&c.store)||p.store||'吉安和平'}
+const normName=n=>String(n||'').trim().replace(/温/g,'溫');
+function storeOf(p){const c=(db.lineContacts||[]).find(x=>x.name&&p.agent&&normName(x.name)===normName(p.agent));return (c&&c.store)||p.store||'吉安和平'}
 function ownerReport(p){
 const recs=db.records.filter(r=>r.code===p.code&&r.itemType==='key');
 const week=recs.filter(r=>Date.now()-new Date(r.borrowedAt)<7*86400e3);
@@ -210,7 +211,7 @@ continue;}
 if(type!=='user'&&!/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text))continue;
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
 const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&text.includes(x.address)));
-const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&c.name===prop.agent)));
+const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&normName(c.name)===normName(prop.agent))));
 const sender=db.lineContacts.find(c=>c.id===(src.userId||id))||db.lineContacts.find(c=>c.id===id);
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 const codeMatches=db.properties.filter(x=>x.code&&text.includes(x.code));
@@ -697,7 +698,7 @@ const prop={code:b.code,address:b.address,type:b.type||(old?old.type||'':''),lay
 price:b.price!==undefined?(b.price&&!/萬$|元$/.test(String(b.price).trim())?String(b.price).trim()+'萬':b.price):(old?old.price||'':''),
 keyState:b.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:b.docState||(old?old.docState||'已列印':'已列印'),qrPrinted:b.qrPrinted!==undefined?!!b.qrPrinted:(old?!!old.qrPrinted:false),keyCount:b.keyCount!==undefined?Number(b.keyCount)||1:(old?old.keyCount||1:1),keyLost:old?!!old.keyLost:false,reservations:old?old.reservations||[]:[],docDate:b.docDate!==undefined?b.docDate:(old?old.docDate||'':''),keyReturned:old?!!old.keyReturned:false};
-if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
+if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(prop.agent));if(c)prop.agentLineId=c.id}
 if(i>=0)db.properties[i]={...db.properties[i],...prop};else db.properties.push(prop);
 const _saved=db.properties.find(x=>x.code===prop.code);markSold(_saved);
 audit(req,i>=0?'編輯物件':'新增物件',prop.code+' '+prop.address);
@@ -712,7 +713,7 @@ for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash']){
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}]})});
 const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
 if(out){if(out!=='無'&&!out.startsWith('無')){const saved=db.properties.find(x=>x.code===prop.code);if(saved){saved.warning=(saved.warning?saved.warning+'；':'')+out.slice(0,200);save();
-const c=(db.lineContacts||[]).find(x=>x.name===prop.agent);if(c)await pushOne('⚠️ 新物件特別注意\n'+prop.code+' '+prop.address+'\n'+out.slice(0,300),c.id);}}break}}
+const c=(db.lineContacts||[]).find(x=>normName(x.name)===normName(prop.agent));if(c)await pushOne('⚠️ 新物件特別注意\n'+prop.code+' '+prop.address+'\n'+out.slice(0,300),c.id);}}break}}
 }catch(e){}})()}
 const dup=db.properties.find(x=>x.code!==prop.code&&x.address.trim()===prop.address.trim()&&!['已成交','委託結束','屋主不賣'].includes(x.status));
 if(dup)linePush(`⚠️ 地址重複提醒\n地址：${prop.address}\n新物件：${prop.code}（承辦 ${prop.agent||''}）\n舊物件：${dup.code}（承辦 ${dup.agent||''}）\n同地址但委託編號不同，請秘書確認是否需要更新編號或承辦人。`,null);
@@ -740,8 +741,8 @@ for(const code of (b.codes||[])){const pr=db.properties.find(x=>x.code===code);i
 save();return send(res,200,{ok:true});}
 if(p==='/api/property-delete'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const _del=db.properties.find(x=>x.code===b.code);audit(req,'刪除物件',b.code+' '+(_del?_del.address:''));db.trash=db.trash||[];if(_del)db.trash.push({prop:_del,records:db.records.filter(r=>r.code===b.code),deletedAt:Date.now()});db.trash=db.trash.filter(t=>Date.now()-t.deletedAt<30*86400e3);db.properties=db.properties.filter(x=>x.code!==b.code);db.records=db.records.filter(r=>r.code!==b.code);db.reviews=(db.reviews||[]).filter(r=>r.code!==b.code);save();return send(res,200,{ok:true});}
-if(p==='/api/batch-expired'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0;db.properties.forEach(x=>{const exp=x.commissionEnd&&new Date(x.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期','已過期'].includes(x.status);if(exp&&(!b.agent||x.agent===b.agent)){if(b.action==='close')x.status='委託結束';if(b.action==='transfer'&&b.to){x.agent=b.to;const c=(db.lineContacts||[]).find(y=>y.name===b.to);x.agentLineId=c?c.id:''}n++}});audit(req,'批次處理過期物件',n+' 件 '+(b.action||''));save();return send(res,200,{ok:true,n});}
-if(p==='/api/transfer-agent'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0;db.properties.forEach(x=>{if(x.agent===b.from){x.agent=b.to||'秘書代管';const c=(db.lineContacts||[]).find(y=>y.name===x.agent);x.agentLineId=c?c.id:'';n++}});audit(req,'批次轉承辦',(b.from||'')+'→'+(b.to||'秘書代管')+' '+n+' 件');save();return send(res,200,{ok:true,n});}
+if(p==='/api/batch-expired'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0;db.properties.forEach(x=>{const exp=x.commissionEnd&&new Date(x.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期','已過期'].includes(x.status);if(exp&&(!b.agent||x.agent===b.agent)){if(b.action==='close')x.status='委託結束';if(b.action==='transfer'&&b.to){x.agent=b.to;const c=(db.lineContacts||[]).find(y=>normName(y.name)===normName(b.to));x.agentLineId=c?c.id:''}n++}});audit(req,'批次處理過期物件',n+' 件 '+(b.action||''));save();return send(res,200,{ok:true,n});}
+if(p==='/api/transfer-agent'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0;db.properties.forEach(x=>{if(x.agent===b.from){x.agent=b.to||'秘書代管';const c=(db.lineContacts||[]).find(y=>normName(y.name)===normName(x.agent));x.agentLineId=c?c.id:'';n++}});audit(req,'批次轉承辦',(b.from||'')+'→'+(b.to||'秘書代管')+' '+n+' 件');save();return send(res,200,{ok:true,n});}
 if(p==='/api/trash-restore'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);db.trash=db.trash||[];const i=db.trash.findIndex(t=>t.prop.code===b.code);if(i<0)return send(res,404,{error:'回收桶找不到'});const t=db.trash.splice(i,1)[0];if(!db.properties.some(x=>x.code===t.prop.code))db.properties.push(t.prop);db.records.push(...(t.records||[]));audit(req,'還原物件',b.code);save();return send(res,200,{ok:true});}
 if(p==='/api/merge-duplicate'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const keep=db.properties.find(x=>x.code===b.keep),drop=db.properties.find(x=>x.code===b.drop);if(!keep||!drop)return send(res,404,{error:'找不到物件'});for(const k in drop)if(!keep[k])keep[k]=drop[k];db.records.forEach(r=>{if(r.code===b.drop)r.code=b.keep});db.properties=db.properties.filter(x=>x.code!==b.drop);audit(req,'合併重複物件',b.drop+'→'+b.keep);save();return send(res,200,{ok:true});}
 if(p==='/api/backup-download'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;const copy=JSON.parse(JSON.stringify(db));if(copy.settings){delete copy.settings.lineToken;delete copy.settings.lineSecret;delete copy.settings.geminiKey;delete copy.settings.docSecret;delete copy.settings.adminPinHash;delete copy.settings.staffPinHash}copy.sessions={};res.writeHead(200,{'Content-Type':'application/json','Content-Disposition':'attachment; filename=hongtian-backup.json','Cache-Control':'no-store'});return res.end(JSON.stringify(copy,null,2))}
@@ -757,7 +758,7 @@ const prop={code,address:r.address,agent:r.agent||(old?old.agent||'':''),agentLi
 price:r.price!==undefined&&r.price!==''?(/萬$|元$/.test(String(r.price).trim())?String(r.price).trim():String(r.price).trim()+'萬'):(old?old.price||'':''),
 keyState:r.keyState||(old?old.keyState||'在店內':'在店內'),
 docState:r.docState||(old?old.docState||'已列印':'已列印'),type:r.type||(old?old.type||'':''),store:r.store||(old?old.store||'吉安和平':'吉安和平'),layout:r.layout||(old?old.layout||'':''),feature:r.feature||(old?old.feature||'':''),warning:r.warning||(old?old.warning||'':''),age:r.age||(old?old.age||'':''),buildPing:r.buildPing||(old?old.buildPing||'':''),landPing:r.landPing||(old?old.landPing||'':''),landCounty:r.landCounty||(old?old.landCounty||'':''),landTown:r.landTown||(old?old.landTown||'':''),landSection:r.landSection||(old?old.landSection||'':''),landNo:r.landNo||(old?old.landNo||'':'')};
-if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&x.name.trim()===prop.agent.trim());if(c)prop.agentLineId=c.id}
+if(!prop.agentLineId&&prop.agent){const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(prop.agent));if(c)prop.agentLineId=c.id}
 if(i>=0){db.properties[i]={...db.properties[i],...prop};updated++}else{db.properties.push(prop);added++}
 const miss=[];if(!prop.commissionStart||!prop.commissionEnd)miss.push('委託期間');if(!prop.ownerName)miss.push('屋主姓名');if(!prop.ownerPhone)miss.push('屋主電話');
 if(miss.length)missing.push(prop.code+' '+prop.address+' 缺'+miss.join('、'))}
@@ -860,7 +861,7 @@ if(req.method==='GET'&&p.startsWith('/cards/')){const fn=path.basename(p);const 
 if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
 if(p==='/api/weekly-image'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
-const to=prop.agentLineId||((db.lineContacts||[]).find(c=>c.name&&c.name===prop.agent)||{}).id;
+const to=prop.agentLineId||((db.lineContacts||[]).find(c=>c.name&&normName(c.name)===normName(prop.agent))||{}).id;
 if(!to)return send(res,400,{error:'承辦尚未綁 LINE，無法傳送'});
 const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
 const dir=path.join(path.dirname(DB),'weekly');fs.mkdirSync(dir,{recursive:true});
