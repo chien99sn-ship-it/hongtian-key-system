@@ -162,7 +162,7 @@ function jumpTo(id){const e=document.getElementById(id);if(e)e.scrollIntoView({b
 function showTab(t,elOverride){
   const s=window._state,el=elOverride||document.getElementById('tab-'+t)||document.getElementById('sec-cabinet');if(!el)return;
   if(t==='cabinet'){
-    const _cnt=f=>s.properties.filter(p=>{const od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;
+    const _valid=s.properties.filter(p=>['委託中','已延期'].includes(p.status));const _cnt=f=>_valid.filter(p=>{const od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;
     const st=(od(p.keyRecord)||od(p.docRecord))?'overdue':(p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還')?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     return f==='all'||(f==='expiring'?exp:f==='out'?(st==='out'||st==='overdue'):st===f)}).length;
@@ -183,7 +183,7 @@ function showTab(t,elOverride){
     ${role==='admin'?'<button onclick="toggleAdd()">＋ 新增物件</button>':''}
     </div>
     <div id="addBox"></div>
-    <div class="grid" id="cabinetGrid">${s.properties.slice(0,60).map(p=>cabinetCard(p)).join('')}</div><p style="text-align:center;font-weight:800">共 ${s.properties.length} 件，先顯示 60 件，搜尋地址／編號／承辦人找物件</p>`;
+    <div class="grid" id="cabinetGrid">${_valid.slice(0,60).map(p=>cabinetCard(p)).join('')}</div><p style="text-align:center;font-weight:800">共 ${_valid.length} 件，先顯示 60 件，搜尋地址／編號／承辦人找物件</p>`;
   }
   if(t==='outlist'){
     const codes=new Set(s.properties.map(p=>p.code));
@@ -443,12 +443,12 @@ if(!keep)window.scrollTo(0,0);const _tb=document.querySelector('#app>.tabs'),_cs
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
-  const list=window._state.properties.filter(p=>{const st=p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+  const list=window._state.properties.filter(p=>['委託中','已延期'].includes(p.status)).filter(p=>{const st=p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     const _expd=p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now();const okF=_filter==='all'||(_filter==='valid'?(['委託中','已延期'].includes(p.status)&&!_expd):_filter==='expired'?(['委託中','已延期'].includes(p.status)&&_expd):_filter==='closed'?['委託結束','屋主不賣'].includes(p.status):_filter==='sold'?p.status==='已成交':_filter==='expiring'?exp:_filter==='out'?st==='out':st===_filter);
     return okF&&(!q||(p.code+p.address+p.agent).includes(q))&&(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store)});
   document.getElementById('cabinetGrid').innerHTML=(agent?'<div class="card"><h3>👤 '+esc(agent)+' 的物件清單：'+list.length+' 件</h3></div>':'')+list.slice(0,100).map(p=>cabinetCard(p)).join('')||'<div class="card">查不到符合的物件</div>';
-  const base=window._state.properties.filter(p=>(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store));
+  const base=window._state.properties.filter(p=>['委託中','已延期'].includes(p.status)).filter(p=>(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store));
   const btns=document.querySelectorAll('.tabs .ghost');const stOf=p=>p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   const expOf=p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
   btns.forEach(b=>{const t=b.textContent;if(t.startsWith('全部'))b.textContent='全部 '+base.length;else if(t.startsWith('在店內'))b.textContent='在店內 '+base.filter(p=>stOf(p)==='in').length;else if(t.startsWith('借出中'))b.textContent='借出中 '+base.filter(p=>stOf(p)==='out').length;else if(t.startsWith('待確認'))b.textContent='待確認 '+base.filter(p=>stOf(p)==='pending').length;else if(t.startsWith('委託將到期'))b.textContent='委託將到期 '+base.filter(expOf).length;else if(t.includes('有效'))b.textContent='✅ 有效 '+base.filter(p=>['委託中','已延期'].includes(p.status)&&!(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now())).length;else if(t.includes('過期'))b.textContent='⏰ 過期 '+base.filter(p=>['委託中','已延期'].includes(p.status)&&p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now()).length;else if(t.includes('解約'))b.textContent='❌ 解約 '+base.filter(p=>['委託結束','屋主不賣'].includes(p.status)).length;else if(t.includes('成交'))b.textContent='🎉 成交 '+base.filter(p=>p.status==='已成交').length})}
