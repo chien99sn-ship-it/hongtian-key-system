@@ -108,7 +108,6 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   </div>
   <div class="tabs no-print" style="position:sticky;top:0;z-index:20"><button data-page="home" onclick="goPage('home')">🏠 首頁</button>
     <button data-page="cabinet" onclick="goPage('cabinet')">鑰匙櫃</button><button data-page="org" onclick="goPage('org')">🗂️ 物件清單</button>
-    <button onclick="window.open('https://property-photo-desk-xm.mufan42.chatgpt.site','_blank')">📸 物件拍攝登記</button>
     <button data-page="outlist" onclick="goPage('outlist')">🔑 在誰身上</button>
     <button data-page="pending" onclick="goPage('pending')">待確認歸還</button>
     <button data-page="ranking" onclick="goPage('ranking')">🏆 本週排行榜</button>
@@ -332,7 +331,7 @@ function cabinetCard(p){
   ${p.keyRecord&&p.keyRecord.status==='待確認歸還'?`<input id="cf_${p.keyRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
-  <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button><label style="display:inline-block;background:#fff;border:2px solid #f0b429;border-radius:12px;padding:8px 14px;font-weight:800;cursor:pointer">📷 上傳照片<input type="file" accept="image/*" style="display:none" onchange="uploadPhoto('${esc(p.code)}',this)"></label>
+  <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
   <button class="ghost" onclick="uploadDoc('${esc(p.code)}','謄本',this)">📄 謄本${p.docs&&p.docs['謄本']?'✓':''}</button>
   <button class="ghost" onclick="uploadDoc('${esc(p.code)}','地籍圖',this)">🗺️ 地籍圖${p.docs&&p.docs['地籍圖']?'✓':''}</button>
   <button class="ghost" onclick="uploadDoc('${esc(p.code)}','建物成果圖',this)">🏠 成果圖${p.docs&&p.docs['建物成果圖']?'✓':''}</button>
