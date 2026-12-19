@@ -118,7 +118,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button class="ghost" onclick="orgList('expired')">⏰ 過期 ${s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now()).length}</button>
     <button class="ghost" onclick="orgList('closed')">❌ 解約 ${s.properties.filter(p=>['委託結束','屋主不賣'].includes(p.status)).length}</button>
     <button class="ghost" onclick="orgList('sold')">🎉 成交 ${s.properties.filter(p=>p.status==='已成交').length}</button></div>
-    <label>選業務</label><select id="orgAgent" onchange="orgList(window._org||'valid')"><option value="">全部業務</option>${[...new Set(s.properties.map(p=>p.agent).filter(Boolean))].sort().map(n=>'<option>'+esc(n)+'</option>').join('')}</select>
+    <label>選業務</label><select id="orgAgent" onchange="orgList(window._org||'valid')"><option value="">全部業務</option>${[...new Set(s.properties.map(p=>p.agent).filter(n=>n&&!/^\d{4}[\/\-]\d{1,2}/.test(n)&&!/^\d+$/.test(n)))].sort().map(n=>'<option>'+esc(n)+'</option>').join('')}</select>
     <div id="orgBox"></div><div class="tabs"><button class="ghost" onclick="missList('doc')">📄 缺謄本 ${s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&!(p.docs&&p.docs['謄本'])).length}</button></div><div id="missBox"></div></div>
 </div>
   <div class="page" data-page="outlist" style="display:none"><h2 style="margin:16px 4px 8px">🔑 鑰匙在誰身上</h2><div id="tab-outlist"></div></div>
@@ -165,7 +165,7 @@ function showTab(t,elOverride){
     <div class="tabs">
     <select id="agentFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
     <option value="">全部承辦人</option>
-    ${[...new Set(s.properties.map(p=>p.agent).filter(Boolean))].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
+    ${[...new Set(s.properties.map(p=>p.agent).filter(n=>n&&!/^\d{4}[\/\-]\d{1,2}/.test(n)&&!/^\d+$/.test(n)))].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
     </select>
     <select id="storeFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
     <option value="">全部店別</option><option value="吉安和平">吉安和平</option><option value="重劃和平">重劃和平</option>
@@ -276,7 +276,7 @@ function showTab(t,elOverride){
     <button class="ghost" onclick="downloadBackup()">⬇️ 下載全部資料備份</button></div>
     ${(s.duplicates||[]).length?'<div class="card"><h3>⚠️ 重複物件（同地址）</h3>'+s.duplicates.map(d=>'<p>'+esc(d.address)+'：'+d.codes.join('、')+' <button onclick="mergeDup(\''+d.codes[0]+'\',\''+d.codes[1]+'\')">合併保留 '+d.codes[0]+'</button></p>').join('')+'</div>':''}
     <div class="card"><h3>📦 批次上傳謄本／照片／地籍圖／成果圖</h3><p>檔名用物件編號命名：AA1234567_謄本.jpg、AA1234567_地籍圖.jpg、AA1234567_成果圖.jpg、AA1234567_照片1.jpg，一次全選上傳，自動分到各物件。</p><input type="file" id="bulkFiles" multiple accept="image/jpeg,image/png"><button onclick="bulkUpload()" style="width:100%;font-size:20px">⚡ 批次上傳</button><div id="bulkBox"></div></div>
-    <div class="card"><h3>👥 批次轉承辦（離職員工）</h3><p>沒有接手人就選「秘書代管」，物件照樣查得到，到期通知改給秘書主管。</p><label>原承辦</label><select id="trFrom">${[...new Set(s.properties.map(p=>p.agent).filter(Boolean))].sort().map(n=>'<option>'+esc(n)+'</option>').join('')}</select><label>接手人</label><select id="trTo"><option value="">秘書代管（無接手人）</option>${[...new Set(s.properties.map(p=>p.agent).filter(Boolean))].sort().map(n=>'<option>'+esc(n)+'</option>').join('')}</select><button onclick="transferAgent()">批次轉移</button> <button class="danger" onclick="deleteAgent()">移除該業務全部資料</button></div>
+    <div class="card"><h3>👥 批次轉承辦（離職員工）</h3><p>沒有接手人就選「秘書代管」，物件照樣查得到，到期通知改給秘書主管。</p><label>原承辦</label><select id="trFrom">${[...new Set(s.properties.map(p=>p.agent).filter(n=>n&&!/^\d{4}[\/\-]\d{1,2}/.test(n)&&!/^\d+$/.test(n)))].sort().map(n=>'<option>'+esc(n)+'</option>').join('')}</select><label>接手人</label><select id="trTo"><option value="">秘書代管（無接手人）</option>${[...new Set(s.properties.map(p=>p.agent).filter(n=>n&&!/^\d{4}[\/\-]\d{1,2}/.test(n)&&!/^\d+$/.test(n)))].sort().map(n=>'<option>'+esc(n)+'</option>').join('')}</select><button onclick="transferAgent()">批次轉移</button> <button class="danger" onclick="deleteAgent()">移除該業務全部資料</button></div>
     ${(()=>{const miss=s.properties.filter(p=>!p.ownerPhone);return miss.length?'<div class="card"><h3>📞 缺屋主電話 '+miss.length+' 件</h3><button class="ghost" onclick="document.getElementById(\'missPhone\').style.display=document.getElementById(\'missPhone\').style.display===\'none\'?\'block\':\'none\'">點開看清單</button><div id="missPhone" style="display:none">'+miss.slice(0,200).map(p=>'<p>'+esc(p.code)+' '+esc(p.address)+'（承辦 '+esc(p.agent)+'）</p>').join('')+'</div></div>':''})()}
     ${(s.trash||[]).length?'<div class="card"><h3>🗑️ 回收桶（30 天可還原）</h3>'+s.trash.map(t=>'<p>'+esc(t.code)+' '+esc(t.address)+' <button onclick="restoreTrash(\''+t.code+'\')">還原</button></p>').join('')+'</div>':''}
 `;
