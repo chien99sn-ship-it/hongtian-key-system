@@ -210,12 +210,13 @@ await lineReply(ev.replyToken,list.length?'📋 今日報名統計（'+list.leng
 continue;}
 if(type!=='user'&&!/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$/.test(text))continue;
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
-const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&text.includes(x.address)));
+const _addrCore=a=>String(a||'').replace(/\s/g,'').replace(/^.*?(市|鄉|鎮|區)/,'').replace(/\d+樓.*$/,'');
+const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&_addrCore(x.address)&&text.replace(/\s/g,'').includes(_addrCore(x.address))));
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&normName(c.name)===normName(prop.agent))));
 const sender=db.lineContacts.find(c=>c.id===(src.userId||id))||db.lineContacts.find(c=>c.id===id);
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 const codeMatches=db.properties.filter(x=>x.code&&text.includes(x.code));
-const addrMatches=db.properties.filter(x=>x.address&&(text.includes(x.address.replace(/\s/g,''))||text.includes(x.address)));
+const addrMatches=db.properties.filter(x=>x.address&&(text.includes(x.address.replace(/\s/g,''))||(_addrCore(x.address)&&text.replace(/\s/g,'').includes(_addrCore(x.address)))));
 const propMatches=codeMatches.length?codeMatches:addrMatches;
 const ambiguous=propMatches.length>1;
 
@@ -522,7 +523,7 @@ const recs=items.map(t=>keyState(prop.code,t)).filter(r=>r&&r.status==='借出�
 if(!recs.length){await lineReply(ev.replyToken,'無法歸還：目前沒有借出中的'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'。\n物件：'+prop.code+' '+prop.address)}
 else{for(const r of recs){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString()}save();
 await lineReply(ev.replyToken,'↩️ 已申請歸還：'+recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示待確認歸還，請店內人員確認後完成歸還。')}}
-else if(prop&&isAgent&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
+else if(prop&&(isAgent||(isInternal&&/降價/.test(text)))&&/(延期|續約|不賣|收回|成交|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
 let types=[],proposed={};
 let dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/)||text.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日?/);
 if(!dm){const rm=text.match(/(?:民國)?(1\d{2})[-\/年](\d{1,2})[-\/月](\d{1,2})日?/);
