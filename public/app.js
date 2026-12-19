@@ -18,12 +18,10 @@ async function borrowPage(code){
   <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
   <label>店名</label><input id="n_store">
   <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p>`:`
-  <label>姓名</label><input id="name"><label>電話</label><input id="phone" inputmode="tel">
-  <label>店名</label><input id="store">
-  <p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>
+  ${(p.keyBorrowed||p.docBorrowed)?'<input id="name" type="hidden"><input id="phone" type="hidden"><input id="store" type="hidden">':`<label>姓名</label><input id="name"><label>電話</label><input id="phone" inputmode="tel"><label>店名</label><input id="store"><p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>`}
   <div class="pickrow"><button type="button" id="pickKey" class="${(p.keyBorrowed||!p.keyInStore)?'ghost':''}" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}>借鑰匙${p.keyBorrowed?'（已借出）':!p.keyInStore?'（未在店內，洽承辦）':' ✓'}</button>
   <button type="button" id="pickDoc" class="ghost" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}>借產調${p.docBorrowed?'（已借出）':!p.docPrinted?'（未列印，不能外借）':''}</button></div>
-  <button id="borrowBtn" style="background:linear-gradient(180deg,#ff7043,#d84315);font-size:24px;width:100%;margin:14px 0">🔑 確認借出</button>
+  ${(p.keyBorrowed||p.docBorrowed)?'':'<button id="borrowBtn" style="background:linear-gradient(180deg,#ff7043,#d84315);font-size:24px;width:100%;margin:14px 0">🔑 確認借出</button>'}
   ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?`<label>帶看回饋（可不選）</label><select id="feedback"><option value="">不填</option><option>買方有興趣</option><option>買方考慮中</option><option>買方會出價</option><option>買方沒興趣</option><option>價格太高</option><option>格局不合</option></select><button id="returnBtn" style="background:linear-gradient(180deg,#00acc1,#006064);width:100%;margin:10px 0;font-size:22px">↩️ 申請歸還</button>`:''}
   <p id="msg"></p><button class="ghost" onclick="location.href='/'">🏠 返回首頁</button>`}</div>`;
   const mb=document.getElementById('mapBtn');
