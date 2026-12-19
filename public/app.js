@@ -440,7 +440,11 @@ function filterCabinet(){const q=document.getElementById('q').value;
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     const okF=_filter==='all'||(_filter==='expiring'?exp:_filter==='out'?st==='out':st===_filter);
     return okF&&(!q||(p.code+p.address+p.agent).includes(q))&&(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store)});
-  document.getElementById('cabinetGrid').innerHTML=list.slice(0,100).map(p=>cabinetCard(p)).join('')||'<div class="card">查不到符合的物件</div>'}
+  document.getElementById('cabinetGrid').innerHTML=(agent?'<div class="card"><h3>👤 '+esc(agent)+' 的物件清單：'+list.length+' 件</h3></div>':'')+list.slice(0,100).map(p=>cabinetCard(p)).join('')||'<div class="card">查不到符合的物件</div>';
+  const base=window._state.properties.filter(p=>(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store));
+  const btns=document.querySelectorAll('.tabs .ghost');const stOf=p=>p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+  const expOf=p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
+  btns.forEach(b=>{const t=b.textContent;if(t.startsWith('全部'))b.textContent='全部 '+base.length;else if(t.startsWith('在店內'))b.textContent='在店內 '+base.filter(p=>stOf(p)==='in').length;else if(t.startsWith('借出中'))b.textContent='借出中 '+base.filter(p=>stOf(p)==='out').length;else if(t.startsWith('待確認'))b.textContent='待確認 '+base.filter(p=>stOf(p)==='pending').length;else if(t.startsWith('委託將到期'))b.textContent='委託將到期 '+base.filter(expOf).length})}
 function filterRecords(){const q=document.getElementById('rq').value;
   document.querySelectorAll('.rec-row').forEach(r=>r.style.display=r.dataset.text.includes(q)?'':'none')}
 function agentOptions(sel){const names=[...new Set([...(window._contacts||[]).filter(c=>c.name&&['業務','主管'].includes(c.role)).map(c=>c.name),...(window._state?window._state.properties.map(p=>p.agent).filter(Boolean):[])])];
