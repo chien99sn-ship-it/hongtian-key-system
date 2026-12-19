@@ -396,7 +396,7 @@ const q=text.replace(/^屋主回報\s*/,'').trim();
 const matches=db.properties.filter(p=>p.code===q||p.address.includes(q));
 if(!q||!matches.length)await lineReply(ev.replyToken,'找不到物件，請打「屋主回報 地址或編號」，例如：屋主回報 大馬路100號');
 else if(matches.length>1&&!matches.some(p=>p.code===q))await lineReply(ev.replyToken,'找到多個物件，請用編號：\n'+matches.slice(0,5).map(p=>'・屋主回報 '+p.code+'（'+p.address+'）').join('\n'));
-else{const _p=matches.find(p=>p.code===q)||matches[0];if(sender.role==='業務'&&!(_p.agentLineId===id||(sender.name&&_p.agent===sender.name)))await lineReply(ev.replyToken,'屋主回報只能查自己承辦的物件，請洽承辦、秘書或主管。');else await lineReply(ev.replyToken,ownerReport(_p));}
+else{const _p=matches.find(p=>p.code===q)||matches[0];if(sender.role==='業務'&&!(_p.agentLineId===id||(sender.name&&_p.agent===sender.name)))await lineReply(ev.replyToken,'屋主回報只能查自己承辦的物件，請洽承辦、秘書或主管。');else await lineReply(ev.replyToken,ownerReport(_p)+'\n\n🖼️ 屋主週報圖（點開長按存圖傳屋主）：\nhttps://hongtian-key-system.fly.dev/weekly-img/'+docToken(_p.code,'weekly'))}
 }else if(text==='本週回報'){
 const mine=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(p.agentLineId===id||(sender.name&&p.agent===sender.name)));
 const list=(mine.length?mine:(sender.role==='業務'?[]:db.properties.filter(p=>['委託中','已延期'].includes(p.status))));
