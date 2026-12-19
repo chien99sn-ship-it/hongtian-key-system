@@ -18,7 +18,7 @@ async function borrowPage(code){
   <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
   <label>店名</label><input id="n_store">
   <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p>`:`
-  ${(p.keyBorrowed||p.docBorrowed)?'<input id="name" type="hidden"><input id="phone" type="hidden"><input id="store" type="hidden">':`<label>姓名</label><input id="name"><label>電話</label><input id="phone" inputmode="tel"><label>店名</label><input id="store"><p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>`}
+  ${(p.keyBorrowed||p.docBorrowed)?'<input id="name" type="hidden"><input id="phone" type="hidden"><input id="store" type="hidden">':`<label>姓名</label><input id="name" autocomplete="off"><label>電話</label><input id="phone" inputmode="tel" autocomplete="off"><label>店名</label><input id="store" autocomplete="off"><p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>`}
   <div class="pickrow"><button type="button" id="pickKey" class="${(p.keyBorrowed||!p.keyInStore)?'ghost':''}" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}>借鑰匙${p.keyBorrowed?'（已借出）':!p.keyInStore?'（未在店內，洽承辦）':' ✓'}</button>
   <button type="button" id="pickDoc" class="ghost" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}>借產調${p.docBorrowed?'（已借出）':!p.docPrinted?'（未列印，不能外借）':''}</button></div>
   ${(p.keyBorrowed||p.docBorrowed)?'':'<button id="borrowBtn" style="background:linear-gradient(180deg,#ff7043,#d84315);font-size:24px;width:100%;margin:14px 0">🔑 確認借出</button>'}
@@ -32,18 +32,17 @@ async function borrowPage(code){
     document.getElementById('msg').textContent=d.agentNotified?'已通知承辦人，請等承辦確認委託狀態。':'已送到後台待審核，請等店內確認。'}
     catch(e){document.getElementById('msg').textContent=e.message}};
   const phone=document.getElementById('phone');
-  if(phone)phone.addEventListener('blur',async()=>{
+  if(phone){phone.addEventListener('input',async()=>{const digits=phone.value.replace(/\D/g,'');if(digits.length===10){const d=await api('/api/borrower-lookup?phone='+encodeURIComponent(phone.value));if(d.name){document.getElementById('name').value=d.name;document.getElementById('store').value=d.store}}});phone.addEventListener('blur',async()=>{
     const digits=phone.value.replace(/\D/g,'');
     if(digits.length<9||digits.length>10){document.getElementById('msg').textContent='⚠️ 電話號碼好像少一位，請檢查';return}
     const d=await api('/api/borrower-lookup?phone='+encodeURIComponent(phone.value));
-    if(d.name){document.getElementById('name').value=d.name;document.getElementById('store').value=d.store}});
+    if(d.name){document.getElementById('name').value=d.name;document.getElementById('store').value=d.store}})}
   const nameInput=document.getElementById('name');
   if(nameInput)nameInput.addEventListener('blur',async()=>{if(!nameInput.value.trim())return;
     const d=await api('/api/borrower-by-name?name='+encodeURIComponent(nameInput.value.trim()));
     if(d.phone){document.getElementById('phone').value=d.phone;document.getElementById('store').value=d.store}});
   const pick={key:!(p.keyBorrowed||!p.keyInStore),doc:false};
-  try{const sv=JSON.parse(localStorage.getItem('borrower')||'null');
-  if(sv&&document.getElementById('name')){document.getElementById('name').value=sv.name||'';document.getElementById('phone').value=sv.phone||'';document.getElementById('store').value=sv.store||''}}catch(e){}
+  try{localStorage.removeItem('borrower')}catch(e){}
   const pk=document.getElementById('pickKey'),pd=document.getElementById('pickDoc');
   if(pk)pk.onclick=()=>{pick.key=!pick.key;pk.className=pick.key?'':'ghost';pk.textContent='借鑰匙'+(pick.key?' ✓':'')};
   if(pd)pd.onclick=()=>{pick.doc=!pick.doc;pd.className=pick.doc?'':'ghost';pd.textContent='借產調'+(pick.doc?' ✓':'')};
@@ -52,7 +51,6 @@ async function borrowPage(code){
     if(digits.length<9||digits.length>10){alert('電話號碼好像少一位，請檢查再借出');return}
     try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
-    try{localStorage.setItem('borrower',JSON.stringify({name:nameEl(),phone:phone.value,store:document.getElementById('store').value}))}catch(e){}
     app.innerHTML='<div class="card" style="text-align:center"><img src="/cheer.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🎉 祝你成交</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="location.href=&quot;/counter&quot;">完成</button></div>';window.scrollTo(0,0)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
