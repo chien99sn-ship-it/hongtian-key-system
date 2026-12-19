@@ -4,7 +4,7 @@ const DB=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db;
 function load(){try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{db={properties:[],records:[],settings:{lineToken:'',lineSecret:'',secretaryId:'',adminPinHash:'',staffPinHash:'',overdueHours:10},lineContacts:[]}}}
 function save(){fs.writeFileSync(DB,JSON.stringify(db,null,2))}
-load();db.lineContacts=db.lineContacts||[];db.settings.lineSecret=db.settings.lineSecret||'';db.reviews=db.reviews||[];save();
+load();process.on('uncaughtException',e=>{try{db.settings.lastError='uncaught '+e.message+' '+(e.stack||'').slice(0,500);save()}catch(_){}console.error(e)});process.on('unhandledRejection',e=>{try{db.settings.lastError='rejection '+(e&&e.message||e);save()}catch(_){}console.error(e)});db.lineContacts=db.lineContacts||[];db.settings.lineSecret=db.settings.lineSecret||'';db.reviews=db.reviews||[];save();
 db.sessions=db.sessions||{};const sessions={get:t=>db.sessions[t]||null,set:(t,v)=>{db.sessions[t]=v;save()}};
 const hash=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
 if(!db.settings.docSecret){db.settings.docSecret=crypto.randomBytes(32).toString('hex');save()}
@@ -62,7 +62,7 @@ const msgs=[{type:'image',originalContentUrl:url,previewImageUrl:url}];if(text)m
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:msgs})})}catch(e){console.error('LINE reply image failed',e.message)}}
 async function pushOneImage(to,url){const token=db.settings.lineToken;if(!token||!to)return;try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});db.settings.lineCount=(db.settings.lineCount||0)+1;save()}catch(e){}}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
-try{const r=await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});global._lastReply=r.status+' '+new Date().toISOString();if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
+try{const r=await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});global._lastReply=r.status+' '+new Date().toISOString();db.settings.lastReply=global._lastReply;save();if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const v=sessions.get(t);if(v&&v.exp&&Date.now()>v.exp)return null;return v||null}
 function clientIp(req){return String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim()}
 function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
@@ -192,12 +192,12 @@ if(req.method==='GET'&&p==='/cheer.png'){res.writeHead(200,{'Content-Type':'imag
 if(req.method==='GET'&&p==='/icon.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','icon.png')))}
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
 
-if(p==='/api/health')return send(res,200,{ok:true,lastWebhook:global._lastWebhook||null,lastReply:global._lastReply||null});
-if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);global._lastWebhook=new Date().toISOString();
+if(p==='/api/health')return send(res,200,{ok:true,lastWebhook:db.settings.lastWebhook||global._lastWebhook||null,lastReply:db.settings.lastReply||global._lastReply||null,lastError:db.settings.lastError||null});
+if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);global._lastWebhook=new Date().toISOString();db.settings.lastWebhook=global._lastWebhook;save();
 if(db.settings.lineSecret){const sig=crypto.createHmac('sha256',db.settings.lineSecret).update(raw).digest('base64');
 if(sig!==req.headers['x-line-signature']){global._lastReply='signature fail '+new Date().toISOString();return send(res,401,{error:'invalid signature'});}}
 let payload={};try{payload=JSON.parse(raw||'{}')}catch{}
-for(const ev of payload.events||[]){const src=ev.source||{};const id=src.groupId||src.roomId||src.userId;if(!id)continue;
+for(const ev of payload.events||[]){try{const src=ev.source||{};const id=src.groupId||src.roomId||src.userId;if(!id)continue;
 const type=src.groupId?'group':src.roomId?'room':'user';
 const old=db.lineContacts.find(c=>c.id===id);
 if(old){old.type=type;old.lastSeenAt=new Date().toISOString()}else db.lineContacts.unshift({id,type,firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()});
@@ -571,8 +571,8 @@ save();
 const _fb=fallbackReply(text,true);const ai=(_fb&&/我要|想找|想買|預算|別墅|透天|農地|華廈|大樓|公寓|套房|店面|建地/.test(text))?null:await aiReply(text,sender,true);
 await lineReply(ev.replyToken,ai||_fb||'您好，弘天團隊為您服務🏠\n想找房子直接打字告訴我們，例如「預算500萬想找吉安透天」，我們幫您配對店內物件。\n也可以點下方選單：最新物件／買房諮詢／賣房評估／預約賞屋。');
 const _ph=[];db.properties.filter(x=>(x.status==='委託中'||x.status==='已延期')&&x.photos&&x.photos.length&&matchScore(x,text)>=3).slice(0,3);for(const p of _ph)await pushOneImage(id,p.photos[0]);}
-if(false)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');}
-db.lineContacts=db.lineContacts.slice(0,500);save();return send(res,200,{ok:true});}
+if(false)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');
+db.lineContacts=db.lineContacts.slice(0,500);save()}catch(e){db.settings.lastError='webhook '+e.message+' '+(e.stack||'').slice(0,500);save();console.error(e)}}return send(res,200,{ok:true});}
 if(p==='/api/setup-status')return send(res,200,{needsSetup:!db.settings.adminPinHash});
 if(p==='/api/setup'&&req.method==='POST'){const b=await body(req);
 if(db.settings.adminPinHash)return send(res,400,{error:'已設定過 PIN'});
