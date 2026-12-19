@@ -62,7 +62,7 @@ const msgs=[{type:'image',originalContentUrl:url,previewImageUrl:url}];if(text)m
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:msgs})})}catch(e){console.error('LINE reply image failed',e.message)}}
 async function pushOneImage(to,url){const token=db.settings.lineToken;if(!token||!to)return;try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});db.settings.lineCount=(db.settings.lineCount||0)+1;save()}catch(e){}}
 async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
-try{const r=await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
+try{const r=await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});global._lastReply=r.status+' '+new Date().toISOString();if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const v=sessions.get(t);if(v&&v.exp&&Date.now()>v.exp)return null;return v||null}
 function clientIp(req){return String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim()}
 function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
@@ -192,9 +192,10 @@ if(req.method==='GET'&&p==='/cheer.png'){res.writeHead(200,{'Content-Type':'imag
 if(req.method==='GET'&&p==='/icon.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','icon.png')))}
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
 
-if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);
+if(p==='/api/health')return send(res,200,{ok:true,lastWebhook:global._lastWebhook||null,lastReply:global._lastReply||null});
+if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);global._lastWebhook=new Date().toISOString();
 if(db.settings.lineSecret){const sig=crypto.createHmac('sha256',db.settings.lineSecret).update(raw).digest('base64');
-if(sig!==req.headers['x-line-signature'])return send(res,401,{error:'invalid signature'});}
+if(sig!==req.headers['x-line-signature']){global._lastReply='signature fail '+new Date().toISOString();return send(res,401,{error:'invalid signature'});}}
 let payload={};try{payload=JSON.parse(raw||'{}')}catch{}
 for(const ev of payload.events||[]){const src=ev.source||{};const id=src.groupId||src.roomId||src.userId;if(!id)continue;
 const type=src.groupId?'group':src.roomId?'room':'user';
