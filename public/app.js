@@ -328,10 +328,10 @@ function cabinetCard(p){
   ${p.docRecord&&p.docRecord.status==='待確認歸還'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
-  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','謄本',this)">📄 謄本${p.docs&&p.docs['謄本']?'✓':''}</button>
+  ${role==='admin'?`<button class="ghost" onclick="uploadDoc('${esc(p.code)}','謄本',this)">📄 謄本${p.docs&&p.docs['謄本']?'✓':''}</button>
   <button class="ghost" onclick="uploadDoc('${esc(p.code)}','地籍圖',this)">🗺️ 地籍圖${p.docs&&p.docs['地籍圖']?'✓':''}</button>
   <button class="ghost" onclick="uploadDoc('${esc(p.code)}','建物成果圖',this)">🏠 成果圖${p.docs&&p.docs['建物成果圖']?'✓':''}</button>
-  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','國有承租租約',this)">📜 租約${p.docs&&p.docs['國有承租租約']?'✓':''}</button>${p.warning?' <span class="badge" style="background:#c0392b;color:#fff">⚠️ '+esc(p.warning)+'</span>':''}
+  <button class="ghost" onclick="uploadDoc('${esc(p.code)}','國有承租租約',this)">📜 租約${p.docs&&p.docs['國有承租租約']?'✓':''}</button>`:''}${p.warning?' <span class="badge" style="background:#c0392b;color:#fff">⚠️ '+esc(p.warning)+'</span>':''}
   ${role==='staff'?`<button class="ghost" onclick="copyOwnerReport('${esc(p.code)}')">📋 複製屋主回報</button><button class="ghost" onclick="ownerMonthImage('${esc(p.code)}')">🖼️ 屋主週報圖</button>`:''}
   <button class="ghost" onclick="toggleMore('${esc(p.code)}')">更多</button>
   </div>
