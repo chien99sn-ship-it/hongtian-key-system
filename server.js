@@ -432,7 +432,6 @@ if(req.method==='GET'&&p==='/month-tpl.webp'){res.writeHead(200,{'Content-Type':
 if(req.method==='GET'&&p==='/cheer.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.gif')))}
 if(req.method==='GET'&&p==='/cheer.mp4'){res.writeHead(200,{'Content-Type':'video/mp4'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.mp4')))}
 if(req.method==='GET'&&p==='/cheer.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.png')))}
-if(req.method==='GET'&&/^\/forms\/(service-fee-confirmation|pre-signing-confirmation)\.png$/.test(p)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=86400','X-Robots-Tag':'noindex, nofollow'});return res.end(fs.readFileSync(path.join(__dirname,'public',p.slice(1))))}
 if(req.method==='GET'&&p==='/icon.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','icon.png')))}
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
 
@@ -474,7 +473,18 @@ const sender=db.lineContacts.find(c=>c.id===(src.userId||id))||db.lineContacts.f
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 if(!isInternal&&(/09\d{8}/.test(text)||/我叫|姓名[:：]/.test(text)))upsertGuestNeed(id,sender,text,(db.guestCtx||{})[id]);
 const _formMatch=text.match(/^(?:我要|給我|傳給我|需要|麻煩)?\s*(服務費確認單|簽約前確認單)(?:空白|圖片|表單)?$/);
-if(_formMatch){if(!isInternal)await lineReply(ev.replyToken,'這是內部表單，只有秘書、主管、業務可以使用。');else{const _isFee=_formMatch[1]==='服務費確認單';const _formUrl='https://hongtian-key-system.fly.dev/forms/'+(_isFee?'service-fee-confirmation':'pre-signing-confirmation')+'.png';await lineReplyImage(ev.replyToken,_formUrl,'🖨️ '+_formMatch[1]+'（空白）\n點圖片儲存，或開連結列印：\n'+_formUrl)}continue;}
+if(_formMatch){if(!isInternal)await lineReply(ev.replyToken,'這是內部表單，只有秘書、主管、業務可以使用。');else await lineReply(ev.replyToken,'🖨️ '+_formMatch[1]+'\n表單準備中，正式版上傳後就能在這裡領取列印。\n\n附近沒影印機？傳 LINE 位置給我，或打「地址 附近影印」，我給你最近超商／影印店搜尋。');continue;}
+// 附近影印搜尋（業務限定）：傳 LINE 位置，或打地址＋附近影印，回 Google Maps 搜尋連結，不編店名距離
+const _locMsg=(ev.message&&ev.message.type==='location')?ev.message:null;
+const _printTrig=_locMsg||/(附近影印|影印店|哪裡.*影印|超商.*影印|影印.*超商|列印.*附近|附近.*列印)/.test(text);
+if(_printTrig){
+if(!isInternal){await lineReply(ev.replyToken,'附近影印搜尋是內部功能，只有秘書、主管、業務可以使用。');continue;}
+let _q='';
+if(_locMsg&&_locMsg.latitude&&_locMsg.longitude)_q=_locMsg.latitude+','+_locMsg.longitude;
+else{const _a=text.replace(/附近影印|影印店|哪裡可以影印|哪裡影印|超商影印|影印超商|附近列印|列印附近|幫我找|找一下|搜尋|附近|影印|列印|超商/g,' ').replace(/[，,、：:？?]/g,' ').replace(/\s+/g,' ').trim();_q=_a}
+if(!_q){await lineReply(ev.replyToken,'🖨️ 附近影印\n傳 LINE 位置給我最準\n或打地址＋附近影印\n例如：和平路一段6號 附近影印');continue;}
+const _enc=encodeURIComponent(_q);
+await lineReply(ev.replyToken,'🖨️ 附近影印\n位置：'+(_locMsg?(_locMsg.address||_locMsg.title||_q):_q)+'\n\n🏪 超商影印（7-11／全家）\nhttps://www.google.com/maps/search/?api=1&query='+encodeURIComponent('超商 影印 '+_q)+'\n\n🖨️ 影印店\nhttps://www.google.com/maps/search/?api=1&query='+encodeURIComponent('影印店 '+_q)+'\n\n點連結看最近的，距離以地圖為準。');continue;}
 const codeMatches=db.properties.filter(x=>x.code&&text.includes(x.code));
 const addrMatches=db.properties.filter(x=>x.address&&(addrLoose(text).includes(addrLoose(x.address))||(addrCoreLoose(x.address)&&addrLoose(text).includes(addrCoreLoose(x.address)))));
 const propMatches=codeMatches.length?codeMatches:addrMatches;
