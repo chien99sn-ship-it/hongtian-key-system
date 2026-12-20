@@ -122,6 +122,32 @@ if(/違建/.test(text))return '🏚️ 違建怎麼查（不編結果）\n・比
 return null;
 }
 
+// 地號/建號自動查詢：NLSC 官方 API（AddressQueryLand 門牌->地號、CadasLandInfo 地號->建號列表）
+// 注意：NLSC 地籍 API 標示「需申請」，未申請/IP未授權時回 PERMISSION DENIED，此時回 easymap 免費查詢連結，不亂編。
+const _landCache={},_landRate={};
+async function landNoReply(text,id){
+const q=text.replace(/(查|查詢|地號|建號|地段|是多少|多少|幫我|請問|的)/g,' ').replace(/\s+/g,' ').trim();
+const addr=q||text.trim();
+const now=Date.now();_landRate[id]=(_landRate[id]||[]).filter(t=>now-t<60000);
+if(_landRate[id].length>=10)return '查詢太頻繁，請等 1 分鐘再查。';
+_landRate[id].push(now);
+const key=addr.replace(/\s/g,'');
+if(_landCache[key]&&now-_landCache[key].at<86400000)return _landCache[key].msg;
+const link='https://easymap.moi.gov.tw/';
+const fallback='📍 地號/建號查詢：'+addr+'\n自動查詢暫時查不到（官方 API 需申請授權或連線失敗），我不亂編號碼。\n免費自己查（地籍圖資網路便民服務）：'+link+'\n步驟：選「門牌」→輸入縣市/鄉鎮/路名巷弄號樓→查詢→點門牌→點樓層，就會顯示地段、地號、建號。\n查到後把地段地號貼給我，我幫你接著查分區/謄本。';
+try{
+const r=await fetch('https://api.nlsc.gov.tw/idc/AddressQueryLand/'+encodeURIComponent(addr)+'/5',{signal:AbortSignal.timeout(8000),headers:{'User-Agent':'HongtianKeySystem/1.0'}});
+const body=await r.text();
+if(!r.ok||/PERMISSION DENIED|denied/i.test(body))return fallback;
+const sec=(body.match(/<section[^>]*>([^<]+)/i)||body.match(/地段[^0-9A-Za-z\u4e00-\u9fff]*([\u4e00-\u9fff]+段)/)||[])[1]||'';
+const land=(body.match(/<landno[^>]*>([^<]+)/i)||body.match(/地號[^0-9]*(\d+(?:-\d+)?)/)||[])[1]||'';
+const build=(body.match(/<buildno[^>]*>([^<]+)/i)||body.match(/建號[^0-9]*(\d+(?:-\d+)?)/)||[])[1]||'';
+if(!land&&!build)return fallback;
+let msg='📍 地號/建號查詢結果\n查詢：'+addr+(sec?'\n地段：'+sec:'')+(land?'\n地號：'+land:'')+(build?'\n建號：'+build:'')+'\n來源：國土測繪中心 API，正式以謄本為準。';
+_landCache[key]={at:now,msg};return msg;
+}catch(e){return fallback;}
+}
+
 // 業務專業知識 3法規/4貸款實務/5估價/6新人：固定回覆，內部詳細、客人簡版
 function proKnowledge(text,internal){
 const t=normText(text);
@@ -389,7 +415,7 @@ const rawText=(ev.message&&ev.message.text||'').trim();
 if(type!=='user'&&rawText){db.groupMsgs=db.groupMsgs||[];db.groupMsgs.push({g:id,u:src.userId||'',name:(_c&&_c.name)||'成員',text:rawText.replace(/^@\S+\s*/,'').trim(),at:Date.now()});db.groupMsgs=db.groupMsgs.slice(-1000);save();}
 if(type!=='user'){const _mn=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];if(!_mn.some(m=>m.isSelf))continue;}
 let text=rawText.replace(/^@\S+\s*/,'').trim();
-{const _pa=(db.pendingAddr||{})[id];if(_pa&&Date.now()-_pa.at<10*60e3&&/^(鑰匙|產調|謄本|地籍圖|成果圖|凶宅|法拍|實價|實登|滅失|違建|分區|使用分區|建蔽率|容積率)$/.test(text)){const _it=text;delete db.pendingAddr[id];save();text=_it==='凶宅'?'查凶宅 '+_pa.addr:_it==='法拍'?'查法拍 '+_pa.addr:( _it==='實價'||_it==='實登')?'實價 '+_pa.addr:(_it==='鑰匙'||_it==='產調')?_pa.addr+' 狀態查詢':_pa.addr+' '+_it;}}
+{const _pa=(db.pendingAddr||{})[id];if(_pa&&Date.now()-_pa.at<10*60e3&&/^(鑰匙|產調|謄本|地籍圖|成果圖|凶宅|法拍|實價|實登|滅失|違建|分區|使用分區|建蔽率|容積率|地號|建號)$/.test(text)){const _it=text;delete db.pendingAddr[id];save();text=_it==='凶宅'?'查凶宅 '+_pa.addr:_it==='法拍'?'查法拍 '+_pa.addr:( _it==='實價'||_it==='實登')?'實價 '+_pa.addr:(_it==='鑰匙'||_it==='產調')?_pa.addr+' 狀態查詢':_pa.addr+' '+_it;}}
 if(type!=='user'&&/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const msgs=(db.groupMsgs||[]).filter(m=>(m.g===id||m.g==='dm')&&new Date(m.at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today&&!/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(m.text));
@@ -423,10 +449,11 @@ else{const _bv=_bp.bottomPrice||_bp.floorPrice||_bp.minPrice||_bp.ownerBottom||_
 continue;}
 if(isInternal&&!_internalCmd){const _cc=copyCheckReply(text);if(_cc){await lineReply(ev.replyToken,_cc);continue;}}
 if(/^(罰|被罰|避免被罰|新人必讀|罰則|怎麼避免被罰|會被罰嗎)/.test(text.trim())&&!_internalCmd){await lineReply(ev.replyToken,penaltyReply(isInternal));continue;}
+if(isInternal&&/(地號|建號)/.test(text)&&!/(借|還|鑰匙|產調|謄本)/.test(text)){await lineReply(ev.replyToken,await landNoReply(text,id));continue;}
 if(isInternal&&/(滅失|違建)/.test(text)&&!/(借|還|鑰匙|產調)/.test(text)){await lineReply(ev.replyToken,demolishReply(text));continue;}
 if(isInternal&&!_internalCmd&&!/(鑰匙|產調|謄本|地籍圖|成果圖|凶宅|法拍|實價|實登|滅失|違建|分區|建蔽|容積|價格|多少錢|誰承辦|底價|狀態|借|還|屋主|委託|降價|成交|延期|回報|查|比價|文案|觸法)/.test(text)&&!/(透天|別墅|農舍|華廈|大樓|公寓|套房|店面|農地|建地)/.test(_nt)&&!/\d+(?:\.\d+)?\s*萬/.test(_nt)&&text.length<=40&&((/(路|街|巷|弄).{0,10}\d+\s*號/.test(text))||(/[^\s，,。]{0,16}段\s*\d+(?:-\d+)?\s*地號/.test(text))||(addrMatches.length&&/號|樓/.test(text)))){
 db.pendingAddr=db.pendingAddr||{};db.pendingAddr[id]={addr:text.trim(),at:Date.now()};save();
-await lineReply(ev.replyToken,'📍 收到地址：'+text.trim()+'\n你要查什麼？直接回項目就好：\n・鑰匙（借出狀態）\n・謄本／地籍圖／成果圖\n・凶宅\n・法拍\n・實價\n・滅失\n・違建\n・分區（建蔽率／容積率）\n也可以一次打「地址＋項目」，例如「'+text.trim()+' 謄本」。');continue;}
+await lineReply(ev.replyToken,'📍 收到地址：'+text.trim()+'\n你要查什麼？直接回項目就好：\n・鑰匙（借出狀態）\n・謄本／地籍圖／成果圖\n・凶宅\n・法拍\n・實價\n・滅失\n・違建\n・分區（建蔽率／容積率）\n・地號／建號\n也可以一次打「地址＋項目」，例如「'+text.trim()+' 謄本」。');continue;}
 {const _pk=(!_internalCmd&&!/^(查|比價)/.test(text)&&(!codeMatches.length||/分區|建蔽|容積|能蓋多少|蓋幾樓/.test(text))&&!/(鑰匙|產調|謄本|地籍圖|成果圖)/.test(text)&&!((/(透天|別墅|農舍|華廈|大樓|公寓|套房|店面|農地|建地)/.test(_nt)&&/\d+(?:\.\d+)?\s*萬/.test(_nt)&&!/(蓋|建|興建|申請).{0,6}農舍|農舍.{0,6}(資格|條件|申請)|農業.{0,4}(科系|科目|學校)|分區|建蔽|容積|能蓋多少|蓋幾樓|這塊地/.test(_nt))))?proKnowledge(text,isInternal):null;
 if(_pk){if(!isInternal){const _gcK=guestCtxUpdate(id,text);upsertGuestNeed(id,sender,text,_gcK.ctx)}await lineReply(ev.replyToken,_pk);continue;}}
 if(/(學區|學校|醫院|車站).*(距離|多遠|近嗎|附近|哪裡|怎麼走)|離.*(學區|學校|醫院|車站).*多遠|(學區|生活圈)好嗎/.test(text)&&!_internalCmd&&!/(透天|別墅|華廈|農舍|大樓|公寓|套房|店面)/.test(_nt)&&!/\d+(?:\.\d+)?\s*萬/.test(_nt)){
