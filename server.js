@@ -349,6 +349,35 @@ return '您好，跟您回報「'+p.address+'」帶看狀況：\n'
 +(()=>{const c={};recs.filter(r=>r.feedback).forEach(r=>c[r.feedback]=(c[r.feedback]||0)+1);const t=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return t?'・⚠️ 最多人反應：'+t[0]+'（'+t[1]+' 組）\n':''})()
 +(week.length===0?'・建議：近期帶看較少，可考慮調整價格或加強曝光，我再跟您討論。\n':'・目前持續有買方來看，我會繼續追蹤回饋。\n')
 +'有進一步消息我會第一時間通知您，謝謝！\n— 永慶不動產花蓮'+storeOf(p)+'加盟店 弘天團隊 '+(p.agent||'');}
+// 幫業務記憶1：忘記還鑰匙（我借的＋我承辦被借走的，逾時先列）
+function myBorrowedReply(sender,id){
+const hrs=db.settings.overdueHours||10;
+const elapsed=r=>{const ms=Date.now()-new Date(r.borrowedAt).getTime();if(!(ms>=0))return'';const h=ms/3600e3;return h<1?'借出未滿1小時':h<24?'借出約'+Math.floor(h)+'小時':'借出約'+Math.floor(h/24)+'天'+(Math.floor(h%24)?Math.floor(h%24)+'小時':'')};
+const fmt=r=>{const pr=db.properties.find(x=>x.code===r.code)||{};const over=r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>hrs*3600e3;return '・'+(over?'⚠️逾時未還 ':'')+(pr.address||r.code)+' '+(r.itemType==='doc'?'產調':'鑰匙')+'：'+r.status+'，'+elapsed(r)+'（'+new Date(r.borrowedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'）'};
+const sortRecs=a=>a.sort((x,y)=>(Date.now()-new Date(y.borrowedAt))-(Date.now()-new Date(x.borrowedAt)));
+const name=sender&&sender.name?normName(sender.name):'';
+const mine=name?sortRecs(db.records.filter(r=>['借出中','待確認歸還'].includes(r.status)&&normName(r.name||'')===name&&db.properties.some(x=>x.code===r.code))):[];
+const myProps=sortRecs(db.records.filter(r=>['借出中','待確認歸還'].includes(r.status)&&db.properties.some(x=>x.code===r.code&&(x.agentLineId===id||(name&&normName(x.agent||'')===name)))));
+const overMine=mine.filter(r=>r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>hrs*3600e3).length;
+let out='🔑 忘記還鑰匙檢查\n';
+if(!name)out+='⚠️ 你的 LINE 還沒設定姓名，查不到「你借的」，請管理員先綁定姓名。\n';
+else out+=mine.length?('你借的還沒還：'+mine.length+' 件'+(overMine?'，⚠️逾時 '+overMine+' 件':'')+'\n'+mine.slice(0,20).map(fmt).join('\n')+(mine.length>20?'\n還有 '+(mine.length-20)+' 件，請到後台查看。':'')):'✅ 你借的鑰匙／產調都還了，沒有未還。';
+out+='\n\n🏠 你承辦被借走的：'+myProps.length+' 件';
+if(myProps.length)out+='\n'+myProps.slice(0,20).map(r=>fmt(r)+'，借用人：'+r.name+'（'+(r.store||'')+'）'+(r.phone?' '+r.phone:'')).join('\n')+(myProps.length>20?'\n還有 '+(myProps.length-20)+' 件，請到後台查看。':'');
+else out+='\n✅ 你承辦的物件目前沒有鑰匙／產調借出中。';
+return out}
+// 幫業務記憶2：忘記回屋主（自己承辦，超過7天未產生回報；無紀錄明說）
+function lastOwnerReportAt(p){return p.lastOwnerReportAt||p.ownerReportedAt||p.lastReportAt||''}
+function ownerReportReminderReply(sender,id){
+const name=sender&&sender.name?normName(sender.name):'';
+const mine=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(p.agentLineId===id||(name&&normName(p.agent||'')===name)));
+if(!mine.length)return '📋 忘記回屋主檢查\n查不到你承辦的委託中物件，請確認姓名與 LINE 綁定是否一致。';
+const rows=mine.map(p=>{const at=lastOwnerReportAt(p);const days=at?Math.floor((Date.now()-new Date(at).getTime())/86400e3):null;return{p,at,days}}).filter(x=>x.days===null||x.days>=7).sort((a,b)=>(a.days===null?9999:a.days)===(b.days===null?9999:b.days)?0:(b.days===null?9999:b.days)-(a.days===null?9999:a.days));
+const noRec=rows.filter(x=>x.days===null).length;
+let out='📋 忘記回屋主檢查（你承辦 '+mine.length+' 件）\n';
+out+=rows.length?('⚠️ 超過7天未回報／無回報紀錄：'+rows.length+' 件\n'+rows.slice(0,20).map(x=>'・'+x.p.address+'：'+(x.days===null?'系統無回報紀錄':'上次產生回報 '+x.days+' 天前（'+new Date(x.at).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'})+'）')).join('\n')+(rows.length>20?'\n還有 '+(rows.length-20)+' 件，請到後台查看。':'')):'✅ 你承辦的物件7天內都有產生屋主回報紀錄。';
+out+='\n\n※ 系統以「產生屋主回報」的時間記錄；'+(noRec?'其中 '+noRec+' 件過去沒有回報時間資料，沒紀錄不代表真的沒回報，請自己確認。':'')+'之後打「地址 幫我回屋主」產生回報，就會自動記錄。';
+return out}
 function mapLink(p){const q=(p.address||'').includes('花蓮')?p.address:'花蓮縣 '+(p.address||'');return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)}
 function agentContact(p){return (db.lineContacts||[]).find(c=>c.id===p.agentLineId)||(db.lineContacts||[]).find(c=>c.name&&p.agent&&c.name===p.agent)||null}
 async function notifyAgent(p,text,opts={}){
@@ -512,6 +541,14 @@ if(_k==='key')text=_a+' 狀態查詢';else if(_k==='haunted')text='查凶宅 '+_
 // 業績口語：不製作（Chen 2026-12-20「7不製作」），不回業績資料
 if(text.trim()!=='業績'&&/(業績|賣多少|賣了幾|成交幾|誰.*(最厲害|賣最多|業績最好|成交最多)|賣最多)/.test(text)&&!/多少錢|這間|價格/.test(text)&&!_isCopyTrig){
 await lineReply(ev.replyToken,'目前沒有業績功能。');continue;}
+// 幫業務記憶1/2 口語（業務限定，客人擋；地址單查不攔）
+if(/(我借了什麼|我借了啥|我借的鑰匙|我借的產調|我借的還沒還|鑰匙還沒還|產調還沒還|還沒還的鑰匙|我的鑰匙在哪|我鑰匙在哪|鑰匙在我這|我身上有.*鑰匙|我還有什麼鑰匙|忘記還鑰匙|沒還鑰匙|我借.*沒還)/.test(text)&&!/^(借|還|歸還)\s/.test(text)&&!(propMatches.length&&/\d+\s*號/.test(text))){
+if(!isInternal){await lineReply(ev.replyToken,'鑰匙借出清單是內部功能，只有秘書、主管、業務可以使用。');continue;}
+await lineReply(ev.replyToken,myBorrowedReply(sender,src.userId||id));continue;}
+if(/(誰還沒回報|還沒回報|屋主回報了嗎|屋主回報了沒|忘記回屋主|沒回屋主|未回報|回報了沒|哪些.*沒回報|我.*回報.*清單|屋主.*回報.*了嗎)/.test(text)&&!/(延期|降價|成交|不賣|收回)/.test(text)){
+if(!isInternal){await lineReply(ev.replyToken,'屋主回報檢查是內部功能，只有秘書、主管、業務可以使用。');continue;}
+if(propMatches.length===1&&/\d+\s*號/.test(text)){const _p=propMatches[0];if(sender.role==='業務'&&!(_p.agentLineId===(src.userId||id)||(sender.name&&normName(_p.agent||'')===normName(sender.name))))await lineReply(ev.replyToken,'屋主回報只能查自己承辦的物件，請洽承辦、秘書或主管。');else{const _at=lastOwnerReportAt(_p);await lineReply(ev.replyToken,'📋 '+_p.address+'\n'+(_at?('上次產生屋主回報：'+new Date(_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'（'+Math.floor((Date.now()-new Date(_at).getTime())/86400e3)+' 天前）'):'系統無回報紀錄，沒紀錄不代表真的沒回報。')+'\n要產生回報打「'+_p.address+' 幫我回屋主」');}continue;}
+await lineReply(ev.replyToken,ownerReportReminderReply(sender,src.userId||id));continue;}
 // 屋主回報口語 -> 轉成既有屋主回報流程（權限不變）
 if(/(幫我回屋主|回屋主|跟屋主報告|向屋主報告|屋主那邊回|回報屋主|這間回報|回報一下這間|屋主回報一下)/.test(text)&&!/(延期|降價|成交|不賣|收回)/.test(text)){
 if(!isInternal){await lineReply(ev.replyToken,'屋主回報是內部功能，只有秘書、主管、業務可以使用。');continue;}
@@ -551,7 +588,7 @@ else if(/^(綁定|綁定ID|綁定 ID)$/.test(text)){
 await lineReply(ev.replyToken,'✅ 綁定收到\n'+(sender&&sender.name?sender.name+'，':'')+'你的 LINE 已記錄到弘天團隊系統。\n請等管理員在後台設定身分，設定完成就能使用內部功能。');}
 else if(/^(指令|說明|幫助|help)$/i.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'指令說明只有內部人員可以使用，請先綁定並設定身分。');
-else await lineReply(ev.replyToken,'🔎 弘天指令\n\n'+shortList([['🗓️','值班'],['🏆','排行'],['📊','統計'],['🏆','業績'],['🔑','借出清單'],['🔑','我的借出'],['↩️','待確認'],['📋','待審核'],['⚠️','逾時清單'],['📅','到期清單'],['🏠','我的物件'],['🔑','今日借出'],['📋','本週回報'],['⚠️','久未帶看'],['☀️','今日彙總'],['📊','本月統計'],['📋','屋主回報 地址'],['🔎','地址 狀態查詢'],['🔎','地址 誰借的'],['🔑','借 地址 鑰匙＋產調'],['↩️','還 地址 鑰匙＋產調'],['📸','登記']])+'\n\n地址先打就好\n系統會問你要查什麼');
+else await lineReply(ev.replyToken,'🔎 弘天指令\n\n'+shortList([['🗓️','值班'],['🏆','排行'],['📊','統計'],['🏆','業績'],['🔑','借出清單'],['🔑','我的借出'],['🔑','我借了什麼'],['📋','誰還沒回報'],['↩️','待確認'],['📋','待審核'],['⚠️','逾時清單'],['📅','到期清單'],['🏠','我的物件'],['🔑','今日借出'],['📋','本週回報'],['⚠️','久未帶看'],['☀️','今日彙總'],['📊','本月統計'],['📋','屋主回報 地址'],['🔎','地址 狀態查詢'],['🔎','地址 誰借的'],['🔑','借 地址 鑰匙＋產調'],['↩️','還 地址 鑰匙＋產調'],['📸','登記']])+'\n\n地址先打就好\n系統會問你要查什麼');
 }
 else if(/^(待確認|待確認歸還|待審核|排行|借閱排行)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
@@ -722,7 +759,7 @@ const q=text.replace(/^屋主回報\s*/,'').trim();
 const matches=db.properties.filter(p=>p.code===q||addrLoose(p.address).includes(addrLoose(q))||addrLoose(q).includes(addrCoreLoose(p.address)));
 if(!q||!matches.length)await lineReply(ev.replyToken,'找不到物件，請打「屋主回報 地址或編號」，例如：屋主回報 大馬路100號');
 else if(matches.length>1&&!matches.some(p=>p.code===q))await lineReply(ev.replyToken,'找到多個物件，請用編號：\n'+matches.slice(0,5).map(p=>'・屋主回報 '+p.code+'（'+p.address+'）').join('\n'));
-else{const _p=matches.find(p=>p.code===q)||matches[0];if(sender.role==='業務'&&!(_p.agentLineId===id||(sender.name&&_p.agent===sender.name)))await lineReply(ev.replyToken,'屋主回報只能查自己承辦的物件，請洽承辦、秘書或主管。');else await lineReply(ev.replyToken,ownerReport(_p)+'\n\n🖼️ 屋主週報圖（點開長按存圖傳屋主）：\nhttps://hongtian-key-system.fly.dev/weekly-img/'+docToken(_p.code,'weekly'))}
+else{const _p=matches.find(p=>p.code===q)||matches[0];if(sender.role==='業務'&&!(_p.agentLineId===id||(sender.name&&_p.agent===sender.name)))await lineReply(ev.replyToken,'屋主回報只能查自己承辦的物件，請洽承辦、秘書或主管。');else{_p.lastOwnerReportAt=new Date().toISOString();save();await lineReply(ev.replyToken,ownerReport(_p)+'\n\n🖼️ 屋主週報圖（點開長按存圖傳屋主）：\nhttps://hongtian-key-system.fly.dev/weekly-img/'+docToken(_p.code,'weekly'))}}
 }else if(text==='本週回報'){
 const mine=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(p.agentLineId===id||(sender.name&&p.agent===sender.name)));
 const list=(mine.length?mine:(sender.role==='業務'?[]:db.properties.filter(p=>['委託中','已延期'].includes(p.status))));
