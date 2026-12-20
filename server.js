@@ -27,7 +27,17 @@ if(!c.store)c.store=props[0].store||'吉安和平';
 let changed=false;
 props.forEach(p=>{if(p.agentLineId!==c.id){p.agentLineId=c.id;changed=true}});
 return true}
-function normText(t){return String(t||'').replace(/別整|別墅厝/g,'別墅').replace(/透天厝|獨棟厝|透天仔/g,'透天').replace(/農厝/g,'農舍').replace(/華夏/g,'華廈').replace(/兩千五百萬|兩千五百|兩千五/g,'2500萬').replace(/一千五百萬|一千五百|一千五/g,'1500萬').replace(/兩千萬|兩千/g,'2000萬').replace(/一千萬|一千/g,'1000萬').replace(/三千萬|三千/g,'3000萬').replace(/八百萬|八百/g,'800萬').replace(/九百萬|九百/g,'900萬').replace(/七百萬|七百/g,'700萬').replace(/六百萬|六百/g,'600萬').replace(/五百萬|五百/g,'500萬').replace(/四百萬|四百/g,'400萬').replace(/三百萬|三百/g,'300萬').replace(/兩百萬|兩百/g,'200萬').replace(/停車位|車庫|停車/g,'車位').replace(/有車位嗎|要車位|需車位/g,'車位').replace(/近市區|市區邊|市中心|鬧區/g,'市區').replace(/近車站|車站邊|火車站附近/g,'車站').replace(/那邊|那裡|一帶/g,'附近').replace(/房事/g,'房市').replace(/貨款/g,'貸款').replace(/稅綠|稅律/g,'稅率').replace(/利綠|利律/g,'利率').replace(/頭期(?!款)/g,'頭期款').replace(/月繳/g,'月付')}
+
+// 對話優化1-8：錯字/口語地址/排版共用
+function normTypo(t){return String(t||'').replace(/兇宅/g,'凶宅').replace(/騰本|滕本|謄夲|腾本/g,'謄本').replace(/地藉圖|地籍圗/g,'地籍圖').replace(/成菓圖/g,'成果圖').replace(/鎖匙|鑰是|要匙|钥匙/g,'鑰匙').replace(/產掉|産調|产调/g,'產調').replace(/發拍|法排/g,'法拍').replace(/實假|实价|實价/g,'實價').replace(/地号/g,'地號').replace(/建号/g,'建號').replace(/违建|圍建/g,'違建').replace(/灭失/g,'滅失').replace(/分区|分驅/g,'分區').replace(/建避率|建壁率/g,'建蔽率').replace(/溶積率|容績率|容积率/g,'容積率').replace(/業積/g,'業績').replace(/屋主回抱|屋主匯報/g,'屋主回報').replace(/借出請單/g,'借出清單').replace(/今天直班|直班人員/g,'今天值班').replace(/贷款/g,'貸款').replace(/税率/g,'稅率').replace(/头期款/g,'頭期款').replace(/预售/g,'預售').replace(/契税/g,'契稅')}
+function cnHouseNum(s){const d={'零':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};if(!/[十百]/.test(s))return s.split('').map(c=>d[c]!==undefined?d[c]:c).join('');let n=0,cur=0;for(const c of s){if(c==='十'){n+=(cur||1)*10;cur=0}else if(c==='百'){n+=(cur||1)*100;cur=0}else cur=d[c]||0}return String(n+cur)}
+function normAddr(t){let s=String(t||'');s=s.replace(/(和平|中華|中山|中央|建國|林森|中正|中美|國聯|國盛|國富|民權|自強)([一二兩三四五六七八九十百\d]+)號/g,(m,r,n)=>r+'路'+(/^\d+$/.test(n)?n:cnHouseNum(n))+'號');s=s.replace(/((?:路|街|巷|弄)(?:[一二三四五六七八九十]+段)?)([一二兩三四五六七八九十百]+)號/g,(m,pre,n)=>pre+cnHouseNum(n)+'號');s=s.replace(/((?:路|街)(?:[一二三四五六七八九十]+段)?)(\d+)(?=\s*(?:謄本|地籍圖|成果圖|凶宅|法拍|實價|實登|滅失|違建|分區|建蔽|容積|地號|建號|鑰匙|產調|狀態查詢|屋主回報|誰借))/g,'$1$2號');s=s.replace(/^(\S*(?:路|街)(?:[一二三四五六七八九十]+段)?)(\d+)$/,'$1$2號');return s}
+function addrLoose(x){return String(x||'').replace(/\s/g,'').replace(/台/g,'臺').replace(/(路|街)(?:[一二三四五六七八九十\d]+段)/g,'$1').replace(/之/g,'-')}
+function addrCoreLoose(x){return addrLoose(String(x||'').replace(/^.*?(市|鄉|鎮|區)/,'').replace(/\d+樓.*$/,''))}
+const ADDR_MENU='🔑 1 鑰匙\n🏚️ 2 凶宅\n⚖️ 3 法拍\n💰 4 實價\n🏗️ 5 滅失／違建\n🔢 6 地號／建號\n📄 7 謄本／地籍圖／成果圖\n🗺️ 8 分區（建蔽率／容積率）';
+function followMenu(){return '\n\n還要查什麼？\n不用重打地址\n回數字或項目都可以\n\n'+ADDR_MENU}
+function shortList(items){return items.slice().sort((a,b)=>a[1].length-b[1].length).map((x,i)=>x[0]+' '+(i+1)+' '+x[1]).join('\n')}
+function normText(t){return normTypo(t).replace(/不要太貴|別太貴|預算不高|價格不要太高/g,'1000萬以內不要太貴').replace(/一千五百出頭|一千五出頭/g,'1650萬').replace(/兩千五百出頭|兩千五出頭/g,'2750萬').replace(/一千出頭|一千多/g,'1100萬').replace(/兩千出頭|兩千多/g,'2100萬').replace(/三千出頭|三千多/g,'3100萬').replace(/五百出頭|五百多/g,'550萬').replace(/八百出頭|八百多/g,'850萬').replace(/(\d+(?:\.\d+)?)\s*出頭/g,(m,n)=>Math.round(+n*1.1)+'萬').replace(/(\d{3,5})\s*(?:萬)?\s*(?:以內|以下|上下|左右|內)/g,'$1萬以內').replace(/別整|別墅厝/g,'別墅').replace(/透天厝|獨棟厝|透天仔/g,'透天').replace(/農厝/g,'農舍').replace(/華夏/g,'華廈').replace(/兩千五百萬|兩千五百|兩千五/g,'2500萬').replace(/一千五百萬|一千五百|一千五/g,'1500萬').replace(/兩千萬|兩千/g,'2000萬').replace(/一千萬|一千/g,'1000萬').replace(/三千萬|三千/g,'3000萬').replace(/八百萬|八百/g,'800萬').replace(/九百萬|九百/g,'900萬').replace(/七百萬|七百/g,'700萬').replace(/六百萬|六百/g,'600萬').replace(/五百萬|五百/g,'500萬').replace(/四百萬|四百/g,'400萬').replace(/三百萬|三百/g,'300萬').replace(/兩百萬|兩百/g,'200萬').replace(/停車位|車庫|停車/g,'車位').replace(/有車位嗎|要車位|需車位/g,'車位').replace(/近市區|市區邊|市中心|鬧區/g,'市區').replace(/近車站|車站邊|火車站附近/g,'車站').replace(/那邊|那裡|一帶/g,'附近').replace(/房事/g,'房市').replace(/貨款/g,'貸款').replace(/稅綠|稅律/g,'稅率').replace(/利綠|利律/g,'利率').replace(/頭期(?!款)/g,'頭期款').replace(/月繳/g,'月付')}
 function matchScore(p,text){text=normText(text);let sc=0;const t=String(text||'');
 const budget=(t.match(/(\d+(?:\.\d+)?)\s*萬/)||t.match(/\b(\d{3,5})\b/)||[])[1];const price=parseFloat(p.price);
 if(budget&&price){if(price<=+budget)sc+=3;else if(price<=+budget*1.2)sc+=1;else sc-=3}
@@ -57,7 +67,7 @@ function upsertGuestNeed(id,sender,text,ctx){db.guestNeeds=db.guestNeeds||[];con
 function guestNeedRecommend(id,replyText){if(!replyText)return;const urls=[...new Set((String(replyText).match(/https?:\/\/[^\s）)]+/g)||[]))].slice(0,5);if(!urls.length)return;const n=(db.guestNeeds||[]).find(x=>x.guestId===id&&!x.done&&Date.now()-new Date(x.lastAt||x.at).getTime()<=30*60e3);if(n){n.recommended=[...new Set([...(n.recommended||[]),...urls])].slice(0,5);save()}}
 
 function needSummary(n){if(!n)return '';const parts=[n.area,n.budget,n.type,n.viewTime].filter(Boolean);const who=n.guestName||n.name||'客人';return who+(n.phone?' '+n.phone:'')+(parts.length?'｜'+parts.join('・'):'｜需求待確認')+(n.note?'｜'+n.note:'')}
-function todayDutyTextServer(){const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});return '今日值班：'+['吉安和平','重劃和平'].map(store=>{const v=((db.duty||{})[store]||{})[today];const ids=Array.isArray(v)?v:(v?[v]:[]);const names=ids.map(x=>String(x).startsWith('name:')?String(x).slice(5):((db.lineContacts||[]).find(c=>c.id===x)||{}).name||'').filter(Boolean);return store+' '+(names.length?names.join('／'):'未排')}).join('、')}
+function todayDutyTextServer(){const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});return '🗓️ 今日值班\n'+['吉安和平','重劃和平'].map(store=>{const v=((db.duty||{})[store]||{})[today];const ids=Array.isArray(v)?v:(v?[v]:[]);const names=ids.map(x=>String(x).startsWith('name:')?String(x).slice(5):((db.lineContacts||[]).find(c=>c.id===x)||{}).name||'').filter(Boolean);return '🏠 '+store+'：'+(names.length?names.join('／'):'未排')}).join('\n')}
 function areaInfoReply(text,lp){const src=String(text||'')+' '+String((lp&&lp.address)||'');let zone='花蓮市／吉安生活圈',info='學區、醫院與車站都在花蓮市與吉安主要生活圈內，實際距離依門牌路段不同，帶看時專員會陪您確認學區公告與車程。';
 if(/北昌|南昌|太昌/.test(src)){zone='吉安北昌生活圈';info='北昌一帶近吉安車站與花蓮市區，周邊有北昌國小等學校、日常採買方便；到慈濟醫院與花蓮車站屬短程車程生活圈，實際學區與分鐘數依門牌為準。'}
 else if(/美崙|門諾/.test(src)){zone='美崙生活圈';info='美崙一帶近門諾醫院、美崙市場與學校，生活機能完整；到花蓮車站需跨市區車程，實際距離依路段門牌確認。'}
@@ -146,6 +156,32 @@ if(!land&&!build)return fallback;
 let msg='📍 地號/建號查詢結果\n查詢：'+addr+(sec?'\n地段：'+sec:'')+(land?'\n地號：'+land:'')+(build?'\n建號：'+build:'')+'\n來源：國土測繪中心 API，正式以謄本為準。';
 _landCache[key]={at:now,msg};return msg;
 }catch(e){return fallback;}
+}
+
+
+// 一句多查：地址＋多項目一次回全部（內部）
+function addrItems(text){const cats=[['key','🔑','鑰匙',/鑰匙|產調|誰借|借出狀態|狀態查詢|查狀態/],['haunted','🏚️','凶宅',/凶宅/],['foreclosure','⚖️','法拍',/法拍/],['realprice','💰','實價',/實價|實登/],['demolish','🏗️','滅失',/滅失/],['illegal','🏗️','違建',/違建/],['landno','🔢','地號／建號',/地號|建號/],['docs','📄','謄本／地籍圖／成果圖',/謄本|地籍圖|成果圖/],['zoning','🗺️','分區（建蔽率／容積率）',/分區|建蔽|容積|能蓋多少|蓋幾樓/]];return cats.filter(c=>c[3].test(text))}
+function extractCheckAddr(text){let a=String(text||'').replace(/^(查凶宅|查法拍|查實價|實價登錄|實價|實登|法拍|凶宅)\s*/,'');for(const n of [...Object.keys(AGENT_STORE),...(db.lineContacts||[]).map(c=>c.name),...db.properties.map(x=>x.agent)])if(n&&n.length>=2)a=a.split(n).join(' ');a=a.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約|鑰匙|產調|凶宅|法拍|實價登錄|實價|實登|滅失|違建|地號|建號|使用分區|分區|建蔽率|容積率|建蔽|容積|能蓋多少|可以蓋幾樓|蓋幾樓|狀態查詢|查詢狀態|查狀態|誰借的|誰借|借出狀態|在誰身上|在哪裡|在哪|還了沒/g,' ');a=a.replace(/幫我查|幫我|查一下|查詢|查|一起|還有|以及|麻煩|請問|一下|嗎|呢/g,' ');a=a.replace(/(號|樓)的/g,'$1 ');a=a.replace(/\s(跟|和|與|都)\s/g,' ');return a.replace(/[，,、；;：:？?。!！／/]/g,' ').replace(/\s+/g,' ').trim()}
+function triggerSearch(addr,mode,id){db.searchCache=db.searchCache||{};const ck=mode+addr;const c=db.searchCache[ck];if(c&&Date.now()-c.at<7*86400e3)return c.out;if(!db.settings.geminiKey)return null;(async()=>{try{const prompt='請用 Google 搜尋查「'+addr+'」的'+mode+'公開資訊。只能根據搜尋結果回答，不要編造，簡短列重點（日期、價格、坪數），查不到寫查無公開紀錄。';const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:400}})});const d=await r.json();const out=d.candidates&&d.candidates[0]&&d.candidates[0].content.parts.map(x=>x.text||'').join('').trim();if(out){db.searchCache[ck]={at:Date.now(),out:out.slice(0,800)};save();await pushOne('🔎 上網比對結果\n'+addr+'\n'+out.slice(0,800),id)}}catch(e){await pushOne('上網比對失敗，請稍後再試。',id)}})();return ''}
+async function multiCheckReply(text,id){
+const items=addrItems(text),addr=extractCheckAddr(text),loose=addrLoose(addr);
+let matches=db.properties.filter(x=>x.code===addr||addr.includes(x.code)||(x.address&&loose&&(addrLoose(x.address).includes(loose)||loose.includes(addrCoreLoose(x.address)))));
+if(!matches.length){const road=(addr.match(/([\u4e00-\u9fff]{2,6}?(?:路|街|巷)(?:[一二三四五六七八九十]+段)?)/)||[])[1]||'';const num=(addr.match(/(\d+)號/)||[])[1]||'';if(road&&num)matches=db.properties.filter(x=>x.address&&addrLoose(x.address).includes(addrLoose(road))&&x.address.includes(num+'號'))}
+const one=matches.length===1?matches[0]:null;
+const multiNote=matches.length>1?'符合 '+matches.length+' 筆，請打物件編號再查這一項：\n'+matches.slice(0,5).map(p=>'・'+p.code+' '+p.address).join('\n'):'系統查不到這間物件，請確認地址或打物件編號。';
+const secs=[];
+for(const [key,emoji,label] of items){
+let body='';
+if(key==='key'){if(one){const kr=keyState(one.code,'key'),dr=keyState(one.code,'doc');const fmtR=(r,none)=>r?r.status+'，'+r.name+'（'+r.store+'）'+(r.phone?' '+r.phone:'')+(r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3?' ⚠️逾時':''):none;body='物件：'+one.code+' '+one.address+'\n承辦：'+(one.agent||'')+'\n鑰匙：'+fmtR(kr,'在店內')+'\n產調：'+fmtR(dr,'在店內')}else body=multiNote}
+else if(key==='docs'){if(one){const kinds=[/謄本/.test(text)&&'謄本',/地籍圖/.test(text)&&'地籍圖',/成果圖/.test(text)&&'建物成果圖'].filter(Boolean);body='物件：'+one.code+' '+one.address+'\n'+kinds.map(k=>{const u=(one.docs||{})[k];if(Array.isArray(u))return '📄 '+k+'：共 '+u.length+' 張\nhttps://hongtian-key-system.fly.dev/docpdf/'+encodeURIComponent(one.code)+'/'+encodeURIComponent(k);if(u)return '📄 '+k+'：'+u;return '📄 '+k+'：尚未上傳'}).join('\n')}else body=multiNote}
+else if(key==='haunted'||key==='foreclosure'||key==='realprice'){const mode=key==='foreclosure'?'法拍':key==='realprice'?'實價登錄':'凶宅';const out=triggerSearch(addr,mode,id);body=out===null?'AI 查詢未啟用，查不到不編。\n請先填 Gemini 金鑰，或打「查'+mode+' '+addr+'」。':out?out:'🔎 正在查，查好直接推播給你。\n先不編結果。'}
+else if(key==='demolish')body=demolishReply('滅失').split('\n').slice(1).join('\n');
+else if(key==='illegal')body=demolishReply('違建').split('\n').slice(1).join('\n');
+else if(key==='landno'){const m=await landNoReply(addr+' 地號 建號',id);body=m.split('\n').slice(1).join('\n')||m}
+else if(key==='zoning'){const m=proKnowledge(addr+' 分區',true)||'';body=m.split('\n\n📩')[0].split('\n').slice(1).join('\n')}
+secs.push(emoji+' '+(secs.length+1)+' '+label+'\n'+body);
+}
+return '📍 '+addr+'\n查了 '+items.length+' 項\n\n'+secs.join('\n\n')+followMenu();
 }
 
 // 業務專業知識 3法規/4貸款實務/5估價/6新人：固定回覆，內部詳細、客人簡版
@@ -239,12 +275,12 @@ return body+end+(T[cat]?'\n\n📩 可轉傳客人（準確版，不保證）：\
 
 function fallbackReply(text,guest,uid){text=normText(text);
 const _area=/北昌|南昌|太昌|慶豐|宜昌|仁里|東昌|化仁/.test(text)?['吉安鄉','花蓮市']:/鳳林/.test(text)?['鳳林鎮']:/玉里/.test(text)?['玉里鎮']:/壽豐/.test(text)?['壽豐鄉']:/新城|北埔/.test(text)?['新城鄉','花蓮市']:null;
-const _cap=/預算上限\s*(\d+(?:\.\d+)?)\s*萬/.exec(text);let list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(!_cap||!(parseFloat(p.price)>+_cap[1]))&&(!_area||_area.some(a=>String(p.address||'').includes(a)))&&(!/花蓮|遠百|火車站|吉安|市區|美崙|東大門|慈濟|門諾/.test(text)||String(p.address||'').includes('花蓮'))).map(p=>({p,sc:matchScore(p,text)+(urlOf(p)?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _withUrl=list.filter(x=>urlOf(x.p)&&x.sc>0);if(_withUrl.length>=1)list=_withUrl;db.shown=db.shown||{};const _more=/還有|別的|其他|換一批|太貴|便宜一點|超出預算/.test(text);if(uid&&_more&&db.shown[uid]&&db.shown[uid].length){const ex=list.filter(x=>!db.shown[uid].includes(x.p.code));if(!ex.length||ex[0].sc<2.5)return '__NOMORE__';list=ex}list=list.slice(0,guest?5:8);if(uid){db.lastProp=db.lastProp||{};if(list[0])db.lastProp[uid]=list[0].p.code;db.shown[uid]=_more?[...(db.shown[uid]||[]),...list.map(x=>x.p.code)]:list.map(x=>x.p.code);save()}
+const _capM=/預算上限\s*(\d+(?:\.\d+)?)\s*萬|(\d+(?:\.\d+)?)\s*萬以內|(\d+(?:\.\d+)?)\s*萬內/.exec(text);const _cap=_capM?[null,_capM[1]||_capM[2]||_capM[3]]:null;let list=db.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(!_cap||!(parseFloat(p.price)>+_cap[1]))&&(!_area||_area.some(a=>String(p.address||'').includes(a)))&&(!/花蓮|遠百|火車站|吉安|市區|美崙|東大門|慈濟|門諾/.test(text)||String(p.address||'').includes('花蓮'))).map(p=>({p,sc:matchScore(p,text)+(urlOf(p)?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _withUrl=list.filter(x=>urlOf(x.p)&&x.sc>0);if(_withUrl.length>=1)list=_withUrl;db.shown=db.shown||{};const _more=/還有|別的|其他|換一批|太貴|便宜一點|超出預算/.test(text);if(uid&&_more&&db.shown[uid]&&db.shown[uid].length){const ex=list.filter(x=>!db.shown[uid].includes(x.p.code));if(!ex.length||ex[0].sc<2.5)return '__NOMORE__';list=ex}list=list.slice(0,guest?5:8);if(uid){db.lastProp=db.lastProp||{};if(list[0])db.lastProp[uid]=list[0].p.code;db.shown[uid]=_more?[...(db.shown[uid]||[]),...list.map(x=>x.p.code)]:list.map(x=>x.p.code);save()}
 if(!list.length||list[0].sc<2.5)return null;
 const lines=list.map(({p})=>{const meta=seedMeta(p);const store=propStore(p);const url=urlOf(p)||(noWebsite(p)?'':(store==='重劃和平'?'https://shop.yungching.com.tw/038576777/list':'https://shop.yungching.com.tw/038460888/list'));
 if(guest){const area=String(p.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');return '🏠 區域：'+area+'一帶\n🏡 類型：'+propType(p)+'\n💰 價格：'+(p.price||'')+(String(p.price).includes('萬')?'':'萬')+(p.buildPing?'\n📐 建坪：'+p.buildPing+' 坪':'')+(p.landPing?'\n📐 地坪：'+p.landPing+' 坪':'')+(p.layout?'\n🛋️ 格局：'+p.layout:'')+(p.feature?'\n✨ 特色：'+p.feature:'')+(url?'\n🔗 '+url:'')}
 return '🏠 物件編號：'+p.code+'\n📍 地址：'+p.address+'\n💰 價格：'+(p.price||'')+(String(p.price).includes('萬')?'':'萬')+(p.buildPing?'\n📐 建坪：'+p.buildPing+' 坪':'')+(p.landPing?'\n📐 地坪：'+p.landPing+' 坪':'')+(p.layout?'\n🛋️ 格局：'+p.layout:'')+'\n👤 承辦人：'+(p.agent||'')+(url?'\n🔗 '+url:'')});
-return '幫您找到這幾間，先看合不合：\n\n'+lines.join('\n\n')+(guest?'\n\n方便留下姓名和電話嗎？我們請專員跟您約賞屋時間。':'')}
+return '🏠 幫您找到這幾間\n先看合不合：\n\n'+lines.join('\n\n')+(guest?'\n\n方便留下姓名和電話嗎？我們請專員跟您約賞屋時間。':'')}
 async function aiReply(text,sender,guest){
 const key=db.settings.geminiKey;if(!key)return null;
 let _rank=db.properties.filter(p=>['委託中','已延期'].includes(p.status)).map(p=>({p,sc:matchScore(p,text)+(urlOf(p)?0.5:0)})).sort((a,b)=>b.sc-a.sc);const _wu=_rank.filter(x=>urlOf(x.p)&&x.sc>0);if(_wu.length>=1)_rank=_wu;const props=_rank.filter((x,i,arr)=>x.sc>0||arr[0].sc<=0).slice(0,60).map(x=>x.p).map(p=>{
@@ -262,11 +298,12 @@ if(out)break;lastErr=model+' '+JSON.stringify(d).slice(0,200)}
 if(out){db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'AI',action:'AI回覆',detail:text+' → '+out.slice(0,200)});db.audit=db.audit.slice(0,500);save()}
 else{db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'AI',action:'AI錯誤',detail:lastErr});save()}
 return out||null}catch(e){return null}}
-async function lineReplyImage(replyToken,url,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
+let _followCtx=null;
+async function lineReplyImage(replyToken,url,text){if(_followCtx&&!_followCtx.done&&replyToken===_followCtx.token&&text&&!String(text).includes('還要查什麼')){text=String(text)+followMenu();_followCtx.done=true}const token=db.settings.lineToken;if(!token||!replyToken)return;
 const msgs=[{type:'image',originalContentUrl:url,previewImageUrl:url}];if(text)msgs.push({type:'text',text});
 try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:msgs})})}catch(e){console.error('LINE reply image failed',e.message)}}
 async function pushOneImage(to,url){const token=db.settings.lineToken;if(!token||!to)return;try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});db.settings.lineCount=(db.settings.lineCount||0)+1;save()}catch(e){}}
-async function lineReply(replyToken,text){const token=db.settings.lineToken;if(!token||!replyToken)return;
+async function lineReply(replyToken,text){text=String(text);if(_followCtx&&!_followCtx.done&&replyToken===_followCtx.token&&!text.includes('還要查什麼')&&!text.includes('你要查什麼')){text=text+followMenu();_followCtx.done=true}const token=db.settings.lineToken;if(!token||!replyToken)return;
 try{const r=await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});global._lastReply=r.status+' '+new Date().toISOString();db.settings.lastReply=global._lastReply;save();if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=(req.headers.authorization||'').replace('Bearer ','');const v=sessions.get(t);if(v&&v.exp&&Date.now()>v.exp)return null;return v||null}
 function clientIp(req){return String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim()}
@@ -395,6 +432,7 @@ if(req.method==='GET'&&p==='/month-tpl.webp'){res.writeHead(200,{'Content-Type':
 if(req.method==='GET'&&p==='/cheer.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.gif')))}
 if(req.method==='GET'&&p==='/cheer.mp4'){res.writeHead(200,{'Content-Type':'video/mp4'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.mp4')))}
 if(req.method==='GET'&&p==='/cheer.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.png')))}
+if(req.method==='GET'&&/^\/forms\/(service-fee-confirmation|pre-signing-confirmation)\.png$/.test(p)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=86400','X-Robots-Tag':'noindex, nofollow'});return res.end(fs.readFileSync(path.join(__dirname,'public',p.slice(1))))}
 if(req.method==='GET'&&p==='/icon.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','icon.png')))}
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
 
@@ -415,7 +453,10 @@ const rawText=(ev.message&&ev.message.text||'').trim();
 if(type!=='user'&&rawText){db.groupMsgs=db.groupMsgs||[];db.groupMsgs.push({g:id,u:src.userId||'',name:(_c&&_c.name)||'成員',text:rawText.replace(/^@\S+\s*/,'').trim(),at:Date.now()});db.groupMsgs=db.groupMsgs.slice(-1000);save();}
 if(type!=='user'){const _mn=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];if(!_mn.some(m=>m.isSelf))continue;}
 let text=rawText.replace(/^@\S+\s*/,'').trim();
-{const _pa=(db.pendingAddr||{})[id];const _numMap={'1':'鑰匙','2':'凶宅','3':'法拍','4':'實價','5':'滅失／違建','6':'地號／建號','7':'謄本／地籍圖／成果圖','8':'分區（建蔽率／容積率）'};const _it0=_numMap[text]||text;if(_pa&&Date.now()-_pa.at<10*60e3&&/^(鑰匙|產調|謄本|地籍圖|成果圖|謄本／地籍圖／成果圖|凶宅|法拍|實價|實登|滅失|違建|滅失／違建|分區|使用分區|建蔽率|容積率|分區（建蔽率／容積率）|地號|建號|地號／建號)$/.test(_it0)){const _it=_it0;delete db.pendingAddr[id];save();text=_it==='凶宅'?'查凶宅 '+_pa.addr:_it==='法拍'?'查法拍 '+_pa.addr:(_it==='實價'||_it==='實登')?'實價 '+_pa.addr:(_it==='鑰匙'||_it==='產調')?_pa.addr+' 狀態查詢':_it==='滅失／違建'?_pa.addr+' 滅失 違建':_it==='地號／建號'?_pa.addr+' 地號 建號':_it==='謄本／地籍圖／成果圖'?_pa.addr+' 謄本':_it==='分區（建蔽率／容積率）'?_pa.addr+' 分區':_pa.addr+' '+_it;}}
+const _isCopyTrig=/(檢查文案|文案檢查|這樣寫可以嗎|有沒有觸法|會不會觸法|觸法嗎|檢查.*廣告|廣告.*檢查)/.test(text);
+if(!_isCopyTrig)text=normAddr(normTypo(text));
+_followCtx=null;
+{const _pa=(db.pendingAddr||{})[id];if(_pa&&Date.now()-_pa.at<10*60e3){const _numMap={'1':'鑰匙','2':'凶宅','3':'法拍','4':'實價','5':'滅失／違建','6':'地號／建號','7':'謄本／地籍圖／成果圖','8':'分區（建蔽率／容積率）'};const _t=text.replace(/^(還要查|再查|接著查|查一下|查)\s*/,'').trim();const _parts=_t.split(/[\s，,、跟和與]+/).filter(Boolean);const _itemWords=/^(鑰匙|產調|謄本|地籍圖|成果圖|謄本／地籍圖／成果圖|凶宅|法拍|實價|實登|滅失|違建|滅失／違建|分區|使用分區|建蔽率|容積率|分區（建蔽率／容積率）|地號|建號|地號／建號|[1-8])$/;if(_parts.length&&_parts.every(x=>_itemWords.test(x))){const _its=_parts.map(x=>_numMap[x]||x);delete db.pendingAddr[id];save();if(_its.length===1){const _it=_its[0];text=_it==='凶宅'?'查凶宅 '+_pa.addr:_it==='法拍'?'查法拍 '+_pa.addr:(_it==='實價'||_it==='實登')?'實價 '+_pa.addr:(_it==='鑰匙'||_it==='產調')?_pa.addr+' 狀態查詢':_it==='滅失／違建'?_pa.addr+' 滅失 違建':_it==='地號／建號'?_pa.addr+' 地號 建號':_it==='謄本／地籍圖／成果圖'?_pa.addr+' 謄本':_it==='分區（建蔽率／容積率）'?_pa.addr+' 分區':_pa.addr+' '+_it}else text=_pa.addr+' '+_its.join(' ');}}}
 if(type!=='user'&&/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(text)){
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
 const msgs=(db.groupMsgs||[]).filter(m=>(m.g===id||m.g==='dm')&&new Date(m.at).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today&&!/^(點餐統計|訂餐統計|報名統計|參加統計)$/.test(m.text));
@@ -427,13 +468,15 @@ continue;}
 if(type!=='user'&&!/^(值班|今天值班|今天誰值班|誰值班|值班人員|值班業務)$|介紹業務|推薦業務|找業務|業務介紹|有業務嗎/.test(text))continue;
 // 承辦 LINE 回報 -> 建立審核單給秘書，核准後才更新
 const _addrCore=a=>String(a||'').replace(/\s/g,'').replace(/^.*?(市|鄉|鎮|區)/,'').replace(/\d+樓.*$/,'');
-const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&text.includes(x.address.replace(/\s/g,'')))||(x.address&&_addrCore(x.address)&&text.replace(/\s/g,'').includes(_addrCore(x.address))));
+const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&addrLoose(text).includes(addrLoose(x.address)))||(x.address&&addrCoreLoose(x.address)&&addrLoose(text).includes(addrCoreLoose(x.address))));
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&normName(c.name)===normName(prop.agent))));
 const sender=db.lineContacts.find(c=>c.id===(src.userId||id))||db.lineContacts.find(c=>c.id===id);
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 if(!isInternal&&(/09\d{8}/.test(text)||/我叫|姓名[:：]/.test(text)))upsertGuestNeed(id,sender,text,(db.guestCtx||{})[id]);
+const _formMatch=text.match(/^(?:我要|給我|傳給我|需要|麻煩)?\s*(服務費確認單|簽約前確認單)(?:空白|圖片|表單)?$/);
+if(_formMatch){if(!isInternal)await lineReply(ev.replyToken,'這是內部表單，只有秘書、主管、業務可以使用。');else{const _isFee=_formMatch[1]==='服務費確認單';const _formUrl='https://hongtian-key-system.fly.dev/forms/'+(_isFee?'service-fee-confirmation':'pre-signing-confirmation')+'.png';await lineReplyImage(ev.replyToken,_formUrl,'🖨️ '+_formMatch[1]+'（空白）\n點圖片儲存，或開連結列印：\n'+_formUrl)}continue;}
 const codeMatches=db.properties.filter(x=>x.code&&text.includes(x.code));
-const addrMatches=db.properties.filter(x=>x.address&&(text.includes(x.address.replace(/\s/g,''))||(_addrCore(x.address)&&text.replace(/\s/g,'').includes(_addrCore(x.address)))));
+const addrMatches=db.properties.filter(x=>x.address&&(addrLoose(text).includes(addrLoose(x.address))||(addrCoreLoose(x.address)&&addrLoose(text).includes(addrCoreLoose(x.address)))));
 const propMatches=codeMatches.length?codeMatches:addrMatches;
 const ambiguous=propMatches.length>1;
 
@@ -447,13 +490,32 @@ else if(!_bp)await lineReply(ev.replyToken,'請打物件編號或完整地址＋
 else if(!(['秘書','主管'].includes(sender.role)||normName(_bp.agent||'')===normName(sender.name||'')))await lineReply(ev.replyToken,'這間的屋主底價只有承辦本人、秘書、主管可以查。\n承辦是 '+( _bp.agent||'未設定')+'，請直接洽承辦確認議價空間。');
 else{const _bv=_bp.bottomPrice||_bp.floorPrice||_bp.minPrice||_bp.ownerBottom||_bp['底價']||'';await lineReply(ev.replyToken,_bv?('🔒 屋主底價（內部）\n物件：'+_bp.code+' '+_bp.address+'\n開價：'+(_bp.price||'')+'\n底價：'+_bv):('🔒 系統無底價資料\n物件：'+_bp.code+' '+_bp.address+'\n開價：'+(_bp.price||'')+'\n系統裡沒有登記屋主底價／降價空間，請洽承辦 '+(_bp.agent||'')+' 確認，我不亂編數字。'));}
 continue;}
+
+// 查完接續：記住地址，lineReply 自動附還要查什麼
+{const _items=addrItems(text),_addr=extractCheckAddr(text);if(isInternal&&_items.length&&_addr&&(/^(?:[A-Z]{2}\d+)$/.test(_addr)||/(號|路|街|段)/.test(_addr))&&!_isCopyTrig&&!/^(借|還|歸還)\s/.test(text)&&!/(借鑰匙|還鑰匙|屋主回報|業績|賣多少)/.test(text)){db.pendingAddr=db.pendingAddr||{};db.pendingAddr[id]={addr:_addr,at:Date.now()};save();_followCtx={token:ev.replyToken,id,addr:_addr,done:false}}}
+// 一句多查
+if(isInternal&&!_isCopyTrig&&!/^(借|還|歸還)\s/.test(text)&&!/(借鑰匙|還鑰匙)/.test(text)&&addrItems(text).length>=2&&extractCheckAddr(text)&&/(號|路|街|段)/.test(extractCheckAddr(text))||isInternal&&!_isCopyTrig&&!/^(借|還|歸還)\s/.test(text)&&addrItems(text).length>=2&&/^[A-Z]{2}\d+$/.test(extractCheckAddr(text))){await lineReply(ev.replyToken,await multiCheckReply(text,id));continue;}
+// 單項口語：地址＋鑰匙/凶宅/法拍/實價 -> 既有查詢指令
+if(isInternal&&!_isCopyTrig&&!/^(借|還|歸還)\s/.test(text)&&addrItems(text).length===1&&/(號|^[A-Z]{2}\d)/.test(extractCheckAddr(text))){
+const _k=addrItems(text)[0][0],_a=extractCheckAddr(text);
+if(_k==='key')text=_a+' 狀態查詢';else if(_k==='haunted')text='查凶宅 '+_a;else if(_k==='foreclosure')text='查法拍 '+_a;else if(_k==='realprice')text='實價 '+_a;}
+// 業績口語：不製作（Chen 2026-12-20「7不製作」），不回業績資料
+if(text.trim()!=='業績'&&/(業績|賣多少|賣了幾|成交幾|誰.*(最厲害|賣最多|業績最好|成交最多)|賣最多)/.test(text)&&!/多少錢|這間|價格/.test(text)&&!_isCopyTrig){
+await lineReply(ev.replyToken,'目前沒有業績功能。');continue;}
+// 屋主回報口語 -> 轉成既有屋主回報流程（權限不變）
+if(/(幫我回屋主|回屋主|跟屋主報告|向屋主報告|屋主那邊回|回報屋主|這間回報|回報一下這間|屋主回報一下)/.test(text)&&!/(延期|降價|成交|不賣|收回)/.test(text)){
+if(!isInternal){await lineReply(ev.replyToken,'屋主回報是內部功能，只有秘書、主管、業務可以使用。');continue;}
+let _q=text.replace(/幫我回屋主|回屋主|跟屋主報告|向屋主報告|屋主那邊回一下|屋主那邊回|回報屋主|這間回報一下|這間回報|回報一下這間|屋主回報一下|幫我|一下|這間/g,' ').replace(/[，,、：:]/g,' ').replace(/\s+/g,' ').trim();
+if(!_q&&db.lastProp&&db.lastProp[id])_q=db.lastProp[id];
+if(!_q){await lineReply(ev.replyToken,'📋 屋主回報\n要回報哪一間？\n打地址或編號給我\n例如：和平路一段2號 幫我回屋主');continue;}
+text='屋主回報 '+_q;}
 if(isInternal&&!_internalCmd){const _cc=copyCheckReply(text);if(_cc){await lineReply(ev.replyToken,_cc);continue;}}
 if(/^(罰|被罰|避免被罰|新人必讀|罰則|怎麼避免被罰|會被罰嗎)/.test(text.trim())&&!_internalCmd){await lineReply(ev.replyToken,penaltyReply(isInternal));continue;}
 if(isInternal&&/(地號|建號)/.test(text)&&!/(借|還|鑰匙|產調|謄本)/.test(text)){await lineReply(ev.replyToken,await landNoReply(text,id));continue;}
 if(isInternal&&/(滅失|違建)/.test(text)&&!/(借|還|鑰匙|產調)/.test(text)){await lineReply(ev.replyToken,demolishReply(text));continue;}
-if(isInternal&&!_internalCmd&&!/(鑰匙|產調|謄本|地籍圖|成果圖|凶宅|法拍|實價|實登|滅失|違建|分區|建蔽|容積|價格|多少錢|誰承辦|底價|狀態|借|還|屋主|委託|降價|成交|延期|回報|查|比價|文案|觸法)/.test(text)&&!/(透天|別墅|農舍|華廈|大樓|公寓|套房|店面|農地|建地)/.test(_nt)&&!/\d+(?:\.\d+)?\s*萬/.test(_nt)&&text.length<=40&&((/(路|街|巷|弄).{0,10}\d+\s*號/.test(text))||(/[^\s，,。]{0,16}段\s*\d+(?:-\d+)?\s*地號/.test(text))||(addrMatches.length&&/號|樓/.test(text)))){
+if(isInternal&&!_internalCmd&&!/(鑰匙|產調|謄本|地籍圖|成果圖|凶宅|法拍|實價|實登|滅失|違建|分區|建蔽|容積|價格|多少錢|賣多少|業績|誰承辦|底價|狀態|借|還|屋主|委託|降價|成交|延期|回報|查|比價|文案|觸法)/.test(text)&&!/(透天|別墅|農舍|華廈|大樓|公寓|套房|店面|農地|建地)/.test(_nt)&&!/\d+(?:\.\d+)?\s*萬/.test(_nt)&&text.length<=40&&((/(路|街|巷|弄).{0,10}\d+\s*號/.test(text))||(/[^\s，,。]{0,16}段\s*\d+(?:-\d+)?\s*地號/.test(text))||(addrMatches.length&&/號|樓/.test(text)))){
 db.pendingAddr=db.pendingAddr||{};db.pendingAddr[id]={addr:text.trim(),at:Date.now()};save();
-await lineReply(ev.replyToken,'📍 '+text.trim()+'\n你要查什麼？\n\n🔑 1 鑰匙\n🏚️ 2 凶宅\n⚖️ 3 法拍\n💰 4 實價\n🏗️ 5 滅失／違建\n🔢 6 地號／建號\n📄 7 謄本／地籍圖／成果圖\n🗺️ 8 分區（建蔽率／容積率）\n\n回數字或項目都可以');continue;}
+await lineReply(ev.replyToken,'📍 '+text.trim()+'\n你要查什麼？\n\n'+ADDR_MENU+'\n\n回數字或項目都可以');continue;}
 {const _pk=(!_internalCmd&&!/^(查|比價)/.test(text)&&(!codeMatches.length||/分區|建蔽|容積|能蓋多少|蓋幾樓/.test(text))&&!/(鑰匙|產調|謄本|地籍圖|成果圖)/.test(text)&&!((/(透天|別墅|農舍|華廈|大樓|公寓|套房|店面|農地|建地)/.test(_nt)&&/\d+(?:\.\d+)?\s*萬/.test(_nt)&&!/(蓋|建|興建|申請).{0,6}農舍|農舍.{0,6}(資格|條件|申請)|農業.{0,4}(科系|科目|學校)|分區|建蔽|容積|能蓋多少|蓋幾樓|這塊地/.test(_nt))))?proKnowledge(text,isInternal):null;
 if(_pk){if(!isInternal){const _gcK=guestCtxUpdate(id,text);upsertGuestNeed(id,sender,text,_gcK.ctx)}await lineReply(ev.replyToken,_pk);continue;}}
 if(/(學區|學校|醫院|車站).*(距離|多遠|近嗎|附近|哪裡|怎麼走)|離.*(學區|學校|醫院|車站).*多遠|(學區|生活圈)好嗎/.test(text)&&!_internalCmd&&!/(透天|別墅|華廈|農舍|大樓|公寓|套房|店面)/.test(_nt)&&!/\d+(?:\.\d+)?\s*萬/.test(_nt)){
@@ -479,7 +541,7 @@ else if(/^(綁定|綁定ID|綁定 ID)$/.test(text)){
 await lineReply(ev.replyToken,'✅ 綁定收到\n'+(sender&&sender.name?sender.name+'，':'')+'你的 LINE 已記錄到弘天團隊系統。\n請等管理員在後台設定身分，設定完成就能使用內部功能。');}
 else if(/^(指令|說明|幫助|help)$/i.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'指令說明只有內部人員可以使用，請先綁定並設定身分。');
-else await lineReply(ev.replyToken,'🔎 弘天鑰匙管理指令\n・大馬路100號 狀態查詢\n・大馬路100號 誰借的\n・借出清單：全部借出中\n・我的借出：自己承辦被借走的\n・待確認：待確認歸還清單\n・待審核：待審核清單\n・排行：本週借閱排行\n・統計：物件／借出／待確認／逾時數量\n・逾時清單、到期清單、我的到期\n・我的物件、今日借出\n・大馬路100號 價格／誰承辦\n・屋主回報 大馬路100號：產生回報屋主文字\n・本週回報：自己物件本週帶看彙總\n・久未帶看：14天沒人帶看的物件\n・查借用人 王小明、查地址 大馬\n・我的待審核、本月統計、上月統計、今日彙總\n・大馬路100號 承辦改王小明（主管／秘書直接改，業務送審核）\n・借 大馬路100號 鑰匙＋產調\n・還 大馬路100號 鑰匙＋產調\n・登記：物件拍攝登記連結');
+else await lineReply(ev.replyToken,'🔎 弘天指令\n\n'+shortList([['🗓️','值班'],['🏆','排行'],['📊','統計'],['🏆','業績'],['🔑','借出清單'],['🔑','我的借出'],['↩️','待確認'],['📋','待審核'],['⚠️','逾時清單'],['📅','到期清單'],['🏠','我的物件'],['🔑','今日借出'],['📋','本週回報'],['⚠️','久未帶看'],['☀️','今日彙總'],['📊','本月統計'],['📋','屋主回報 地址'],['🔎','地址 狀態查詢'],['🔎','地址 誰借的'],['🔑','借 地址 鑰匙＋產調'],['↩️','還 地址 鑰匙＋產調'],['📸','登記']])+'\n\n地址先打就好\n系統會問你要查什麼');
 }
 else if(/^(待確認|待確認歸還|待審核|排行|借閱排行)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
@@ -563,8 +625,8 @@ if(!isInternal)await lineReply(ev.replyToken,'這是內部資料，只有秘書�
 else{
 const kind=/謄本/.test(text)?'謄本':/地籍圖/.test(text)?'地籍圖':/成果圖/.test(text)?'建物成果圖':'國有承租租約';
 const q=text.replace(/謄本|地籍圖|建物成果圖|成果圖|國有承租租約|租約|查詢|查一下|查|我需要|我要|幫我|請給我|給我|麻煩|一下|的|\s/g,'').replace(/台/g,'臺');
-let matches=db.properties.filter(x=>x.code===q||(x.address&&x.address.replace(/\s/g,'').replace(/台/g,'臺').includes(q))||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
-if(!matches.length&&q){const road=(q.match(/([\u4e00-\u9fff]{2,6}?(?:路|街|巷|段)(?:[一二三四五六七八九十]+段)?)/)||[])[1]||'';const num=(q.match(/(\d+)號/)||[])[1]||'';if(road)matches=db.properties.filter(x=>x.address&&x.address.includes(road)&&(!num||x.address.includes(num+'號')))}
+let matches=db.properties.filter(x=>x.code===q||(x.address&&addrLoose(x.address).includes(addrLoose(q)))||(x.address&&addrLoose(q).includes(addrCoreLoose(x.address)))||((x.landSection||'')+(x.landNo||'')===q)||((x.landCounty||'')+(x.landTown||'')+(x.landSection||'')+(x.landNo||'')===q));
+if(!matches.length&&q){const road=(q.match(/([\u4e00-\u9fff]{2,6}?(?:路|街|巷|段)(?:[一二三四五六七八九十]+段)?)/)||[])[1]||'';const num=(q.match(/(\d+)號/)||[])[1]||'';if(road)matches=db.properties.filter(x=>x.address&&addrLoose(x.address).includes(addrLoose(road))&&(!num||x.address.includes(num+'號')))}
 if(!q||matches.length!==1)await lineReply(ev.replyToken,matches.length>1?'符合多筆，請打完整一點（含樓層/戶別）：\n'+matches.slice(0,5).map(p=>p.code+' '+p.address).join('\n'):'查'+kind+'打路段門牌就好，例如：\n東里一街192 謄本\n東里一街192號3樓之1 謄本\n吉安段123-4 地籍圖');
 else{const p=matches[0];let url=(p.docs||{})[kind];if(Array.isArray(url)){await lineReply(ev.replyToken,'📄 '+p.code+' '+p.address+' '+kind+' 共 '+url.length+' 張\nPDF下載：https://hongtian-key-system.fly.dev/docpdf/'+encodeURIComponent(p.code)+'/'+encodeURIComponent(kind));url=null}
 if(url&&!url.endsWith('.pdf'))await lineReplyImage(ev.replyToken,url,'📄 '+p.code+' '+p.address+' '+kind);
@@ -647,7 +709,7 @@ else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借�
 if(!isInternal)await lineReply(ev.replyToken,'只有內部人員可以使用，請先綁定並設定身分。');
 else if(/^屋主回報\s*/.test(text)){
 const q=text.replace(/^屋主回報\s*/,'').trim();
-const matches=db.properties.filter(p=>p.code===q||p.address.includes(q));
+const matches=db.properties.filter(p=>p.code===q||addrLoose(p.address).includes(addrLoose(q))||addrLoose(q).includes(addrCoreLoose(p.address)));
 if(!q||!matches.length)await lineReply(ev.replyToken,'找不到物件，請打「屋主回報 地址或編號」，例如：屋主回報 大馬路100號');
 else if(matches.length>1&&!matches.some(p=>p.code===q))await lineReply(ev.replyToken,'找到多個物件，請用編號：\n'+matches.slice(0,5).map(p=>'・屋主回報 '+p.code+'（'+p.address+'）').join('\n'));
 else{const _p=matches.find(p=>p.code===q)||matches[0];if(sender.role==='業務'&&!(_p.agentLineId===id||(sender.name&&_p.agent===sender.name)))await lineReply(ev.replyToken,'屋主回報只能查自己承辦的物件，請洽承辦、秘書或主管。');else await lineReply(ev.replyToken,ownerReport(_p)+'\n\n🖼️ 屋主週報圖（點開長按存圖傳屋主）：\nhttps://hongtian-key-system.fly.dev/weekly-img/'+docToken(_p.code,'weekly'))}
@@ -671,12 +733,12 @@ const pend=db.records.filter(r=>r.status==='待確認歸還'&&db.properties.some
 const over=out.filter(r=>now-new Date(r.borrowedAt)>(db.settings.overdueHours||10)*3600e3);
 const expList=db.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)<7*86400e3&&(new Date(p.commissionEnd+'T23:59:59+08:00')-now)>0);
 const twDate=new Date(now).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
-await lineReply(ev.replyToken,'☀️ 今日彙總 '+twDate+'\n借出未還：'+out.length+' 件\n待確認歸還：'+pend.length+' 件\n逾時未還：'+over.length+' 件\n待審核：'+(db.reviews||[]).filter(r=>r.status==='待審核').length+' 件\n委託 7 天內到期：'+expList.length+' 件'+(expList.length?'\n'+expList.map(p=>'・'+p.address+'（'+p.commissionEnd+'，承辦 '+p.agent+'）').join('\n'):''));
+await lineReply(ev.replyToken,'☀️ 今日彙總 '+twDate+'\n🔑 借出未還：'+out.length+' 件\n↩️ 待確認：'+pend.length+' 件\n⚠️ 逾時未還：'+over.length+' 件\n📋 待審核：'+(db.reviews||[]).filter(r=>r.status==='待審核').length+' 件\n📅 7天內到期：'+expList.length+' 件'+(expList.length?'\n'+expList.map(p=>'・'+p.address+'（'+p.commissionEnd+'，承辦 '+p.agent+'）').join('\n'):''));
 }else if(text==='統計'){
 const out=db.records.filter(r=>r.status==='借出中'&&db.properties.some(p=>p.code===r.code));
 const pend=db.records.filter(r=>r.status==='待確認歸還'&&db.properties.some(p=>p.code===r.code));
 const over=out.filter(r=>Date.now()-new Date(r.borrowedAt)>10*3600e3);
-await lineReply(ev.replyToken,'📊 目前統計\n物件：'+db.properties.length+' 件\n借出中：'+out.length+' 件\n待確認歸還：'+pend.length+' 件\n逾時未還：'+over.length+' 件\n待審核：'+(db.reviews||[]).filter(r=>r.status==='待審核').length+' 件');
+await lineReply(ev.replyToken,'📊 目前統計\n🏠 物件：'+db.properties.length+' 件\n🔑 借出中：'+out.length+' 件\n↩️ 待確認：'+pend.length+' 件\n⚠️ 逾時未還：'+over.length+' 件\n📋 待審核：'+(db.reviews||[]).filter(r=>r.status==='待審核').length+' 件');
 }else if(text==='逾時清單'){
 const recs=db.records.filter(r=>r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3&&db.properties.some(p=>p.code===r.code));
 await lineReply(ev.replyToken,recs.length?'⚠️ 逾時未還（'+recs.length+' 件）\n'+recs.slice(0,20).map(r=>{const p=db.properties.find(x=>x.code===r.code)||{};return '・'+p.address+' '+(r.itemType==='doc'?'產調':'鑰匙')+'：'+r.name+'（'+r.store+'）'+r.phone}).join('\n'):'⚠️ 目前沒有逾時未還。');
@@ -706,7 +768,7 @@ const hot=Object.entries(cnt).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>k+'
 await lineReply(ev.replyToken,'📊 '+(text==='上月統計'?'上月統計':'本月統計')+'（'+m+'）\n借出：'+recs.length+' 次\n逾時：'+over+' 次\n最熱門物件：'+hot);
 }else if(/^查地址/.test(text)){
 const q=text.replace(/^查地址\s*/,'').trim().replace(/\s/g,'');
-const list=q?db.properties.filter(x=>((x.address&&x.address.replace(/\s/g,'').includes(q))||x.code.includes(q))&&!(sender.role==='業務'&&['已成交','委託結束','屋主不賣'].includes(x.status))):[];
+const list=q?db.properties.filter(x=>((x.address&&addrLoose(x.address).includes(addrLoose(q)))||x.code.includes(q))&&!(sender.role==='業務'&&['已成交','委託結束','屋主不賣'].includes(x.status))):[];
 await lineReply(ev.replyToken,q?(list.length?'🔎 符合「'+q+'」的物件（'+list.length+' 件）\n'+list.slice(0,15).map(x=>{const k=keyState(x.code,'key');return '・'+x.code+' '+x.address+'，承辦 '+(x.agent||'')+'，鑰匙'+(k?k.status+'（'+k.name+'）':'在店內')}).join('\n')+(list.length>15?'\n還有 '+(list.length-15)+' 件，請打更完整。':''):'查不到含「'+q+'」的物件。'):'請打「查地址 大馬」這樣查。');
 }else{
 const q=text.replace(/^查借用人\s*/,'').trim();
@@ -801,7 +863,7 @@ else if(/(太貴|超出預算|超過預算|預算不夠|便宜一點|再便宜|�
 const _gcE=isInternal?{ctx:(db.guestCtx||{})[id]||{}}:guestCtxUpdate(id,text);
 const _explicit=(_nt.match(/(\d+(?:\.\d+)?)\s*萬/)||[])[1];
 const _oldB=parseFloat(_explicit||(_gcE.ctx&&_gcE.ctx.budget)||((db.lastQ&&db.lastQ[id]||'').match(/(\d+(?:\.\d+)?)\s*萬/)||[])[1]||(db.lastProp&&db.lastProp[id]?(db.properties.find(x=>x.code===db.lastProp[id])||{}).price:0))||0;
-const _ctxB=parseFloat(_gcE.ctx&&_gcE.ctx.budget)||0;const _newB=(_explicit&&(/最多|上限|以內|以下|只能|預算/.test(text)||+_explicit!==_ctxB))?+_explicit:(_oldB?Math.max(100,Math.round(_oldB*0.85/10)*10):0);
+const _ctxB=parseFloat(_gcE.ctx&&_gcE.ctx.budget)||0;const _newB=(_explicit&&(/最多|上限|以內|以下|只能|預算|不要太貴|別太貴/.test(text)||+_explicit!==_ctxB))?+_explicit:(_oldB?Math.max(100,Math.round(_oldB*0.85/10)*10):((/(透天|別墅|華廈|農舍|大樓|公寓|套房|店面|農地|建地)/.test(_nt)&&/(吉安|花蓮|北昌|美崙|市區|車站|新城|壽豐|鳳林|玉里)/.test(_nt))?1000:0));
 if(!_newB){await lineReply(ev.replyToken,'好，我幫您找便宜一點的。\n您最高可接受多少萬？再告訴我區域跟類型，我直接用那個價位重配。')}
 else{db.guestCtx=db.guestCtx||{};const _cE=isInternal?{...((db.guestCtx||{})[id]||{}),budget:_newB+'萬'}:(db.guestCtx[id]||{area:'',budget:'',type:'',at:Date.now()});_cE.budget=_newB+'萬';_cE.at=Date.now();if(!isInternal)db.guestCtx[id]=_cE;
 const _base=[_cE.area,_cE.type,_cE.extra].filter(Boolean).join(' ')||String((db.lastQ&&db.lastQ[id])||'').replace(/\d+(?:\.\d+)?\s*萬/g,'').replace(/太貴|便宜一點|再便宜/g,'');
