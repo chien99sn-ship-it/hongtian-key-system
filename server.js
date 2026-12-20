@@ -132,19 +132,25 @@ if(/違建/.test(text))return '🏚️ 違建怎麼查（不編結果）\n・比
 return null;
 }
 
-// 地號/建號自動查詢：NLSC 官方 API（AddressQueryLand 門牌->地號、CadasLandInfo 地號->建號列表）
-// 注意：NLSC 地籍 API 標示「需申請」，未申請/IP未授權時回 PERMISSION DENIED，此時回 easymap 免費查詢連結，不亂編。
+// 地號/建號：回填資料庫優先（業務查 easymap 後回填，越用越全），沒有才走 NLSC API（需申請授權），再不行回 easymap 連結+回填提示，不亂編。
+function landFillKey(addr){let a=addrLoose(String(addr||'').trim());a=a.replace(/^[\u4e00-\u9fff]{2,3}(縣|市)/,'').replace(/^[\u4e00-\u9fff]{2,3}(鄉|鎮|市|區)/,'');return a}
+function landFillGet(addr){const dbf=db.landNoFill||{};return dbf[landFillKey(addr)]||null}
+function landFillSet(addr,sec,land,build,by,source){db.landNoFill=db.landNoFill||{};const k=landFillKey(addr);const prev=db.landNoFill[k]||{};const rec={addr:String(addr).trim(),section:sec||prev.section||'',landNo:land||prev.landNo||'',buildNo:build||prev.buildNo||'',by:by||prev.by||'',source:source||'業務回填',at:Date.now()};db.landNoFill[k]=rec;save();return rec}
+function landFillText(rec){return '📍 地號/建號查詢結果\n地址：'+rec.addr+(rec.section?'\n地段：'+rec.section:'')+(rec.landNo?'\n地號：'+rec.landNo:'')+(rec.buildNo?'\n建號：'+rec.buildNo:'')+'\n來源：'+(rec.source||'業務回填')+(rec.by?'（'+rec.by+'）':'')+'，正式以謄本為準。\n有誤直接回填更正：「'+rec.addr+' 地號'+(rec.landNo||'777-16')+' 建號'+(rec.buildNo||'1373')+'」'}
+function parseLandFill(text){const t=String(text||'');const lm=t.match(/地號\s*[:：]?\s*(\d+(?:\s*[-之]\s*\d+)?)/);const bm=t.match(/建號\s*[:：]?\s*(\d+(?:\s*[-之]\s*\d+)?)/);if(!lm&&!bm)return null;const sm=t.match(/地段\s*[:：]?\s*([\u4e00-\u9fff]{1,8}段)/)||t.match(/([\u4e00-\u9fff]{2,8}段)\s*(?:地號|建號)/);const idx=Math.min(...[lm,bm,sm].filter(Boolean).map(m=>m.index));let addr=t.slice(0,idx).replace(/^(回填|登記|幫我記|記一下|記|查到了|查到|回報)\s*/,'').replace(/[，,、：:；;。\s]+$/,'').trim();if(!/(路|街|巷|弄)/.test(addr)||!/\d+\s*號/.test(addr))return null;const norm=v=>v?v.replace(/\s/g,'').replace(/之/g,'-'):'';return{addr,section:sm?sm[1]:'',landNo:norm(lm&&lm[1]),buildNo:norm(bm&&bm[1])}}
 const _landCache={},_landRate={};
 async function landNoReply(text,id){
 const q=text.replace(/(查|查詢|地號|建號|地段|是多少|多少|幫我|請問|的)/g,' ').replace(/\s+/g,' ').trim();
 const addr=q||text.trim();
+const filled=landFillGet(addr);
+if(filled&&(filled.landNo||filled.buildNo))return landFillText(filled);
 const now=Date.now();_landRate[id]=(_landRate[id]||[]).filter(t=>now-t<60000);
 if(_landRate[id].length>=10)return '查詢太頻繁，請等 1 分鐘再查。';
 _landRate[id].push(now);
 const key=addr.replace(/\s/g,'');
 if(_landCache[key]&&now-_landCache[key].at<86400000)return _landCache[key].msg;
 const link='https://easymap.moi.gov.tw/';
-const fallback='📍 地號/建號查詢：'+addr+'\n自動查詢暫時查不到（官方 API 需申請授權或連線失敗），我不亂編號碼。\n免費自己查（地籍圖資網路便民服務）：'+link+'\n步驟：選「門牌」→輸入縣市/鄉鎮/路名巷弄號樓→查詢→點門牌→點樓層，就會顯示地段、地號、建號。\n查到後把地段地號貼給我，我幫你接著查分區/謄本。';
+const fallback='📍 地號/建號查詢：'+addr+'\n系統還沒有這間的回填資料，自動查詢也查不到（官方 API 需申請授權），我不亂編號碼。\n免費自己查（地籍圖資網路便民服務）：'+link+'\n步驟：選「門牌」→輸入縣市/鄉鎮/路名巷弄號樓→查詢→點門牌→點樓層，就會顯示地段、地號、建號。\n\n✏️ 查好回填給我，下次同地址直接回：\n「'+addr+' 地號777-16 建號1373」\n有地段也可以一起打：「'+addr+' 地段慈惠段 地號777-16 建號1373」';
 try{
 const r=await fetch('https://api.nlsc.gov.tw/idc/AddressQueryLand/'+encodeURIComponent(addr)+'/5',{signal:AbortSignal.timeout(8000),headers:{'User-Agent':'HongtianKeySystem/1.0'}});
 const body=await r.text();
@@ -153,7 +159,8 @@ const sec=(body.match(/<section[^>]*>([^<]+)/i)||body.match(/地段[^0-9A-Za-z\u
 const land=(body.match(/<landno[^>]*>([^<]+)/i)||body.match(/地號[^0-9]*(\d+(?:-\d+)?)/)||[])[1]||'';
 const build=(body.match(/<buildno[^>]*>([^<]+)/i)||body.match(/建號[^0-9]*(\d+(?:-\d+)?)/)||[])[1]||'';
 if(!land&&!build)return fallback;
-let msg='📍 地號/建號查詢結果\n查詢：'+addr+(sec?'\n地段：'+sec:'')+(land?'\n地號：'+land:'')+(build?'\n建號：'+build:'')+'\n來源：國土測繪中心 API，正式以謄本為準。';
+const rec=landFillSet(addr,sec,land,build,'','國土測繪中心 API');
+let msg=landFillText(rec);
 _landCache[key]={at:now,msg};return msg;
 }catch(e){return fallback;}
 }
@@ -501,6 +508,13 @@ const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&
 const sender=db.lineContacts.find(c=>c.id===(src.userId||id))||db.lineContacts.find(c=>c.id===id);
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 if(!isInternal&&(/09\d{8}/.test(text)||/我叫|姓名[:：]/.test(text)))upsertGuestNeed(id,sender,text,(db.guestCtx||{})[id]);
+// 地號建號回填（業務限定）：「地址 地號777-16 建號1373」存 DB，下次同地址直接回
+const _landFill=!_isCopyTrig?parseLandFill(text):null;
+if(_landFill){
+if(!isInternal){await lineReply(ev.replyToken,'地號/建號查詢與回填是內部功能，只有秘書、主管、業務可以使用。');continue;}
+const _rec=landFillSet(_landFill.addr,_landFill.section,_landFill.landNo,_landFill.buildNo,(sender&&sender.name)||'');
+await lineReply(ev.replyToken,'✅ 已回填存好，下次打「'+_rec.addr+' 地號建號」直接回\n'+landFillText(_rec).split('\n').slice(1).join('\n'));continue;}
+if(!isInternal&&/(地號|建號)/.test(text)&&(/地號\s*[:：]?\s*\d|建號\s*[:：]?\s*\d/.test(text)||(/(路|街|巷|弄)/.test(text)&&/\d+\s*號/.test(text))||/查.*(地號|建號)|(地號|建號).*(多少|查詢)/.test(text))){await lineReply(ev.replyToken,'地號/建號查詢是內部功能，只有秘書、主管、業務可以使用。\n想了解物件，留下姓名電話，專員幫您確認 🙋');continue;}
 const _formMatch=text.match(/^(?:我要|給我|傳給我|需要|麻煩)?\s*(服務費確認單|簽約前確認單)(?:空白|圖片|表單)?$/);
 if(_formMatch){if(!isInternal)await lineReply(ev.replyToken,'這是內部表單，只有秘書、主管、業務可以使用。');else await lineReply(ev.replyToken,'🖨️ '+_formMatch[1]+'\n表單準備中，正式版上傳後就能在這裡領取列印。\n\n附近沒影印機？傳 LINE 位置給我，或打「地址 附近影印」，我給你最近超商／影印店搜尋。');continue;}
 // 附近影印搜尋（業務限定）：傳 LINE 位置，或打地址＋附近影印，回 Google Maps 搜尋連結，不編店名距離
