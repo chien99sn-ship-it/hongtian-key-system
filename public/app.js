@@ -1,4 +1,10 @@
 function needTags(t){const tags=[];const b=(t.match(/(\d+)\s*萬/)||t.match(/\b(\d{3,5})\b/)||[])[1];if(b)tags.push('💰預算'+b+'萬');for(const k of ['別墅','透天','農舍','農地','建地','華廈','大樓','公寓','套房','店面'])if(t.includes(k))tags.push('🏡'+k);for(const k of ['吉安','花蓮市','市區','火車站','新城','壽豐','鳳林','玉里','美崙'])if(t.includes(k))tags.push('📍'+k);return tags.length?'<span class="badge">'+tags.join(' ')+'</span>':''}
+
+function needCopyText(n){const L=['🆕 客人需求（請值班協助）'];const nm=n.guestName||n.name;if(nm)L.push('客人：'+nm);if(n.phone)L.push('電話：'+n.phone);if(n.area)L.push('區域：'+n.area);if(n.budget)L.push('預算：'+n.budget);if(n.type)L.push('類型：'+n.type);if(n.viewTime)L.push('看屋時間：'+n.viewTime);if(n.text)L.push('需求：'+n.text);if(n.recommended&&n.recommended.length){L.push('已推薦物件：');n.recommended.forEach(u=>L.push('・'+u))}L.push('最後訊息：'+new Date(n.lastAt||n.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}));return L.join('\n')}
+async function copyTextFallback(text){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return true}throw 0}catch(e){try{const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,text.length);const ok=document.execCommand('copy');ta.remove();if(ok)return true}catch(_){}prompt('長按全選複製這段，貼到 LINE 給值班：',text);return false}}
+async function copyNeed(id){const n=(window._guestNeeds||[]).find(x=>x.id===id);if(!n){alert('找不到這筆需求，請重新整理');return}const ok=await copyTextFallback(needCopyText(n));if(ok)alert('已複製，貼到 LINE 給值班就可以。')}
+function needCard(n){const rows=[['客人',n.guestName||n.name],['電話',n.phone],['區域',n.area],['預算',n.budget],['類型',n.type],['看屋時間',n.viewTime]].filter(r=>r[1]).map(r=>'<b>'+r[0]+'：</b>'+(r[0]==='電話'?'<a href="tel:'+esc(r[1])+'">'+esc(r[1])+'</a>':esc(r[1]))).join('　');const rec=(n.recommended&&n.recommended.length)?'<br><b>已推薦：</b>'+n.recommended.map(u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">物件連結</a>').join(' '):'';return '<div style="border:2px solid #f0b429;border-radius:14px;padding:12px;margin:10px 0;'+(n.done?'opacity:.5':'')+'">'+rows+'<br>'+esc(n.text||'')+rec+'<br><small>最後訊息：'+new Date(n.lastAt||n.at).toLocaleString('zh-TW')+'</small><br><button class="ghost" style="font-size:18px;font-weight:800" onclick="copyNeed(\''+n.id+'\')">📋 一鍵複製給值班</button> '+(n.done?'✅ 已處理':'<button class="ghost" onclick="needDone(\''+n.id+'\')">標記已處理</button>')+'</div>'}
+
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'';
@@ -74,7 +80,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button id="loginBtn">登入</button><p>借鑰匙的人不用登入，掃櫃檯 QR 進櫃檯版。</p></div>`;
     document.getElementById('loginBtn').onclick=async()=>{try{const d=await post('/api/login',{name:document.getElementById('loginName').value.trim(),pin:pin.value});localStorage.setItem('loginName',d.name||'');localStorage.setItem('confirmer',d.name||'');
       token=d.token;role=d.role;localStorage.setItem('token',token);localStorage.setItem('role',role);home()}catch(e){alert(e.message)}};return}
-  const s=await api('/api/state');
+  const s=await api('/api/state');window._guestNeeds=s.guestNeeds||[];
   const now=Date.now();
   const _codes=new Set(s.properties.map(p=>p.code));const _recs=s.records.filter(r=>_codes.has(r.code));
   const overdue=_recs.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
@@ -101,7 +107,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   </div>`:''}
   ${(()=>{const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});
   const tb=_recs.filter(r=>new Date(r.borrowedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today);
-  return `<div class="card"><h3>📋 今日彙總</h3><p style="font-size:20px;font-weight:800">今天借出 ${tb.length} 件・還沒還 ${out.length} 件・待確認歸還 ${pending.length} 件・逾時 ${overdue.length} 件${role==='admin'?'・委託 7 天內到期 '+expiring.length+' 件':''}</p>${overdue.length?'<p style=\'color:#c00;font-weight:900\'>⚠️ 逾時未還：'+overdue.map(r=>{const p=props.find(x=>x.code===r.code);return (p?p.address:r.code)+'（'+r.name+'）'}).join('、')+'</p>':''}</div>`})()}
+  return `<div class="card"><h3>📋 今日彙總</h3><p style="font-size:20px;font-weight:800">今天借出 ${tb.length} 件・今天歸還 ${_recs.filter(r=>r.returnedAt&&new Date(r.returnedAt).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})===today).length} 件・目前在外 ${out.length} 件・還沒還 ${out.length} 件・待確認歸還 ${pending.length} 件・逾時 ${overdue.length} 件${role==='admin'?'・委託 7 天內到期 '+expiring.length+' 件':''}</p>${overdue.length?'<p style=\'color:#c00;font-weight:900\'>⚠️ 逾時未還：'+overdue.map(r=>{const p=props.find(x=>x.code===r.code);return (p?p.address:r.code)+'（'+r.name+'）'}).join('、')+'</p>':''}</div>`})()}
   </div>
   <div class="tabs no-print" style="position:sticky;top:0;z-index:20"><button data-page="home" onclick="goPage('home')">🏠 首頁</button>
     <button data-page="cabinet" onclick="goPage('cabinet')">鑰匙櫃</button><button data-page="org" onclick="goPage('org')">🗂️ 物件清單</button>
@@ -110,7 +116,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button data-page="ranking" onclick="goPage('ranking')">🏆 本週排行榜</button>
     <button data-page="records" onclick="goPage('records')">借還紀錄</button>
     <button data-page="duty" onclick="goPage('duty')">🗓️ 值班班表</button>
-    <button data-page="needs" onclick="goPage('needs')">🆕 客人需求</button>
+<div class="page" data-page="needs" style="display:none"><div class="card"><h3>🆕 客人需求（訂閱新物件：${s.subscribers||0} 人）</h3><h4>🔴 未處理</h4>${(s.guestNeeds||[]).filter(n=>!n.done).map(needCard).join('')||'<p>尚無未處理需求。</p>'}<h4>🟢 已處理</h4>${(s.guestNeeds||[]).filter(n=>n.done).map(needCard).join('')||'<p>尚無已處理。</p>'}</div></div>
     ${role==='admin'?'<button data-page=\"manage\" onclick="goPage(\'manage\')">物件管理</button><button data-page=\"settings\" onclick="goPage(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" style="flex:0 0 auto;padding:10px 16px;font-size:15px" onclick="logout()">登出</button>
   </div>
@@ -270,7 +276,7 @@ function showTab(t,elOverride){
     <label>鑰匙狀態</label><select id="m_keyState"><option>在店內</option><option>未在店內</option></select>
     <label>產調狀態</label><select id="m_docState"><option>已列印</option><option>未列印</option></select>
     <button onclick="saveProperty()">儲存物件</button></div>
-    <div class="card"><h3>⚡ 批次修正（貼上就好，馬上生效）</h3><p>一行一筆，格式照你平常傳的就可以：<br>AG1977650 成交<br>AA1094335 解約<br>北昌三街那種地址先傳給簡87；這裡用編號最準<br>https://buy.yungching.com.tw/house/7309960<br>BA0212906<br>網址和編號同一行也可以。成交／解約／過期／委託結束／屋主不賣都行。</p><textarea id="batchFixBox" rows="6" style="width:100%" placeholder="貼上清單，一行一筆"></textarea><button onclick="batchFix()">套用修正</button><div id="batchFixResult"></div></div>
+    <div class="card"><h3>⚡ 批次修正（貼上就好，馬上生效）</h3><p>一行一筆，格式照你平常傳的就可以：<br>AG1977650 成交<br>AA1094335 解約<br>北昌三街那種地址先傳給簡87；這裡用編號最準<br>https://buy.yungching.com.tw/house/7309960<br>BA0212906<br>網址和編號同一行也可以。成交／解約／過期／委託結束／屋主不賣都行。</p><textarea id="batchFixBox" rows="6" style="width:100%" placeholder="貼上清單，一行一筆"></textarea><button onclick="batchFix()">套用修正</button><button class="ghost" onclick="rematchUrls()">🔗 缺網址重新比對一輪</button><div id="rematchResult"></div><div id="batchFixResult"></div></div>
     <div class="card"><h3>Excel/CSV 匯入</h3>
     <p>匯入欄位：物件編號,物件型態,類型,總售價,合併地址,委託起始,委託到期,主建物面積,土地持分,屋齡,房,衛,廳,委託客戶,客戶行動電話,主要承辦人,特別注意（兩店資料互通；同編號或同地址自動更新合併不重複建；空白欄位不會覆蓋原資料）</p>
     <input type="file" id="csvFile" accept=".csv,.xlsx,.xls"><button onclick="importCsv()">上傳檔案匯入（Excel 直接上傳）</button><div id="importPreview"></div><p>或在 Excel 全選複製，貼到下面直接匯入：</p><textarea id="pasteBox" rows="5" style="width:100%" placeholder="貼上 Excel 內容（含標題列）"></textarea><button onclick="importPaste()">貼上匯入</button>
@@ -773,3 +779,5 @@ async function dutyAutoMonth(){const r=await api('/api/duty-auto-month',{method:
 const TRANSFER_AGENTS=['游貴宏','鍾嘉祐','彭康治','郭逢英','游繪民','吳福隆'];
 function missList(k){const ag=document.getElementById('orgAgent').value;const list=window._state.properties.filter(p=>['委託中','已延期'].includes(p.status)&&(ag?p.agent===ag:!TRANSFER_AGENTS.includes(p.agent))&&(k==='url'?!p.url:k==='photo'?!(p.photos&&p.photos.length)&&!p.photo:!(p.docs&&p.docs['謄本'])));document.getElementById('missBox').innerHTML='<p><b>'+list.length+' 件</b>'+(ag?'（'+esc(ag)+'）':'（已排除轉店中 6 位）')+'</p>'+list.slice(0,500).map(p=>'<p>'+esc(p.code)+' '+esc(p.address)+'（承辦 '+esc(p.agent)+'）</p>').join('')}
 async function batchFix(){const t=document.getElementById('batchFixBox').value;if(!t.trim())return alert('先貼上要修正的清單');const d=await post('/api/batch-fix',{text:t});if(!d||d.error)return alert((d&&d.error)||'失敗');document.getElementById('batchFixResult').innerHTML='<p style="font-weight:900">✅ 套用 '+d.applied.length+' 筆，有效剩 '+d.valid+' 件，缺網址剩 '+d.missingUrl+' 件</p>'+(d.applied.length?'<p>'+d.applied.map(esc).join('<br>')+'</p>':'')+(d.notFound.length?'<p style="color:#c00;font-weight:900">找不到：'+d.notFound.map(esc).join('、')+'</p>':'')+(d.skipped.length?'<p>看不懂跳過：'+d.skipped.map(esc).join('、')+'</p>':'');document.getElementById('batchFixBox').value='';}
+
+async function rematchUrls(){const d=await post('/api/rematch-urls',{});if(!d||d.error)return alert((d&&d.error)||'失敗');document.getElementById('rematchResult').innerHTML='<p style="font-weight:900">有效 '+d.valid+' 件配到網址 '+d.validMatched+' 件（缺 '+(d.valid-d.validMatched)+'）；全部 '+d.total+' 件配到 '+d.totalMatched+' 件</p>';}
