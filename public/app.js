@@ -179,9 +179,6 @@ function showTab(t,elOverride){
     <option value="">全部承辦人</option>
     ${[...new Set(s.properties.map(p=>p.agent).filter(n=>n&&!/^\d{4}[\/\-]\d{1,2}/.test(n)&&!/^\d+$/.test(n)))].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
     </select>
-    <select id="storeFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
-    <option value="">全部店別</option><option value="吉安和平">吉安和平</option><option value="重劃和平">重劃和平</option>
-    </select>
     <button class="ghost" onclick="setFilter('all')">全部 ${_cnt('all')}</button>
     <button class="ghost" onclick="setFilter('in')">在店內 ${_cnt('in')}</button>
     <button class="ghost" onclick="setFilter('out')">借出中 ${_cnt('out')}</button>
