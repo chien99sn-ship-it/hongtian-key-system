@@ -11,7 +11,7 @@ function needCard(n){const rows=[['客人',n.guestName||n.name],['電話',n.phon
 const app=document.getElementById('app');
 window._storeSite=localStorage.getItem('storeSite')||'';
 function setStoreSite(v){window._storeSite=v;localStorage.setItem('storeSite',v);home();}
-function storeSwitchHtml(){const cur=window._storeSite||'';const btn=(v,label)=>'<button class="'+(cur===v?'':'ghost')+'" style="flex:1;font-size:19px;font-weight:900;padding:14px" onclick="setStoreSite(\''+v+'\')">'+label+'</button>';return '<div class="card" style="display:flex;gap:8px;align-items:center"><b style="font-size:19px">🏪 店別</b>'+btn('','兩店全部')+btn('吉安和平','吉安和平')+btn('重劃和平','重劃和平')+'</div>'}
+function storeSwitchHtml(){const cur=window._storeSite||'';const btn=(v,label)=>'<button class="'+(cur===v?'':'ghost')+'" style="flex:1 1 0;min-width:0;font-size:17px;font-weight:900;padding:12px 4px;white-space:nowrap" onclick="setStoreSite(\''+v+'\')">'+label+'</button>';return '<div class="card" style="display:flex;gap:6px;align-items:center;overflow:hidden">'+btn('','兩店全部')+btn('吉安和平','吉安和平')+btn('重劃和平','重劃和平')+'</div>'}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'';
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
