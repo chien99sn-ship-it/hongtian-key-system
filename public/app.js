@@ -9,6 +9,9 @@ async function copyNeed(id){const n=(window._guestNeeds||[]).find(x=>x.id===id);
 function needCard(n){const rows=[['客人',n.guestName||n.name],['電話',n.phone],['區域',n.area],['預算',n.budget],['類型',n.type],['看屋時間',n.viewTime]].filter(r=>r[1]).map(r=>'<b>'+r[0]+'：</b>'+(r[0]==='電話'?'<a href="tel:'+esc(r[1])+'">'+esc(r[1])+'</a>':esc(r[1]))).join('　');const rec=(n.recommended&&n.recommended.length)?'<br><b>已推薦：</b>'+n.recommended.map(u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">物件連結</a>').join(' '):'';return '<div style="border:2px solid #f0b429;border-radius:14px;padding:12px;margin:10px 0;'+(n.done?'opacity:.5':'')+'"><b>🗓️ '+esc(todayDutyText())+'</b><br><b>📌 摘要：'+esc(needSummary(n))+'</b><br>'+rows+'<br>'+esc(n.text||'')+rec+'<br><small>最後訊息：'+new Date(n.lastAt||n.at).toLocaleString('zh-TW')+'</small><br><button class="ghost" style="font-size:18px;font-weight:800" onclick="copyNeed(\''+n.id+'\')">📋 一鍵複製給值班</button> '+(n.done?'✅ 已處理':'<button class="ghost" onclick="needDone(\''+n.id+'\')">標記已處理</button>')+'</div>'}
 
 const app=document.getElementById('app');
+window._storeSite=localStorage.getItem('storeSite')||'';
+function setStoreSite(v){window._storeSite=v;localStorage.setItem('storeSite',v);home();}
+function storeSwitchHtml(){const cur=window._storeSite||'';const btn=(v,label)=>'<button class="'+(cur===v?'':'ghost')+'" style="flex:1;font-size:19px;font-weight:900;padding:14px" onclick="setStoreSite(\''+v+'\')">'+label+'</button>';return '<div class="card" style="display:flex;gap:8px;align-items:center"><b style="font-size:19px">🏪 店別</b>'+btn('','兩店全部')+btn('吉安和平','吉安和平')+btn('重劃和平','重劃和平')+'</div>'}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'';
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
@@ -83,7 +86,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button id="loginBtn">登入</button><p>借鑰匙的人不用登入，掃櫃檯 QR 進櫃檯版。</p></div>`;
     document.getElementById('loginBtn').onclick=async()=>{try{const d=await post('/api/login',{name:document.getElementById('loginName').value.trim(),pin:pin.value});localStorage.setItem('loginName',d.name||'');localStorage.setItem('confirmer',d.name||'');
       token=d.token;role=d.role;localStorage.setItem('token',token);localStorage.setItem('role',role);home()}catch(e){alert(e.message)}};return}
-  const s=await api('/api/state');window._guestNeeds=s.guestNeeds||[];
+  const s=await api('/api/state'+(window._storeSite?'?store='+encodeURIComponent(window._storeSite):''));window._guestNeeds=s.guestNeeds||[];
   const now=Date.now();
   const _codes=new Set(s.properties.map(p=>p.code));const _recs=s.records.filter(r=>_codes.has(r.code));
   const overdue=_recs.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
@@ -94,7 +97,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   const expired=s.properties.filter(p=>p.status==='已過期'||(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<now&&['委託中','已延期'].includes(p.status)));
   window._contacts=s.contacts||[];window._duty=s.duty||{};window._secretaryId=s.settings.secretaryId||'';
   app.innerHTML=`
-  <div class="page" data-page="home"><div class="stats">
+  <div class="page" data-page="home">${storeSwitchHtml()}<div class="stats">
     <div class="card stat" style="cursor:pointer" onclick="statGo('all')"><b>${s.properties.filter(p=>['委託中','已延期'].includes(p.status)).length}</b>有效物件</div>
     <div class="card stat" style="cursor:pointer" onclick="statGo('out')"><b>${out.length}</b>借出中</div>
     <div class="card stat" style="cursor:pointer" onclick="goPage('pending')"><b>${pending.length}</b>待確認歸還</div>
@@ -658,7 +661,7 @@ async function uploadPhoto(code,input){const f=input.files[0];if(!f)return;const
 async function dutyAuto(store){const ids=[...document.querySelectorAll('.dutyPick[data-store="'+store+'"]:checked')].map(x=>x.value);try{await post('/api/duty-auto',{store,ids});alert(store+'店已自動排未來30天');home(true)}catch(e){alert(e.message)}}
 async function uploadCard(id,input){const f=input.files[0];if(!f)return;const _y=window.scrollY;const r=new FileReader();r.onload=async()=>{try{await post('/api/contact-card',{id,image:r.result});const lb=input.closest('label');if(lb&&!lb.parentElement.textContent.includes('已有名片')){const b=document.createElement('span');b.className='badge ok';b.textContent='已有名片';lb.after(b)}alert('名片已上傳，客人打姓名＋名片就會自動發送');window.scrollTo(0,_y)}catch(e){alert(e.message)}};r.readAsDataURL(f)}
 async function saveContactName(id,i){try{await post('/api/line-contact-name',{id,name:document.getElementById('contactName'+i).value})}catch(e){alert(e.message)}}
-async function refreshTab(t){const y=window.scrollY;try{const s=await api('/api/state');window._state=s;window._contacts=s.contacts||[];window._duty=s.duty||{};window._secretaryId=s.settings.secretaryId||'';showTab(t);window.scrollTo(0,y)}catch(e){}}
+async function refreshTab(t){const y=window.scrollY;try{const s=await api('/api/state'+(window._storeSite?'?store='+encodeURIComponent(window._storeSite):''));window._state=s;window._contacts=s.contacts||[];window._duty=s.duty||{};window._secretaryId=s.settings.secretaryId||'';showTab(t);window.scrollTo(0,y)}catch(e){}}
 async function unbindSecretary(){if(!confirm('確定解綁秘書？解綁後秘書不會再收到 LINE 通知。'))return;
 try{await post('/api/line-unbind-secretary',{});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function deleteContact(id){if(!confirm('確定解綁此 ID？'))return;
@@ -731,8 +734,8 @@ else if(path==='/labels')labelsPage();
 else if(path==='/counter')counterPage();
 else home();
 async function counterPage(){
-const d=await api('/api/public-list');const props=d.properties;
-app.innerHTML=`<div class="card"><h1 style="text-align:center">🔑 弘天鑰匙櫃檯</h1>
+const _cs=new URLSearchParams(location.search).get('store')||localStorage.getItem('counterStore')||'';if(_cs)localStorage.setItem('counterStore',_cs);const d=await api('/api/public-list'+(_cs?'?store='+encodeURIComponent(_cs):''));const props=d.properties;
+app.innerHTML=`<div class="card"><h1 style="text-align:center">🔑 弘天鑰匙櫃檯${_cs?'（'+esc(_cs)+'店）':''}</h1><div style="display:flex;gap:8px"><button class="${!_cs?'':'ghost'}" style="flex:1" onclick="localStorage.removeItem('counterStore');location.href='/counter'">兩店全部</button><button class="${_cs==='吉安和平'?'':'ghost'}" style="flex:1" onclick="location.href='/counter?store='+encodeURIComponent('吉安和平')">吉安和平</button><button class="${_cs==='重劃和平'?'':'ghost'}" style="flex:1" onclick="location.href='/counter?store='+encodeURIComponent('重劃和平')">重劃和平</button></div>
 <button id="voiceBtn" style="width:100%;padding:26px;font-size:26px;font-weight:900;border-radius:18px;background:#f97316;color:#fff;border:none">🎤 點一下說地址</button>
 <p style="text-align:center">說出地址自動搜尋，或打字：</p>
 <input id="cq" placeholder="🔍 搜尋地址或編號" style="font-size:20px;padding:16px">
