@@ -862,7 +862,7 @@ const menuReply={'影片':'🎬 弘天團隊物件影片\n最新 Reels 都在這
 '影音賞屋':'🎬 影音賞屋\n弘天團隊最新物件影片都在 Facebook Reels：\nhttps://www.facebook.com/share/r/1CapNbxCn2/\n想看哪一間直接打字告訴我們。',
 '聯絡我們':'📞✨ 聯絡我們 ✨📞\n\n🏠 永慶不動產吉安和平店\n📍 花蓮縣吉安鄉和平路一段6號\n☎️ 03-8460888\n\n🏠 永慶不動產重劃和平店\n📍 花蓮縣吉安鄉和平路一段12號\n☎️ 03-8576777\n\n🕘 每天 09:00-21:00\n💬 直接打字留言，我們馬上回覆！'};
 await lineReply(ev.replyToken,menuReply[text]||menuReply[/買房/.test(text)?'買房諮詢':/賣房|估價|評估/.test(text)?'賣房評估':/預約/.test(text)?'預約賞屋':'聯絡我們']);}
-else if(/^(物件拍攝登記|拍攝登記|物件登記|登記|影音登記)$/.test(text)){
+else if(/^(物件拍攝登記|拍攝登記|物件登記|登記|影音登記|實境|影片|空拍|實境影片|空拍登記|影片登記)$/.test(text)){
 if(!isInternal)await lineReply(ev.replyToken,'這是內部功能，請先綁定並設定身分。');
 else await lineReply(ev.replyToken,'📸 弘天影音組｜物件拍攝登記\nhttps://property-photo-desk-xm.mufan42.chatgpt.site\n點連結填寫登記即可。');}
 else if(/^(統計|逾時清單|到期清單|我的到期|我的物件|今日借出|今天借出|我的待審核|本月統計|上月統計|今日彙總|每日彙總|本週回報|久未帶看)$/.test(text)||/^屋主回報\s*/.test(text)||/^(查借用人|查地址)\s*/.test(text)){
