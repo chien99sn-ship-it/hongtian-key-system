@@ -272,7 +272,7 @@ function showTab(t,elOverride){
     <td>${esc(r.status)}</td><td>${new Date(r.borrowedAt).toLocaleString('zh-TW')}</td><td>${r.returnedAt?new Date(r.returnedAt).toLocaleString('zh-TW'):''}</td><td>${esc(r.confirmedBy||'')}</td></tr>`).join('')}</table></div>`;
   }
   if(t==='manage'){
-    el.innerHTML=`<div class="card"><h3>🔍 搜尋物件修正</h3><input id="fixSearch" placeholder="打編號、地址或承辦人搜尋" oninput="fixSearchList(this.value)"><div id="fixSearchBox"></div></div><div class="card"><h3>新增/編輯物件</h3>
+    el.innerHTML=`<div class="card"><h3>🔍 搜尋物件修正</h3><select id="fixAgent" onchange="fixSearchList()"><option value="">全部業務</option>${agentOptions('')}</select><input id="fixSearch" placeholder="打編號或地址搜尋（可先選業務）" oninput="fixSearchList()"><div id="fixSearchBox"></div></div><div class="card"><h3>新增/編輯物件</h3>
     <label>物件編號</label><input id="m_code">${addrFields('m')}
     <label>承辦人（下拉選單，自動連結 LINE）</label>${agentSelect('m_agent','',"agentPick('m')")}
     <input id="m_agentCustom" placeholder="手動輸入承辦人姓名" style="display:none">
@@ -822,4 +822,4 @@ async function removePresale(){const d=await post('/api/remove-presale',{});if(!
 
 async function editDuty(store,date){const cur=(((window._duty||{})[store])||{})[date];const ids=Array.isArray(cur)?cur:(cur?[cur]:[]);const names=ids.map(id=>String(id).startsWith('name:')?String(id).slice(5):(((window._contacts||[]).find(c=>c.id===id)||{}).name||'')).filter(Boolean);const v=prompt(store+' '+date+' 值班（早班 晚班，空格分開；清空刪除）',names.join(' '));if(v===null)return;try{await post('/api/duty-paste',{text:date+' '+store+' '+v.trim()});if(!v.trim())await post('/api/duty',{store,date,contactId:''});alert('已修改 '+date);home(true);goPage('duty')}catch(e){alert(e.message)}}
 
-function fixSearchList(q){q=String(q||'').trim();const box=document.getElementById('fixSearchBox');if(!box)return;if(!q){box.innerHTML='';return}const list=(window._state.properties||[]).filter(p=>(p.code+' '+p.address+' '+p.agent).includes(q)).slice(0,30);box.innerHTML=list.length?list.map(p=>'<p><button class="ghost" style="width:100%;text-align:left" onclick="editProperty(\''+esc(p.code)+'\')">'+esc(p.code)+' '+esc(p.address)+'（'+esc(p.agent)+'／'+esc(p.status)+'）點我修正</button></p>').join(''):'<p>查不到</p>'}
+function fixSearchList(){const q=String((document.getElementById('fixSearch')||{}).value||'').trim();const ag=(document.getElementById('fixAgent')||{}).value||'';const box=document.getElementById('fixSearchBox');if(!box)return;if(!q&&!ag){box.innerHTML='';return}const list=(window._state.properties||[]).filter(p=>(!ag||p.agent===ag)&&(!q||(p.code+' '+p.address+' '+p.agent).includes(q))).slice(0,50);box.innerHTML=list.length?list.map(p=>'<p><button class="ghost" style="width:100%;text-align:left" onclick="editProperty(\''+esc(p.code)+'\')">'+esc(p.code)+' '+esc(p.address)+'（'+esc(p.agent)+'／'+esc(p.status)+'）點我修正</button></p>').join(''):'<p>查不到</p>'}
