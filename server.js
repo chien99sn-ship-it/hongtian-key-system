@@ -32,7 +32,7 @@ return true}
 function normTypo(t){return String(t||'').replace(/兇宅/g,'凶宅').replace(/騰本|滕本|謄夲|腾本/g,'謄本').replace(/地藉圖|地籍圗/g,'地籍圖').replace(/成菓圖/g,'成果圖').replace(/鎖匙|鑰是|要匙|钥匙/g,'鑰匙').replace(/產掉|産調|产调/g,'產調').replace(/發拍|法排/g,'法拍').replace(/實假|实价|實价/g,'實價').replace(/地号/g,'地號').replace(/建号/g,'建號').replace(/违建|圍建/g,'違建').replace(/灭失/g,'滅失').replace(/分区|分驅/g,'分區').replace(/建避率|建壁率/g,'建蔽率').replace(/溶積率|容績率|容积率/g,'容積率').replace(/業積/g,'業績').replace(/屋主回抱|屋主匯報/g,'屋主回報').replace(/借出請單/g,'借出清單').replace(/今天直班|直班人員/g,'今天值班').replace(/贷款/g,'貸款').replace(/税率/g,'稅率').replace(/头期款/g,'頭期款').replace(/预售/g,'預售').replace(/契税/g,'契稅')}
 function cnHouseNum(s){const d={'零':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};if(!/[十百]/.test(s))return s.split('').map(c=>d[c]!==undefined?d[c]:c).join('');let n=0,cur=0;for(const c of s){if(c==='十'){n+=(cur||1)*10;cur=0}else if(c==='百'){n+=(cur||1)*100;cur=0}else cur=d[c]||0}return String(n+cur)}
 function normAddr(t){let s=String(t||'');s=s.replace(/(和平|中華|中山|中央|建國|林森|中正|中美|國聯|國盛|國富|民權|自強)([一二兩三四五六七八九十百\d]+)號/g,(m,r,n)=>r+'路'+(/^\d+$/.test(n)?n:cnHouseNum(n))+'號');s=s.replace(/((?:路|街|巷|弄)(?:[一二三四五六七八九十]+段)?)([一二兩三四五六七八九十百]+)號/g,(m,pre,n)=>pre+cnHouseNum(n)+'號');s=s.replace(/((?:路|街)(?:[一二三四五六七八九十]+段)?)(\d+)(?=\s*(?:謄本|地籍圖|成果圖|凶宅|法拍|實價|實登|滅失|違建|分區|建蔽|容積|地號|建號|鑰匙|產調|狀態查詢|屋主回報|誰借))/g,'$1$2號');s=s.replace(/^(\S*(?:路|街)(?:[一二三四五六七八九十]+段)?)(\d+)$/,'$1$2號');return s}
-function addrLoose(x){return String(x||'').replace(/\s/g,'').replace(/台/g,'臺').replace(/(路|街)(?:[一二三四五六七八九十\d]+段)/g,'$1').replace(/之/g,'-')}
+function addrLoose(x){return String(x||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\s/g,'').replace(/台/g,'臺').replace(/(路|街)(?:[一二三四五六七八九十\d]+段)/g,'$1').replace(/號?(之|隻|支)/g,'-').replace(/[－—–]/g,'-').replace(/號-/g,'-')}
 function addrCoreLoose(x){return addrLoose(String(x||'').replace(/^.*?(市|鄉|鎮|區)/,'').replace(/\d+樓.*$/,''))}
 const ADDR_MENU='🔑 1 鑰匙\n🏚️ 2 凶宅\n⚖️ 3 法拍\n💰 4 實價\n🏗️ 5 滅失／違建\n🔢 6 地號／建號\n📄 7 謄本／地籍圖／成果圖\n🗺️ 8 分區（建蔽率／容積率）';
 function followMenu(){return '\n\n還要查什麼？\n不用重打地址\n回數字或項目都可以\n\n'+ADDR_MENU}
@@ -467,7 +467,7 @@ if(!db.settings.keyDefaultInStore20261228){for(const x of db.properties){x.keySt
 for(const x of db.properties){if(KEY_YES.includes(x.code))x.keyState='在店內';if(DOC_YES.includes(x.code))x.docState='已列印'}save();
 // 有鑰匙但沒有物件：獨立欄位 db.orphanKeys，之後新增同地址物件自動配鑰匙
 db.orphanKeys=db.orphanKeys||[];
-function normKeyAddr(a){return String(a||'').replace(/[\s　]/g,'').replace(/台/g,'臺').replace(/號之/g,'號之').toUpperCase()}
+function normKeyAddr(a){return String(a||'').replace(/[\s　]/g,'').replace(/台/g,'臺').replace(/號?(之|隻|支)/g,'-').replace(/[－—–]/g,'-').toUpperCase()}
 function applyOrphanKey(prop){if(!prop||!prop.address)return false;const k=normKeyAddr(prop.address);const i=(db.orphanKeys||[]).findIndex(o=>{const oa=normKeyAddr(o.address);return oa===k||k.endsWith(oa)||oa.endsWith(k)});if(i<0)return false;const o=db.orphanKeys.splice(i,1)[0];prop.keyState='在店內';if(o.hasDoc)prop.docState='已列印';prop.orphanKeyMatchedAt=new Date().toISOString();return true}
 
 
@@ -960,7 +960,7 @@ return '物件：'+x.code+' '+x.address+'\n承辦人：'+(x.agent||'')+'\n物件
 await lineReply(ev.replyToken,'🔎 共 '+matches.length+' 間，'+matches.filter(x=>keyState(x.code,'key')).length+' 間鑰匙借出中\n\n'+matches.slice(0,5).map(fmt).join('\n\n')+(matches.length>5?'\n\n還有 '+(matches.length-5)+' 筆，請打更完整地址。':''));}
 }}
 }
-else if(ambiguous&&(isInternal||isAgent)&&(/^(借|還|歸還)\s/.test(text)||/(延期|續約|不賣|收回|成交|降價)/.test(text))){
+else if(ambiguous&&(isInternal||isAgent)&&(/^(借|還|歸還)\s/.test(text)||/(延期|續約|不賣|收回|成交|下架|解約|過期|降價)/.test(text))){
 await lineReply(ev.replyToken,'這個地址有 '+propMatches.length+' 件物件，請改打物件編號，避免借還／回報錯物件：\n'+propMatches.map(x=>'・'+x.code+' '+x.address+'（承辦 '+(x.agent||'')+'）').join('\n')+'\n例如：「借 '+propMatches[0].code+' 鑰匙」');
 }
 else if(prop&&isInternal&&/^借\s/.test(text)&&/(鑰匙|產調)/.test(text)){
@@ -977,7 +977,7 @@ const recs=items.map(t=>keyState(prop.code,t)).filter(r=>r&&r.status==='借出�
 if(!recs.length){await lineReply(ev.replyToken,'無法歸還：目前沒有借出中的'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'。\n物件：'+prop.code+' '+prop.address)}
 else{for(const r of recs){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString()}save();
 await lineReply(ev.replyToken,'↩️ 已申請歸還：'+recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示待確認歸還，請店內人員確認後完成歸還。')}}
-else if(prop&&isInternal&&!ambiguous&&text.toUpperCase().includes(prop.code)&&/(成交|下架|解約|過期|不賣|收回)/.test(text)&&!(sender.role==='業務'&&!isAgent)){
+else if(prop&&isInternal&&!ambiguous&&/(成交|下架|解約|過期|不賣|收回)/.test(text)&&!(sender.role==='業務'&&!isAgent)){
 const _st=/成交/.test(text)?'已成交':/解約/.test(text)?'解約':/過期/.test(text)?'已過期':/不賣/.test(text)?'屋主不賣':'委託結束';prop.status=_st;if(_st==='已成交')markSold(prop);save();
 await lineReply(ev.replyToken,(_st==='已成交'?'🎉 恭喜成交！這件我幫你歸到成交了':'好，這件我幫你處理好了，歸到「'+_st+'」')+'\n'+prop.code+' '+prop.address+'\n不用再等審核，系統已經更新囉。');
 }
