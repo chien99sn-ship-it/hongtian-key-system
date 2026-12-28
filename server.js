@@ -538,8 +538,8 @@ if(!isInternal){await lineReply(ev.replyToken,'地號/建號查詢與回填是�
 const _rec=landFillSet(_landFill.addr,_landFill.section,_landFill.landNo,_landFill.buildNo,(sender&&sender.name)||'');
 await lineReply(ev.replyToken,'✅ 已回填存好，下次打「'+_rec.addr+' 地號建號」直接回\n'+landFillText(_rec).split('\n').slice(1).join('\n'));continue;}
 if(!isInternal&&/(地號|建號)/.test(text)&&(/地號\s*[:：]?\s*\d|建號\s*[:：]?\s*\d/.test(text)||(/(路|街|巷|弄)/.test(text)&&/\d+\s*號/.test(text))||/查.*(地號|建號)|(地號|建號).*(多少|查詢)/.test(text))){await lineReply(ev.replyToken,'地號/建號查詢是內部功能，只有秘書、主管、業務可以使用。\n想了解物件，留下姓名電話，專員幫您確認 🙋');continue;}
-const _formMatch=text.match(/^(?:我要|給我|傳給我|需要|麻煩)?\s*(服務費確認單|簽約前確認單)(?:空白|圖片|表單)?$/);
-if(_formMatch){if(!isInternal)await lineReply(ev.replyToken,'這是內部表單，只有秘書、主管、業務可以使用。');else await lineReply(ev.replyToken,'🖨️ '+_formMatch[1]+'\n表單準備中，正式版上傳後就能在這裡領取列印。\n\n附近沒影印機？傳 LINE 位置給我，或打「地址 附近影印」，我給你最近超商／影印店搜尋。');continue;}
+const _formMatch=text.match(/^(?:我要|給我|傳給我|需要|麻煩)?\s*(服務費確認單|簽約前確認單|成交確認單|成交確認表|成交簽約前確認表)(?:空白|圖片|表單)?$/);
+if(_formMatch){if(!isInternal)await lineReply(ev.replyToken,'這是內部表單，只有秘書、主管、業務可以使用。');else if(/成交/.test(_formMatch[1])){const _base='https://hongtian-key-system.fly.dev/forms/';const _msgs=[1,2].map(i=>({type:'image',originalContentUrl:_base+'deal-confirm-'+i+'.jpg',previewImageUrl:_base+'deal-confirm-'+i+'.jpg'}));_msgs.push({type:'text',text:'🖨️ 成交簽約前確認表（共2張JPG）\n存下來就能列印填寫。'});const _tok=(db.settings&&db.settings.lineToken)||process.env.LINE_TOKEN;try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+_tok},body:JSON.stringify({replyToken:ev.replyToken,messages:_msgs})})}catch(e){}}else await lineReply(ev.replyToken,'🖨️ '+_formMatch[1]+'\n表單準備中，正式版上傳後就能在這裡領取列印。\n\n附近沒影印機？傳 LINE 位置給我，或打「地址 附近影印」，我給你最近超商／影印店搜尋。');continue;}
 // 附近影印搜尋（業務限定）：傳 LINE 位置，或打地址＋附近影印，回 Google Maps 搜尋連結，不編店名距離
 const _locMsg=(ev.message&&ev.message.type==='location')?ev.message:null;
 const _printTrig=_locMsg||/(附近影印|影印店|哪裡.*影印|超商.*影印|影印.*超商|列印.*附近|附近.*列印)/.test(text);
@@ -978,8 +978,8 @@ else if(prop&&isInternal&&/^(還|歸還)\s/.test(text)&&/(鑰匙|產調)/.test(t
 const items=[];if(/鑰匙/.test(text))items.push('key');if(/產調/.test(text))items.push('doc');
 const recs=items.map(t=>keyState(prop.code,t)).filter(r=>r&&r.status==='借出中');
 if(!recs.length){await lineReply(ev.replyToken,'無法歸還：目前沒有借出中的'+items.map(t=>t==='key'?'鑰匙':'產調').join('＋')+'。\n物件：'+prop.code+' '+prop.address)}
-else{for(const r of recs){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString()}save();
-await lineReply(ev.replyToken,'↩️ 已申請歸還：'+recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n系統已顯示待確認歸還，請店內人員確認後完成歸還。')}}
+else{for(const r of recs){r.status='已歸還';r.returnedAt=new Date().toISOString()}save();
+await lineReply(ev.replyToken,'↩️ 已歸還：'+recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋')+'\n物件：'+prop.code+' '+prop.address+'\n不用確認，系統已經歸還囉。')}}
 else if(prop&&isInternal&&!ambiguous&&/(成交|下架|解約|過期|不賣|收回)/.test(text)&&!(sender.role==='業務'&&!isAgent)){
 const _st=/成交/.test(text)?'已成交':/解約/.test(text)?'解約':/過期/.test(text)?'已過期':/不賣/.test(text)?'屋主不賣':'委託結束';prop.status=_st;if(_st==='已成交')markSold(prop);save();
 await lineReply(ev.replyToken,(_st==='已成交'?'🎉 恭喜成交！這件我幫你歸到成交了':'好，這件我幫你處理好了，歸到「'+_st+'」')+'\n'+prop.code+' '+prop.address+'\n不用再等審核，系統已經更新囉。');
@@ -1145,7 +1145,7 @@ save();return send(res,200,{ok:true});}
 if(p==='/api/return-request'&&req.method==='POST'){const b=await body(req);
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 let done=0;
-for(const t of ['key','doc']){const r=keyState(b.code,t);if(r&&r.status==='借出中'&&(!b.itemType||b.itemType===t)){r.status='待確認歸還';r.returnRequestedAt=new Date().toISOString();if(b.feedback)r.feedback=String(b.feedback).slice(0,30);done++}}
+for(const t of ['key','doc']){const r=keyState(b.code,t);if(r&&['借出中','待確認歸還'].includes(r.status)&&(!b.itemType||b.itemType===t)){r.status='已歸還';r.returnedAt=new Date().toISOString();if(b.feedback)r.feedback=String(b.feedback).slice(0,30);done++}}
 if(!done)return send(res,400,{error:'沒有可申請歸還的借出紀錄'});
 save();return send(res,200,{ok:true});}
 if(p==='/api/notify-agent-expired'&&req.method==='POST'){const b=await body(req);
