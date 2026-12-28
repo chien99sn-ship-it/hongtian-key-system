@@ -555,6 +555,8 @@ const codeMatches=db.properties.filter(x=>x.code&&text.includes(x.code));
 const addrMatches=db.properties.filter(x=>x.address&&(addrLoose(text).includes(addrLoose(x.address))||(addrCoreLoose(x.address)&&addrLoose(text).includes(addrCoreLoose(x.address)))));
 const propMatches=codeMatches.length?codeMatches:addrMatches;
 const ambiguous=propMatches.length>1;
+if(isInternal&&!propMatches.length&&/(成交|下架|解約|過期|不賣|收回|延期|延長|契變|回報)/.test(text)&&/(路|街|巷|弄)/.test(text)){const _num=(text.match(/(\d+)\s*(?:號|之|隻|-)/)||[])[1];const _road=(text.match(/([\u4e00-\u9fff]{2,4}(?:路|街))/)||[])[1];const cand=db.properties.filter(x=>['委託中','已延期'].includes(x.status)&&x.address&&((_road&&x.address.includes(_road))||(_num&&x.address.includes(_num+'號')))).slice(0,8);if(cand.length){await lineReply(ev.replyToken,'找不到一模一樣的地址，你說的是哪一間？打編號＋動作就好：\n'+cand.map(x=>'・'+x.code+' '+x.address+'（承辦 '+(x.agent||'')+'）').join('\n'));continue;}}
+
 
 // 業務自己核對鑰匙（Chen 2026-12-23）：LINE 打「核對鑰匙」後逐筆打地址，或直接打「地址 有鑰匙／鑰匙在店」，自動配對系統物件標鑰匙在店；配不到進「有鑰匙但沒有物件」欄位，同址多筆要求打編號，不亂標
 db.keyCheckMode=db.keyCheckMode||{};
@@ -635,10 +637,11 @@ if(/(誰還沒回報|還沒回報|屋主回報了嗎|屋主回報了沒|忘記�
 if(!isInternal){await lineReply(ev.replyToken,'屋主回報檢查是內部功能，只有秘書、主管、業務可以使用。');continue;}
 if(propMatches.length===1&&/\d+\s*號/.test(text)){const _p=propMatches[0];if(sender.role==='業務'&&!(_p.agentLineId===(src.userId||id)||(sender.name&&normName(_p.agent||'')===normName(sender.name))))await lineReply(ev.replyToken,'屋主回報只能查自己承辦的物件，請洽承辦、秘書或主管。');else{const _at=lastOwnerReportAt(_p);await lineReply(ev.replyToken,'📋 '+_p.address+'\n'+(_at?('上次產生屋主回報：'+new Date(_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'（'+Math.floor((Date.now()-new Date(_at).getTime())/86400e3)+' 天前）'):'系統無回報紀錄，沒紀錄不代表真的沒回報。')+'\n要產生回報打「'+_p.address+' 幫我回屋主」');}continue;}
 await lineReply(ev.replyToken,ownerReportReminderReply(sender,src.userId||id));continue;}
+if(/我的物件回報|我承辦.*回報|回報我的物件/.test(text)){if(!isInternal){await lineReply(ev.replyToken,'這是內部功能喔，只有秘書、主管、業務可以用。');continue;}const mine=db.properties.filter(x=>['委託中','已延期'].includes(x.status)&&(x.agentLineId===(src.userId||id)||(sender.name&&normName(x.agent||'')===normName(sender.name))));await lineReply(ev.replyToken,mine.length?'📋 你承辦的物件（'+mine.length+'件），要回報哪一間？直接打地址＋回報就好：\n'+mine.slice(0,20).map(x=>'・'+x.address+'（'+x.code+'）').join('\n')+(mine.length>20?'\n還有 '+(mine.length-20)+' 件，打地址也可以。':''):'查不到你承辦的委託中物件，確認一下LINE綁定姓名喔。');continue;}
 // 屋主回報口語 -> 轉成既有屋主回報流程（權限不變）
-if(/(幫我回屋主|回屋主|跟屋主報告|向屋主報告|屋主那邊回|回報屋主|這間回報|回報一下這間|屋主回報一下)/.test(text)&&!/(延期|降價|成交|不賣|收回)/.test(text)){
+if(/(幫我回屋主|回屋主|跟屋主報告|向屋主報告|屋主那邊回|回報屋主|這間回報|回報一下這間|屋主回報一下|地址回報|回報$)/.test(text)&&!/我的物件回報/.test(text)&&!/(延期|降價|成交|不賣|收回)/.test(text)){
 if(!isInternal){await lineReply(ev.replyToken,'屋主回報是內部功能，只有秘書、主管、業務可以使用。');continue;}
-let _q=text.replace(/幫我回屋主|回屋主|跟屋主報告|向屋主報告|屋主那邊回一下|屋主那邊回|回報屋主|這間回報一下|這間回報|回報一下這間|屋主回報一下|幫我|一下|這間/g,' ').replace(/[，,、：:]/g,' ').replace(/\s+/g,' ').trim();
+let _q=text.replace(/幫我回屋主|回屋主|跟屋主報告|向屋主報告|屋主那邊回一下|屋主那邊回|回報屋主|這間回報一下|這間回報|回報一下這間|屋主回報一下|地址回報|回報|幫我|一下|這間/g,' ').replace(/[，,、：:]/g,' ').replace(/\s+/g,' ').trim();
 if(!_q&&db.lastProp&&db.lastProp[id])_q=db.lastProp[id];
 if(!_q){await lineReply(ev.replyToken,'📋 屋主回報\n要回報哪一間？\n打地址或編號給我\n例如：和平路一段2號 幫我回屋主');continue;}
 text='屋主回報 '+_q;}
@@ -981,25 +984,26 @@ else if(prop&&isInternal&&!ambiguous&&/(成交|下架|解約|過期|不賣|收�
 const _st=/成交/.test(text)?'已成交':/解約/.test(text)?'解約':/過期/.test(text)?'已過期':/不賣/.test(text)?'屋主不賣':'委託結束';prop.status=_st;if(_st==='已成交')markSold(prop);save();
 await lineReply(ev.replyToken,(_st==='已成交'?'🎉 恭喜成交！這件我幫你歸到成交了':'好，這件我幫你處理好了，歸到「'+_st+'」')+'\n'+prop.code+' '+prop.address+'\n不用再等審核，系統已經更新囉。');
 }
-else if(prop&&(isAgent||(isInternal&&/降價/.test(text)))&&/(延期|續約|不賣|收回|成交|下架|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
+else if(prop&&(isAgent||(isInternal&&/(降價|契變)/.test(text)))&&/(延期|延長|續約|契變|不賣|收回|成交|下架|借出|歸還|在店內|委託|降價|價格|萬)/.test(text)){
 let types=[],proposed={};
 let dm=text.match(/(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})/)||text.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日?/);
 if(!dm){const rm=text.match(/(?:民國)?(1\d{2})[-\/年](\d{1,2})[-\/月](\d{1,2})日?/);
 if(rm)dm=[rm[0],String(+rm[1]+1911),rm[2],rm[3]]}
 const pm=text.match(/(?:降價|價格|委託價|改價)[^\d]{0,6}([\d,]+(?:\.\d+)?)\s*(萬|元)?/)||text.match(/([\d,]+(?:\.\d+)?)\s*萬/);
-if(/延期|續約|委託.*(到|至|改|變)/.test(text)&&dm){types.push('委託時效變更');proposed.status='已延期';proposed.commissionEnd=`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`}
-if(pm&&/降價|價格|委託價|改價|萬/.test(text)){types.push('委託價格契變');proposed.price=pm[1].replace(/,/g,'')+(pm[2]==='元'?'元':'萬')}
+if(/(延期|延長|續約|委託.*(到|至|改|變))/.test(text)&&dm){types.push('委託時效變更');proposed.status='已延期';proposed.commissionEnd=`${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}`}
+if(pm&&/降價|契變|價格|委託價|改價|萬/.test(text)){types.push('委託價格契變');proposed.price=pm[1].replace(/,/g,'')+(pm[2]==='元'?'元':'萬')}
 if(!types.length&&/收回/.test(text)){types.push('屋主收回（委託結束）');proposed={status:'委託結束'}}
 else if(!types.length&&/不賣/.test(text)){types.push('屋主不賣');proposed={status:'屋主不賣'}}
 else if(!types.length&&/成交/.test(text)){types.push('已成交');proposed={status:'已成交'}}
 else if(!types.length&&/借出/.test(text)){types.push('鑰匙借出回報');proposed={note:'承辦回報鑰匙已借出'}}
 else if(!types.length&&/歸還|在店內/.test(text)){types.push('鑰匙在店內回報');proposed={note:'承辦回報鑰匙在店內'}}
 const type=types.join('＋')||'狀態回報';
-const review={id:crypto.randomUUID(),code:prop.code,address:prop.address,agent:prop.agent,type,text,proposed,status:'待審核',createdAt:new Date().toISOString()};
+if(types.length&&(isAgent||sender.role!=='業務')&&!/(借出|歸還|在店內)/.test(type)){Object.assign(prop,proposed);prop.agentReports=prop.agentReports||[];prop.agentReports.unshift({type,text,by:sender.name||'',at:new Date().toISOString()});save();await lineReply(ev.replyToken,'好，幫你記錄好了，系統也更新囉 ✅\n'+prop.code+' '+prop.address+'\n'+type+(proposed.commissionEnd?'，委託到 '+proposed.commissionEnd:'')+(proposed.price?'，價格 '+proposed.price:''));}
+else if(/(延期|延長|契變)/.test(text)&&!types.length){await lineReply(ev.replyToken,'收到，你要改到什麼時候／多少錢？\n例如：「'+prop.address+' 延期到2027-12-31」或「'+prop.address+' 契變 1280萬」\n打清楚我就直接幫你更新；不確定也可以打「送審核」，我轉給秘書處理。');}
+else{const review={id:crypto.randomUUID(),code:prop.code,address:prop.address,agent:prop.agent,type,text,proposed,status:'待審核',createdAt:new Date().toISOString()};
 db.reviews.unshift(review);save();
 await lineReply(ev.replyToken,`已收到回報\n物件：${prop.code} ${prop.address}\n回報內容：${text}\n已送秘書審核，核准後系統自動更新。`);
-linePush(`待審核：承辦回報\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent}\n類型：${type}\n回報：${text}\n請到鑰匙管理後台「待審核」核准或退回。`,null);
-}
+linePush(`待審核：承辦回報\n物件：${prop.code} ${prop.address}\n承辦人：${prop.agent}\n類型：${type}\n回報：${text}\n請到鑰匙管理後台「待審核」核准或退回。`,null);}}
 else if(/(太貴|超出預算|超過預算|預算不夠|便宜一點|再便宜|價格太高|負擔不起)/.test(_nt)&&!/不要太貴|別太貴/.test(text)&&!_internalCmd){
 const _gcE=isInternal?{ctx:(db.guestCtx||{})[id]||{}}:guestCtxUpdate(id,text);
 const _explicit=(_nt.match(/(\d+(?:\.\d+)?)\s*萬/)||[])[1];
