@@ -490,6 +490,7 @@ if(req.method==='GET'&&p==='/thanks.gif'){res.writeHead(200,{'Content-Type':'ima
 if(req.method==='GET'&&p==='/month-tpl.webp'){res.writeHead(200,{'Content-Type':'image/webp'});return res.end(fs.readFileSync(path.join(__dirname,'public','month-tpl.webp')))}
 if(req.method==='GET'&&p==='/cheer.gif'){res.writeHead(200,{'Content-Type':'image/gif'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.gif')))}
 if(req.method==='GET'&&p==='/cheer.mp4'){res.writeHead(200,{'Content-Type':'video/mp4'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.mp4')))}
+if(req.method==='GET'&&/^\/forms\/(deal-confirm-[12]|service-fee-(jian|chonghua))\.jpg$/.test(p)){const fp=path.join(__dirname,'public',p.slice(1));if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=86400'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
 if(req.method==='GET'&&p==='/cheer.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','cheer.png')))}
 if(req.method==='GET'&&p==='/icon.png'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,'public','icon.png')))}
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
