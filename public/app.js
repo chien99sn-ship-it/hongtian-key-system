@@ -90,7 +90,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   const now=Date.now();
   const _codes=new Set(s.properties.map(p=>p.code));const _recs=s.records.filter(r=>_codes.has(r.code));
   const overdue=_recs.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
-  const pending=_recs.filter(r=>r.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中');
+  const pending=_recs.filter(r=>r.status==='待確認歸還');
   const out=_recs.filter(r=>r.status==='借出中');
   const expiring=s.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-now<7*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>now);
   const unbound=s.properties.filter(p=>p.agent&&!/^\d{4}[\/\-]\d{1,2}/.test(p.agent)&&['委託中','已延期'].includes(p.status)&&!p.agentLineId&&!(s.contacts||[]).some(c=>c.name&&c.name===p.agent));
@@ -153,7 +153,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   <button onclick="window._page='home';home();window.scrollTo(0,0)" style="position:fixed;right:16px;bottom:20px;z-index:99;width:auto;padding:14px 20px;border-radius:999px;font-size:18px;box-shadow:0 4px 16px rgba(0,0,0,.25)">🏠 返回首頁</button>`;
   const _rank=p=>{const od=r=>r&&r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3;
 if(od(p.keyRecord)||od(p.docRecord))return 0;
-if((p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中')||(p.docRecord&&p.docRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'))return 1;
+if((p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還'))return 1;
 if(p.keyRecord||p.docRecord)return 2;
 if(p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-now<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>now)return 3;
 if(p.status==='已過期')return 4;
@@ -179,7 +179,7 @@ function showTab(t,elOverride){
   const s=window._state,el=elOverride||document.getElementById('tab-'+t)||document.getElementById('sec-cabinet');if(!el)return;
   if(t==='cabinet'){
     const _valid=s.properties.filter(p=>['委託中','已延期'].includes(p.status));const _cnt=f=>_valid.filter(p=>{const od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;
-    const st=(od(p.keyRecord)||od(p.docRecord))?'overdue':(p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中')||(p.docRecord&&p.docRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中')?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+    const st=(od(p.keyRecord)||od(p.docRecord))?'overdue':(p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還')?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     return f==='all'||(f==='expiring'?exp:f==='out'?(st==='out'||st==='overdue'):st===f)}).length;
     el.innerHTML=`<div id="cabinetSearch" style="position:sticky;top:70px;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
@@ -200,7 +200,7 @@ function showTab(t,elOverride){
   }
   if(t==='outlist'){
     const codes=new Set(s.properties.map(p=>p.code));
-    const list=s.records.filter(r=>codes.has(r.code)&&(r.status==='借出中'||r.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'))
+    const list=s.records.filter(r=>codes.has(r.code)&&(r.status==='借出中'||r.status==='待確認歸還'))
       .sort((x,y)=>new Date(x.borrowedAt)-new Date(y.borrowedAt));
     el.innerHTML='<div class="card"><h3>🔑 鑰匙／產調在誰身上（'+list.length+' 件）</h3></div>'+
     (list.length?list.map(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
@@ -214,7 +214,7 @@ function showTab(t,elOverride){
       :'<div class="card">目前沒有借出中的鑰匙或產調，全部在店內。</div>');
   }
   if(t==='pending'){
-    const list=s.records.filter(r=>r.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中');
+    const list=s.records.filter(r=>r.status==='待確認歸還');
     el.innerHTML=list.length?list.map(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
       const item=r.itemType==='doc'?'產調':'鑰匙';
       return `<div class="card"><h3>${esc(r.code)} ${item} 待確認歸還</h3>
@@ -338,14 +338,14 @@ function showTab(t,elOverride){
 }
 function cabinetCard(p){
   const exp=p.commissionEnd&&new Date(p.commissionEnd)-Date.now()<7*86400e3&&new Date(p.commissionEnd)>Date.now();
-  const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'||p.docRecord&&p.docRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+  const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   return `<div class="card prop-card" data-state="${st}" data-exp="${exp?'1':'0'}" data-agent="${esc(p.agent)}" data-store="${esc(p.store||'吉安和平')}" data-text="${esc(p.code+p.address+p.agent)}">
   <h3>${esc(p.code)} <span class="badge">${esc(p.status)}</span>${exp?'<span class="badge over">委託將到期</span>':''}${(p.weekCount||0)>=3?'<span class="badge over">🔥 本週熱門</span>':(p.weekCount||0)>=1?'<span class="badge out">本週有人帶看</span>':'<span class="badge">本週冷清</span>'}${p.keyReturned?'<span class="badge ok">鑰匙已交還</span>':''}</h3>
   <p>${esc(p.address)}<br>🏪 ${esc(p.store||'吉安和平')}店　承辦人：${esc(p.agent)}${role==='admin'?'<br>委託期限：'+esc(p.commissionEnd||'-')+(p.commissionEnd?(()=>{const dl=Math.ceil((new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now())/86400e3);return dl<0?' <b style="color:#c00">已過期</b>':dl<=7?' <b style="color:#c00">剩 '+dl+' 天到期</b>':' 剩 '+dl+' 天'})():''):''}${p.price?'<br>委託價格：'+esc(p.price):''}</p>
   <p>鑰匙已借出 ${p.borrowCount||0} 次（近30天 ${p.borrowCount30||0} 次）${p.lastBorrowedAt?'，最近 '+new Date(p.lastBorrowedAt).toLocaleDateString('zh-TW'):''}<br>鑰匙 ${p.keyRecord?recBadge(p.keyRecord):'<span class="badge '+(p.keyState==='在店內'?'ok':'over')+'">'+(p.keyState==='在店內'?'在店內，可以借出':'未在店內，洽承辦')+'</span>'}</p>
   <p>產調${p.docDate?'（'+esc(p.docDate)+' 列印）':''} ${p.docRecord?recBadge(p.docRecord):'<span class="badge '+(p.docState==='已列印'?'ok':'over')+'">'+(p.docState==='已列印'?'已列印，在店內':'未列印，不能外借')+'</span>'}</p>
-  ${p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'?`<input id="cf_${p.keyRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
-  ${p.docRecord&&p.docRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
+  ${p.keyRecord&&(p.keyRecord.status==='待確認歸還'||p.keyRecord.status==='借出中')?`<input id="cf_${p.keyRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.keyRecord.id}')">確認收到鑰匙</button>`:''}
+  ${p.docRecord&&(p.docRecord.status==='待確認歸還'||p.docRecord.status==='借出中')?`<input id="cf_${p.docRecord.id}" type="hidden" value="${esc(localStorage.getItem('confirmer')||'店內人員')}"><button onclick="confirmReturn('${p.docRecord.id}')">確認收到產調</button>`:''}
   <div class="btnrow">
   <button class="ghost" onclick="location.href='/borrow/${encodeURIComponent(p.code)}'">借鑰匙頁</button>
   ${role==='admin'?`<button class="ghost" onclick="uploadDoc('${esc(p.code)}','謄本',this)">📄 謄本${p.docs&&p.docs['謄本']?'✓':''}</button>
@@ -457,13 +457,13 @@ if(!keep)window.scrollTo(0,0);const _tb=document.querySelector('#app>.tabs'),_cs
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
-  const list=window._state.properties.filter(p=>['委託中','已延期'].includes(p.status)).filter(p=>{const st=p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'||p.docRecord&&p.docRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+  const list=window._state.properties.filter(p=>['委託中','已延期'].includes(p.status)).filter(p=>{const st=p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     const _expd=p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now();const okF=_filter==='all'||(_filter==='valid'?(['委託中','已延期'].includes(p.status)&&!_expd):_filter==='expired'?(['委託中','已延期'].includes(p.status)&&_expd):_filter==='closed'?['委託結束','屋主不賣'].includes(p.status):_filter==='sold'?p.status==='已成交':_filter==='expiring'?exp:_filter==='out'?st==='out':st===_filter);
     return okF&&(!q||(p.code+p.address+p.agent).includes(q))&&(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store)});
   document.getElementById('cabinetGrid').innerHTML=(agent?'<div class="card"><h3>👤 '+esc(agent)+' 的物件清單：'+list.length+' 件</h3></div>':'')+list.slice(0,60).map(p=>cabinetCard(p)).join('')||'<div class="card">查不到符合的物件</div>';
   const base=window._state.properties.filter(p=>['委託中','已延期'].includes(p.status)).filter(p=>(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store));
-  const btns=document.querySelectorAll('.tabs .ghost');const stOf=p=>p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'||p.docRecord&&p.docRecord.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+  const btns=document.querySelectorAll('.tabs .ghost');const stOf=p=>p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   const expOf=p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
   btns.forEach(b=>{const t=b.textContent;if(t.startsWith('全部'))b.textContent='全部 '+base.length;else if(t.startsWith('在店內'))b.textContent='在店內 '+base.filter(p=>stOf(p)==='in').length;else if(t.startsWith('借出中'))b.textContent='借出中 '+base.filter(p=>stOf(p)==='out').length;else if(t.startsWith('待確認'))b.textContent='待確認 '+base.filter(p=>stOf(p)==='pending').length;else if(t.startsWith('委託將到期'))b.textContent='委託將到期 '+base.filter(expOf).length;else if(t.includes('有效'))b.textContent='✅ 有效 '+base.filter(p=>['委託中','已延期'].includes(p.status)&&!(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now())).length;else if(t.includes('過期'))b.textContent='⏰ 過期 '+base.filter(p=>['委託中','已延期'].includes(p.status)&&p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now()).length;else if(t.includes('解約'))b.textContent='❌ 解約 '+base.filter(p=>['委託結束','屋主不賣'].includes(p.status)).length;else if(t.includes('成交'))b.textContent='🎉 成交 '+base.filter(p=>p.status==='已成交').length})}
 function filterRecords(){const q=document.getElementById('rq').value;
@@ -611,7 +611,7 @@ function monthlyReport(){
   const d=monthlyData();window._monthly=d;
   const over=d.recs.filter(r=>r.overdueNotified).length;
   const back=d.recs.filter(r=>r.status==='已歸還').length;
-  const pend=d.recs.filter(r=>r.status==='待確認歸還'||p.keyRecord&&p.keyRecord.status==='借出中').length;
+  const pend=d.recs.filter(r=>r.status==='待確認歸還').length;
   const key=d.recs.filter(r=>r.itemType!=='doc').length,doc=d.recs.length-key;
   document.getElementById('repBox').innerHTML=`
   <h3 style="margin-top:16px">弘天團隊 ${esc(d.m)} 借閱統計表</h3>
