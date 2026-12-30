@@ -791,7 +791,7 @@ async function dutyAutoMonth(){const r=await api('/api/duty-auto-month',{method:
 function isTaipeiSpecial(p){return p.taipeiSpecial||/^(臺北市|台北市)/.test(String(p.address||'').trim())}
 function isPresaleMaster(p){if(p.presaleMaster)return true;const t=String(p.address||'');return t.includes('【')&&((t.match(/棟/g)||[]).length>=2||(t.match(/【/g)||[]).length>=2)}
 const NO_MATCH_CODES=['AG1873257','AA1070088','AA1031798','AA1031784','AA1095870'];function noWebsite(p){return NO_MATCH_CODES.includes(p.code)||isTaipeiSpecial(p)||isPresaleMaster(p)}
-const TRANSFER_AGENTS=['游貴宏','鍾嘉祐','彭康治','郭逢英','游繪民','吳福隆'];
+const TRANSFER_AGENTS=[];
 function anomalyCats(s){const props=(s&&s.properties)||[];const valid=props.filter(p=>['委託中','已延期'].includes(p.status));const now=Date.now();const roster=["唐嘉萍","何怡珍","唐語茜","陳子茜","林紫羚","瞿君容","鄭志偉","許耕豪","何佳蓉","彭康治","彭穎蓁","沈慕凡","洪傑紳","唐嘉萍","邱廉芳","盧姿妙","古家銘","葉蕙菱","戴淑萍","王靜雪","黎杭菊","黃進財","周靖富","洪慈君","邱慧玲","林煥鈞","羅毅展","彭曉君","温珞廷","錢宜邦","陳詩羽","林瑋倢","馮郁涵","陳姸妤","張美姝","賴柏元","陳姸邑","楊居龍","彭穎蓁","鍾元迪","余立夫","林億盈","高銘謙","彭康政","羅建櫻","周麗娟","李麗華","李建明","楊耀華","許琳","吳福隆","林宣瑤","郭逢英","游貴宏","張秀娟","彭康治","黃玥靜","鍾嘉祐","陳芊卉","韓叢任","彭勝銀","賴偉鴻","楊士寬","游立銘","林佳樺","游繪民"];
 const cats=[
 ['missingUrl','🔗 一般缺網址（台北特區／預售總表／轉店中不計）',valid.filter(p=>!p.url&&!noWebsite(p)&&!TRANSFER_AGENTS.includes(p.agent))],
