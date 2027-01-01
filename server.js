@@ -314,10 +314,10 @@ return out||null}catch(e){return null}}
 let _followCtx=null;
 async function lineReplyImage(replyToken,url,text){if(_followCtx&&!_followCtx.done&&replyToken===_followCtx.token&&text&&!String(text).includes('還要查什麼')){text=String(text)+followMenu();_followCtx.done=true}const token=db.settings.lineToken;if(!token||!replyToken)return;
 const msgs=[{type:'image',originalContentUrl:url,previewImageUrl:url}];if(text)msgs.push({type:'text',text});
-try{await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:msgs})})}catch(e){console.error('LINE reply image failed',e.message)}}
+try{await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:msgs})})}catch(e){console.error('LINE reply image failed',e.message)}}
 async function pushOneImage(to,url){const token=db.settings.lineToken;if(!token||!to)return;try{await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});db.settings.lineCount=(db.settings.lineCount||0)+1;save()}catch(e){}}
 async function lineReply(replyToken,text){text=String(text);if(_followCtx&&!_followCtx.done&&replyToken===_followCtx.token&&!text.includes('還要查什麼')&&!text.includes('你要查什麼')){text=text+followMenu();_followCtx.done=true}const token=db.settings.lineToken;if(!token||!replyToken)return;
-try{const r=await fetch('https://api.line.me/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});global._lastReply=r.status+' '+new Date().toISOString();db.settings.lastReply=global._lastReply;save();if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
+try{const r=await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});global._lastReply=r.status+' '+new Date().toISOString();db.settings.lastReply=global._lastReply;save();if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
 function auth(req){const t=((req.headers||{}).authorization||'').replace('Bearer ','');const v=sessions.get(t);if(v&&v.exp&&Date.now()>v.exp)return null;return v||null}
 function clientIp(req){return String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim()}
 function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
@@ -504,6 +504,40 @@ function intakeLineText(sender){const st=intakeStats();const head='📥 進案�
 if(sender.role==='業務'){const me=st.people.find(x=>x.name===String(sender.name||'').replace(/溫/g,'温'));const cnt=me?me.count:0;const items=me&&me.items.length?'\n'+me.items.map(i=>'・'+i.start.slice(5)+' '+i.address+'（'+i.share.toFixed(2)+'件）').join('\n'):'';return head+'\n'+(sender.name||'')+' '+intakeBar(cnt)+(cnt>=2?' ✅已達標':'，還差 '+(2-cnt).toFixed(2)+' 件')+items}
 const un=st.people.filter(x=>!x.met);if(!un.length)return head+'\n🎉 全員達標！';
 let out=head+'\n未達標 '+un.length+' 人：';let cur='';for(const pp of un){if(pp.store!==cur){cur=pp.store;out+='\n【'+cur+'】'}out+='\n・'+pp.name+' '+intakeBar(pp.count)+' 差'+pp.remaining.toFixed(2)}return out}
+// ===== 未達標名單圖片（LINE「誰未達標」，簽名限時URL）=====
+function intakeImgSecret(){if(!db.settings.intakeImgSecret){db.settings.intakeImgSecret=crypto.randomBytes(32).toString('hex');save()}return db.settings.intakeImgSecret}
+function intakeImgToken(scope){const exp=Date.now()+10*60e3;const payload=Buffer.from(JSON.stringify({scope,exp})).toString('base64url');const sig=crypto.createHmac('sha256',intakeImgSecret()).update(payload).digest('base64url');return payload+'.'+sig}
+function intakeImgVerify(t){try{const [payload,sig]=String(t||'').split('.');if(!payload||!sig)return null;const expSig=crypto.createHmac('sha256',intakeImgSecret()).update(payload).digest('base64url');const a=Buffer.from(sig),b=Buffer.from(expSig);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;const d=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));if(!d.exp||Date.now()>d.exp)return null;return d}catch{return null}}
+function intakeImgUrl(scope){const base=(process.env.PUBLIC_BASE_URL||'https://hongtian-key-system.fly.dev').replace(/\/$/,'');return base+'/api/intake-unmet.png?t='+intakeImgToken(scope)}
+const xmlEsc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function intakeUnmetRows(scope){const st=intakeStats();let rows;
+if(scope&&scope!=='all'){const me=st.people.find(x=>x.name===scope);rows=me?[me]:[{name:scope,store:'',count:0,remaining:2,progressPct:0,met:false}]}
+else rows=st.people.filter(x=>!x.met).sort((a,b)=>a.store.localeCompare(b.store,'zh-Hant')||b.remaining-a.remaining||a.count-b.count||a.name.localeCompare(b.name,'zh-Hant'));
+return{st,rows}}
+function intakeUnmetSvg(scope){const {st,rows}=intakeUnmetRows(scope);const W=1080,rowH=68,headH=150,colH=64;const H=headH+colH+Math.max(1,rows.length)*rowH+56;const monthLabel=st.month.replace('-','年')+'月';
+const cols=[['姓名',36,300],['店別',336,190],['件數',526,140],['差多少',666,150],['進度（目標2件）',816,228]];
+let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif">';
+svg+='<rect width="'+W+'" height="'+H+'" fill="#ffffff"/>';
+svg+='<rect width="'+W+'" height="'+headH+'" fill="#1e3a5f"/>';
+svg+='<text x="36" y="66" font-size="46" font-weight="bold" fill="#ffffff">'+monthLabel+'進案未達標名單</text>';
+svg+='<text x="36" y="118" font-size="29" fill="#cfe0f2">'+st.period+'｜統計日期 '+st.statDate+(scope==='all'?'｜未達標 '+rows.length+' 人':'｜每人目標2件')+'</text>';
+svg+='<rect y="'+headH+'" width="'+W+'" height="'+colH+'" fill="#2c5282"/>';
+for(const [label,x] of cols)svg+='<text x="'+x+'" y="'+(headH+43)+'" font-size="30" font-weight="bold" fill="#ffffff">'+label+'</text>';
+if(!rows.length)svg+='<text x="36" y="'+(headH+colH+48)+'" font-size="36" font-weight="bold" fill="#15803d">全員達標！</text>';
+rows.forEach((r,i)=>{const y=headH+colH+i*rowH,ty=y+46;
+if(i%2)svg+='<rect y="'+y+'" width="'+W+'" height="'+rowH+'" fill="#f1f5f9"/>';
+svg+='<line x1="0" y1="'+(y+rowH)+'" x2="'+W+'" y2="'+(y+rowH)+'" stroke="#e2e8f0" stroke-width="2"/>';
+svg+='<text x="36" y="'+ty+'" font-size="34" font-weight="bold" fill="#111827">'+xmlEsc(r.name)+'</text>';
+svg+='<text x="336" y="'+ty+'" font-size="30" fill="#374151">'+xmlEsc(r.store)+'</text>';
+svg+='<text x="526" y="'+ty+'" font-size="34" font-weight="bold" fill="#111827">'+r.count.toFixed(2)+'</text>';
+svg+='<text x="666" y="'+ty+'" font-size="34" font-weight="bold" fill="'+(r.met?'#15803d':'#dc2626')+'">'+(r.met?'已達標':r.remaining.toFixed(2))+'</text>';
+const bw=200,bx=816,by=y+22,pct=Math.min(100,r.progressPct||0);
+svg+='<rect x="'+bx+'" y="'+by+'" width="'+bw+'" height="24" rx="12" fill="#e5e7eb"/>';
+if(pct>0)svg+='<rect x="'+bx+'" y="'+by+'" width="'+Math.max(24,bw*pct/100)+'" height="24" rx="12" fill="'+(r.met?'#16a34a':'#f59e0b')+'"/>';
+svg+='<text x="'+(bx+bw+10)+'" y="'+ty+'" font-size="26" fill="#374151">'+pct+'%</text>'});
+svg+='<text x="36" y="'+(H-18)+'" font-size="24" fill="#6b7280">重複件、37投資客/建商不計；多人開發平分，總和=1</text>';
+return svg+'</svg>'}
+async function intakeUnmetPng(scope){const sharp=require('sharp');return sharp(Buffer.from(intakeUnmetSvg(scope))).png().toBuffer()}
 function intakeScope(req){const s=auth(req);if(!s)return null;if(s.role==='admin')return{all:true,edit:true};if(s.role!=='staff')return null;if(!s.name||s.name==='店內人員')return{all:true,edit:false};const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(s.name));if(c&&['秘書','主管'].includes(c.role))return{all:true,edit:false};return{all:false,edit:false,name:String(s.name).replace(/溫/g,'温')}}
 
 const server=http.createServer(async(req,res)=>{
@@ -525,6 +559,7 @@ if(req.method==='GET'&&p==='/icon.png'){res.writeHead(200,{'Content-Type':'image
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
 
 if(p==='/api/health')return send(res,200,{ok:true,lastWebhook:db.settings.lastWebhook||global._lastWebhook||null,lastReply:db.settings.lastReply||global._lastReply||null,lastError:db.settings.lastError||null,seed:Object.keys(SEED_URLS).length,matched:db.properties.filter(x=>urlOf(x)).length,valid:db.properties.filter(x=>['委託中','已延期'].includes(x.status)).length,sample:db.properties.slice(0,5).map(x=>x.code),lastBackup:db.settings.lastBackup||null});
+if(p==='/api/intake-unmet.png'&&req.method==='GET'){const d=intakeImgVerify(u.query.t);if(!d)return send(res,401,{error:'連結已失效，請重新查詢'});try{const png=await intakeUnmetPng(d.scope);res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});return res.end(png)}catch(e){return send(res,500,{error:'圖片產生失敗'})}}
 if(p==='/api/intake-stats'&&req.method==='GET'){const sc=intakeScope(req);if(!sc)return send(res,401,{error:'權限不足，請先登入'});const st=intakeStats(u.query.month);st.canEdit=!!sc.edit;if(!sc.all){st.people=st.people.filter(x=>x.name===sc.name);st.detail=st.detail.filter(d=>d.developers.includes(sc.name));st.excluded=st.excluded.filter(d=>d.developers.includes(sc.name));st.summary={counted:st.detail.length,excluded:st.excluded.length,met:st.people.filter(x=>x.met).length,unmet:st.people.filter(x=>!x.met).length}}return send(res,200,st)}
 if(p==='/api/intake-edit'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到物件'});if(b.developers!==undefined)prop.developers=String(b.developers||'').split(/[,，、\/／+＋;；|]/).map(x=>x.trim()).filter(Boolean);if(b.exclude!==undefined){prop.intakeExclude=!!b.exclude;prop.intakeExcludeReason=b.exclude?(String(b.excludeReason||'').trim()||'管理員標記不計'):''}audit(req,'進案統計編輯',prop.code+' 開發:'+(prop.developers||[]).join(',')+(prop.intakeExclude?' 不計:'+prop.intakeExcludeReason:''));save();return send(res,200,{ok:true,developers:prop.developers||[],intakeExclude:!!prop.intakeExclude})}
 if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);global._lastWebhook=new Date().toISOString();db.settings.lastWebhook=global._lastWebhook;save();
@@ -562,6 +597,7 @@ const prop=db.properties.find(x=>text.includes(x.code)||(x.address&&addrLoose(te
 const isAgent=prop&&(id===prop.agentLineId||(db.lineContacts.find(c=>c.id===id&&c.name&&normName(c.name)===normName(prop.agent))));
 const sender=db.lineContacts.find(c=>c.id===(src.userId||id))||db.lineContacts.find(c=>c.id===id);
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
+if(/^(誰未達標|未達標名單)$/.test(text.trim())){if(!isInternal){await lineReply(ev.replyToken,'未達標名單是內部查詢，只有秘書、主管、業務可以使用。')}else if(sender.role==='業務'){const _me=String(sender.name||'').replace(/溫/g,'温');const _st=intakeStats();const _p=_st.people.find(x=>x.name===_me);const _cnt=_p?_p.count:0;await lineReplyImage(ev.replyToken,intakeImgUrl(_me),'📥 你目前 '+_cnt.toFixed(2)+'/2 件'+(_cnt>=2?'，已達標 ✅':'，還差 '+(2-_cnt).toFixed(2)+' 件'))}else{const _un=intakeStats().people.filter(x=>!x.met).length;await lineReplyImage(ev.replyToken,intakeImgUrl('all'),_un?'📥 未達標 '+_un+' 人，名單如圖':'🎉 全員達標！')}continue;}
 if(/^進案統計$/.test(text.trim())){if(!isInternal){await lineReply(ev.replyToken,'進案統計是內部查詢，只有秘書、主管、業務可以使用。')}else await lineReply(ev.replyToken,intakeLineText(sender));continue;}
 if(!isInternal&&(/09\d{8}/.test(text)||/我叫|姓名[:：]/.test(text)))upsertGuestNeed(id,sender,text,(db.guestCtx||{})[id]);
 // 地號建號回填（業務限定）：「地址 地號777-16 建號1373」存 DB，下次同地址直接回
