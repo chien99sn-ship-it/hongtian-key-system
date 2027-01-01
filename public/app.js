@@ -307,7 +307,7 @@ function showTab(t,elOverride){
     el.innerHTML=`<div class="tabs no-print" style="margin-bottom:12px">
 <button data-sub="contacts" onclick="goSub('contacts')">👥 綁定名單</button>
 <button data-sub="push" onclick="goSub('push')">⚙️ 推播與金鑰</button>
-<button data-sub="audit" onclick="goSub('audit')">📜 處理紀錄</button></div>
+<button data-sub="birthday" onclick="goSub('birthday')">🎂 生日管理</button><button data-sub="audit" onclick="goSub('audit')">📜 處理紀錄</button></div>
 <div class="subpage" data-sub="push" style="display:none"><div class="card"><h3>LINE 通知設定</h3>
     <p>目前狀態：${s.settings.lineConnected?'已填入 Token':'尚未連結'}</p>
     <label>Channel access token</label><input id="lineToken" type="password" placeholder="填入後儲存（不會顯示）">
@@ -315,9 +315,10 @@ function showTab(t,elOverride){
     <p>Webhook URL（貼到 LINE Developers 的 Messaging API 設定並開啟 Use webhook）：<br><b>${location.origin}/line/webhook</b></p>
     <p>秘書與承辦人加官方帳號好友後，傳一句「綁定」，ID 就會出現在下面，不用自己找。</p>
     <h3>🌅 群組晨間推播（預設開）</h3>
-    <p>傳到最近有訊息的 LINE 群組。注意：群組推播依群組人數計則（200則免費額度），兩項都開每天約2張圖×群組人數。</p>
+    <p>傳到最近有訊息的 LINE 群組。注意：群組推播依群組人數計則（200則免費額度），都開每天約2-3張圖×群組人數（生日圖只有壽星當天才發）。</p>
     <label style="display:block;font-size:19px;font-weight:800"><input type="checkbox" id="morningDutyPush" ${s.settings.morningDutyPush!==false?'checked':''} style="width:auto"> 08:20 今日值班提醒圖</label>
     <label style="display:block;font-size:19px;font-weight:800"><input type="checkbox" id="intakeMorningPush" ${s.settings.intakeMorningPush!==false?'checked':''} style="width:auto"> 08:35 進案晨報圖（PK＋未達標人數）</label>
+    <label style="display:block;font-size:19px;font-weight:800"><input type="checkbox" id="birthdayPush" ${s.settings.birthdayPush!==false?'checked':''} style="width:auto"> 08:25 生日慶祝圖（有壽星才發）</label>
     <button onclick="saveSettings()">儲存推播開關</button>
     </div></div><div class="subpage" data-sub="contacts"><div class="card"><h3>綁定名單</h3><label>找名單（搜尋姓名或 ID）</label><input id="contactSearch" placeholder="打姓名找人" oninput="renderLineContacts()">
     <label>身分選單</label><select id="contactRoleFilter" onchange="renderLineContacts()"><option>全部</option><option>秘書</option><option>主管</option><option>業務</option><option>非公司人員</option></select>
@@ -338,7 +339,16 @@ function showTab(t,elOverride){
     <button onclick="saveSettings()">儲存設定</button>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
     <p>借出、確認歸還、逾時、委託到期只通知該物件承辦人，不通知秘書（主管借出不通知；承辦未綁 LINE 時改通知主管；申請歸還不通知，由店內人員在後台確認）。</p></div>
-    </div></div><div class="subpage" data-sub="audit" style="display:none"><div class="card"><h3>🤖 AI 回覆審核</h3>${(s.audit||[]).filter(x=>x.by==='AI').map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.action)}</b>　${esc(x.detail)}</p>`).join('')||'<p>尚無 AI 回覆紀錄。</p>'}</div><div class="card"><h3>處理紀錄</h3>
+    </div></div><div class="subpage" data-sub="birthday" style="display:none"><div class="card"><h3>🎂 生日管理</h3>
+    <p style="font-weight:800">只存月/日、不存年份。每天 08:25 有壽星自動發慶祝圖到群組；群組打「本月生日」看本月壽星圖。</p>
+    <label>批次貼上（一行一人：姓名 生日）</label>
+    <textarea id="birthdayPaste" rows="7" placeholder="王小明 3/5&#10;李小華 12月25日&#10;陳小美 1990-07-08"></textarea>
+    <button onclick="birthdayImport()" style="width:100%;font-size:20px">⚡ 批次匯入生日</button>
+    <div id="birthdayImportBox"></div></div>
+    <div class="card"><h3>人員生日（${(s.birthdayPeople||[]).filter(p=>p.birthday).length} / ${(s.birthdayPeople||[]).length} 人已填）</h3>
+    <label>找人</label><input id="birthdaySearch" placeholder="打姓名找人" oninput="birthdayFilter()">
+    <div id="birthdayList">${(s.birthdayPeople||[]).map(p=>`<div class="birthday-row" data-name="${esc(p.name)}" style="display:flex;gap:8px;align-items:center;border-top:1px solid rgba(120,160,185,.3);padding:8px 0"><b style="font-size:20px;min-width:92px">${esc(p.name)}</b><span style="min-width:76px">${esc(p.store||'')}店</span><input class="birthday-input" value="${p.birthday?Number(p.birthday.slice(0,2))+'/'+Number(p.birthday.slice(3)):''}" placeholder="月/日 例 3/5" style="flex:1"><button class="ghost" data-name="${esc(p.name)}" onclick="birthdaySave(this)">儲存</button></div>`).join('')||'<p>尚無人員名單。</p>'}</div>
+    <p>清空生日欄位按儲存＝刪除該人生日。</p></div></div><div class="subpage" data-sub="audit" style="display:none"><div class="card"><h3>🤖 AI 回覆審核</h3>${(s.audit||[]).filter(x=>x.by==='AI').map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.action)}</b>　${esc(x.detail)}</p>`).join('')||'<p>尚無 AI 回覆紀錄。</p>'}</div><div class="card"><h3>處理紀錄</h3>
     ${(s.audit||[]).map(x=>`<p>${new Date(x.at).toLocaleString('zh-TW')}　<b>${esc(x.by)}</b>　${esc(x.action)}　${esc(x.detail)}</p>`).join('')||'<p>尚無紀錄。</p>'}</div></div>`;
     loadLineContacts();goSub(window._sub||'contacts',true);
   }
@@ -688,7 +698,10 @@ async function loadUsers(){try{const d=await api('/api/users');const el=document
 el.innerHTML=d.users.length?d.users.map(u=>`<p><b>${esc(u.name)}</b>（${u.role==='admin'?'管理員':'店內人員'}）<button class="danger small" onclick="deleteUser('${esc(u.name)}')">刪除</button></p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
 async function saveUser(){try{await post('/api/user-save',{name:document.getElementById('u_name').value.trim(),pin:document.getElementById('u_pin').value,role:document.getElementById('u_role').value});alert('帳號已儲存');loadUsers()}catch(e){alert(e.message)}}
 async function deleteUser(name){if(!confirm('確定刪除帳號 '+name+'？'))return;try{await post('/api/user-delete',{name});loadUsers()}catch(e){alert(e.message)}}
-async function saveSettings(){try{const _ck=id=>{const e=document.getElementById(id);return e?e.checked:undefined};await post('/api/settings',{lineToken:document.getElementById('lineToken')?lineToken.value:'',lineSecret:document.getElementById('lineSecret')?lineSecret.value:'',secretaryId:document.getElementById('secretaryId')?secretaryId.value:undefined,overdueHours:document.getElementById('overdueHours')?overdueHours.value:undefined,geminiKey:document.getElementById('geminiKey')?document.getElementById('geminiKey').value:'',morningDutyPush:_ck('morningDutyPush'),intakeMorningPush:_ck('intakeMorningPush')});await refreshTab('settings')}catch(e){alert(e.message)}}
+async function saveSettings(){try{const _ck=id=>{const e=document.getElementById(id);return e?e.checked:undefined};await post('/api/settings',{lineToken:document.getElementById('lineToken')?lineToken.value:'',lineSecret:document.getElementById('lineSecret')?lineSecret.value:'',secretaryId:document.getElementById('secretaryId')?secretaryId.value:undefined,overdueHours:document.getElementById('overdueHours')?overdueHours.value:undefined,geminiKey:document.getElementById('geminiKey')?document.getElementById('geminiKey').value:'',morningDutyPush:_ck('morningDutyPush'),intakeMorningPush:_ck('intakeMorningPush'),birthdayPush:_ck('birthdayPush')});await refreshTab('settings')}catch(e){alert(e.message)}}
+async function birthdayImport(){const box=document.getElementById('birthdayImportBox');try{const d=await post('/api/birthday-import',{text:document.getElementById('birthdayPaste').value});box.innerHTML='<p style="font-weight:900;font-size:19px">匯入完成：新增 '+d.added+' 人、更新 '+d.updated+' 人，目前共 '+d.total+' 人有生日資料。</p>'+(d.errors&&d.errors.length?'<p style="color:#c00;font-weight:800">以下沒匯入，請修正後再貼一次：<br>'+d.errors.map(e=>'第'+e.line+'行「'+esc(e.text)+'」'+esc(e.reason)).join('<br>')+'</p>':'');setTimeout(()=>refreshTab('settings'),600)}catch(e){alert(e.message)}}
+async function birthdaySave(btn){const row=btn.closest('.birthday-row');const v=row.querySelector('.birthday-input').value.trim();try{const d=await post('/api/birthday-set',{name:btn.dataset.name,birthday:v});btn.textContent=d.birthday?'已存 ✓':'已清除 ✓';setTimeout(()=>btn.textContent='儲存',1500)}catch(e){alert(e.message)}}
+function birthdayFilter(){const q=(document.getElementById('birthdaySearch')?.value||'').trim();document.querySelectorAll('.birthday-row').forEach(r=>r.style.display=(!q||r.dataset.name.includes(q))?'flex':'none')}
 async function lineTest(){try{await post('/api/line-test',{});alert('測試通知已送出')}catch(e){alert(e.message)}}
 
 // ---------- labels ----------
