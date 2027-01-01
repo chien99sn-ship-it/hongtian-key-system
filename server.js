@@ -514,29 +514,82 @@ function intakeUnmetRows(scope){const st=intakeStats();let rows;
 if(scope&&scope!=='all'){const me=st.people.find(x=>x.name===scope);rows=me?[me]:[{name:scope,store:'',count:0,remaining:2,progressPct:0,met:false}]}
 else rows=st.people.filter(x=>!x.met).sort((a,b)=>a.store.localeCompare(b.store,'zh-Hant')||b.remaining-a.remaining||a.count-b.count||a.name.localeCompare(b.name,'zh-Hant'));
 return{st,rows}}
-function intakeUnmetSvg(scope){const {st,rows}=intakeUnmetRows(scope);const W=1080,rowH=68,headH=150,colH=64;const H=headH+colH+Math.max(1,rows.length)*rowH+56;const monthLabel=st.month.replace('-','年')+'月';
-const cols=[['姓名',36,300],['店別',336,190],['件數',526,140],['差多少',666,150],['進度（目標2件）',816,228]];
+const INTAKE_AVATAR_COLORS=['#2563eb','#0891b2','#9333ea','#f97316','#0d9488','#ec4899','#64748b','#16a34a','#1e3a8a','#92400e','#dc2626','#4f46e5'];
+function intakeAvatarColor(name){let h=0;for(const ch of String(name))h=(h*31+ch.codePointAt(0))>>>0;return INTAKE_AVATAR_COLORS[h%INTAKE_AVATAR_COLORS.length]}
+function intakeStatusOf(count){return count>=2?{label:'✓ 達標',bg:'#22c55e',color:'#ffffff',bar:'url(#barGreen)'}:count>=1?{label:'◎ 接近中',bg:'#f97316',color:'#ffffff',bar:'url(#barOrange)'}:{label:'! 未達標',bg:'#fee2e2',color:'#dc2626',bar:'url(#barRed)'}}
+function intakeUnmetSvg(scope){const {st,rows:unmet}=intakeUnmetRows(scope);
+const rows=unmet.slice().sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'zh-Hant'));
+const W=1080,rowH=118,headH=176,titleH=286,colH=66,footH=104;
+const H=headH+titleH+colH+Math.max(1,rows.length)*rowH+footH;
+const monthNum=parseInt(st.month.slice(5),10);
+const total=Math.round(st.people.reduce((s,pp)=>s+pp.count,0)*100)/100;
+const avg=st.people.length?total/st.people.length:0;
+const rate=st.people.length?Math.round(st.summary.met/st.people.length*100):0;
+const isAll=scope==='all';
+const me=rows[0]||{count:0,remaining:2};
+const cards=isAll?[
+{bg:'#e8f1fe',label:'▦ 全公司總件數',labelColor:'#1d4ed8',value:total.toFixed(2)+' 件',sub:'計入 '+st.summary.counted+' 件・排除 '+st.summary.excluded+' 件',subColor:'#2563eb'},
+{bg:'#dcfce7',label:'已達標人數',labelColor:'#15803d',value:st.summary.met+' 人 / '+st.people.length+'人',sub:'達標率 '+rate+'%・未達標 '+rows.length+' 人',subColor:'#16a34a'},
+{bg:'#ffedd5',label:'平均件數',labelColor:'#ea580c',value:avg.toFixed(2)+' 件',sub:'目標 2 件 / 人',subColor:'#ea580c'}]:[
+{bg:'#e8f1fe',label:'你的件數',labelColor:'#1d4ed8',value:me.count.toFixed(2)+' 件',sub:'目標 2 件',subColor:'#2563eb'},
+{bg:'#fee2e2',label:'還差多少',labelColor:'#dc2626',value:(me.remaining||0).toFixed(2)+' 件',sub:'15號前交委託',subColor:'#dc2626'},
+{bg:'#ffedd5',label:'目前狀態',labelColor:'#ea580c',value:intakeStatusOf(me.count).label,sub:'進度 '+Math.round(me.count/2*100)+'%',subColor:'#ea580c'}];
 let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif">';
+svg+='<defs>'
++'<linearGradient id="headGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#06224d"/><stop offset=".55" stop-color="#0b3a75"/><stop offset="1" stop-color="#12539e"/></linearGradient>'
++'<linearGradient id="barGreen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22c55e"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient>'
++'<linearGradient id="barOrange" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#f97316"/></linearGradient>'
++'<linearGradient id="barRed" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f87171"/><stop offset="1" stop-color="#dc2626"/></linearGradient>'
++'</defs>';
 svg+='<rect width="'+W+'" height="'+H+'" fill="#ffffff"/>';
-svg+='<rect width="'+W+'" height="'+headH+'" fill="#1e3a5f"/>';
-svg+='<text x="36" y="66" font-size="46" font-weight="bold" fill="#ffffff">'+monthLabel+'進案未達標名單</text>';
-svg+='<text x="36" y="118" font-size="29" fill="#cfe0f2">'+st.period+'｜統計日期 '+st.statDate+(scope==='all'?'｜未達標 '+rows.length+' 人':'｜每人目標2件')+'</text>';
-svg+='<rect y="'+headH+'" width="'+W+'" height="'+colH+'" fill="#2c5282"/>';
-for(const [label,x] of cols)svg+='<text x="'+x+'" y="'+(headH+43)+'" font-size="30" font-weight="bold" fill="#ffffff">'+label+'</text>';
-if(!rows.length)svg+='<text x="36" y="'+(headH+colH+48)+'" font-size="36" font-weight="bold" fill="#15803d">全員達標！</text>';
-rows.forEach((r,i)=>{const y=headH+colH+i*rowH,ty=y+46;
-if(i%2)svg+='<rect y="'+y+'" width="'+W+'" height="'+rowH+'" fill="#f1f5f9"/>';
-svg+='<line x1="0" y1="'+(y+rowH)+'" x2="'+W+'" y2="'+(y+rowH)+'" stroke="#e2e8f0" stroke-width="2"/>';
-svg+='<text x="36" y="'+ty+'" font-size="34" font-weight="bold" fill="#111827">'+xmlEsc(r.name)+'</text>';
-svg+='<text x="336" y="'+ty+'" font-size="30" fill="#374151">'+xmlEsc(r.store)+'</text>';
-svg+='<text x="526" y="'+ty+'" font-size="34" font-weight="bold" fill="#111827">'+r.count.toFixed(2)+'</text>';
-svg+='<text x="666" y="'+ty+'" font-size="34" font-weight="bold" fill="'+(r.met?'#15803d':'#dc2626')+'">'+(r.met?'已達標':r.remaining.toFixed(2))+'</text>';
-const bw=200,bx=816,by=y+22,pct=Math.min(100,r.progressPct||0);
-svg+='<rect x="'+bx+'" y="'+by+'" width="'+bw+'" height="24" rx="12" fill="#e5e7eb"/>';
-if(pct>0)svg+='<rect x="'+bx+'" y="'+by+'" width="'+Math.max(24,bw*pct/100)+'" height="24" rx="12" fill="'+(r.met?'#16a34a':'#f59e0b')+'"/>';
-svg+='<text x="'+(bx+bw+10)+'" y="'+ty+'" font-size="26" fill="#374151">'+pct+'%</text>'});
-svg+='<text x="36" y="'+(H-18)+'" font-size="24" fill="#6b7280">重複件、37投資客/建商不計；多人開發平分，總和=1</text>';
+svg+='<rect width="'+W+'" height="'+headH+'" fill="url(#headGrad)"/>';
+svg+='<circle cx="980" cy="-40" r="230" fill="#ffffff" opacity="0.07"/><circle cx="1060" cy="30" r="170" fill="#ffffff" opacity="0.06"/>';
+svg+='<rect x="40" y="42" width="150" height="126" rx="18" fill="#ffffff"/>';
+svg+='<text x="115" y="106" font-size="52" font-weight="bold" fill="#0b2a5b" text-anchor="middle">弘天</text>';
+svg+='<text x="216" y="78" font-size="27" letter-spacing="6" fill="#cfe0f2">HONGTIAN</text>';
+svg+='<text x="216" y="124" font-size="40" font-weight="bold" fill="#ffffff">進案管理系統</text>';
+const ty=headH;
+svg+='<rect y="'+ty+'" width="'+W+'" height="'+titleH+'" fill="#f4f8ff"/>';
+svg+='<text x="40" y="'+(ty+78)+'" font-size="58" font-weight="bold" fill="#0b2a5b">'+monthNum+'月進案統計</text>';
+svg+='<rect x="452" y="'+(ty+28)+'" width="196" height="58" rx="29" fill="#dbeafe"/>';
+svg+='<text x="550" y="'+(ty+68)+'" font-size="31" font-weight="bold" fill="#1d4ed8" text-anchor="middle">1-15 號</text>';
+svg+='<text x="682" y="'+(ty+68)+'" font-size="34" font-weight="bold" fill="#dc2626">'+(isAll?'未達標名單':'你的進度')+'</text>';
+svg+='<text x="40" y="'+(ty+126)+'" font-size="29" fill="#475569">統計期間：'+st.period+'｜統計日期 '+st.statDate+'</text>';
+cards.forEach((c,i)=>{const x=40+i*340;
+svg+='<rect x="'+x+'" y="'+(ty+146)+'" width="320" height="126" rx="18" fill="'+c.bg+'"/>';
+svg+='<text x="'+(x+22)+'" y="'+(ty+182)+'" font-size="26" font-weight="bold" fill="'+c.labelColor+'">'+xmlEsc(c.label)+'</text>';
+svg+='<text x="'+(x+22)+'" y="'+(ty+222)+'" font-size="38" font-weight="bold" fill="#0b2a5b">'+xmlEsc(c.value)+'</text>';
+svg+='<text x="'+(x+22)+'" y="'+(ty+258)+'" font-size="22" font-weight="bold" fill="'+c.subColor+'">'+xmlEsc(c.sub)+'</text>'});
+const cy=ty+titleH;
+svg+='<rect y="'+cy+'" width="'+W+'" height="'+colH+'" fill="#0b2a5b"/>';
+const cols=[['排名',40],['姓名',150],['店別',430],['件數',620],['差多少',760],['狀態',900]];
+for(const [label,x] of cols)svg+='<text x="'+x+'" y="'+(cy+45)+'" font-size="31" font-weight="bold" fill="#ffffff">'+label+'</text>';
+if(!rows.length)svg+='<text x="40" y="'+(cy+colH+62)+'" font-size="40" font-weight="bold" fill="#15803d">全員達標！</text>';
+rows.forEach((r,i)=>{const y=cy+colH+i*rowH,s=intakeStatusOf(r.count),diff=Math.round((r.count-2)*100)/100,pct=Math.round(r.count/2*100);
+if(i%2)svg+='<rect y="'+y+'" width="'+W+'" height="'+rowH+'" fill="#f8fafc"/>';
+svg+='<line x1="0" y1="'+(y+rowH)+'" x2="'+W+'" y2="'+(y+rowH)+'" stroke="#e5e7eb" stroke-width="2"/>';
+const rankBg=i===0?'#fde68a':i===1?'#e5e7eb':i===2?'#fed7aa':'#ffffff';
+svg+='<rect x="40" y="'+(y+24)+'" width="52" height="48" rx="10" fill="'+rankBg+'"/>';
+svg+='<text x="66" y="'+(y+60)+'" font-size="32" font-weight="bold" fill="#334155" text-anchor="middle">'+(i+1)+'</text>';
+svg+='<circle cx="150" cy="'+(y+48)+'" r="30" fill="'+intakeAvatarColor(r.name)+'"/>';
+svg+='<text x="150" y="'+(y+61)+'" font-size="34" font-weight="bold" fill="#ffffff" text-anchor="middle">'+xmlEsc(r.name.slice(0,1))+'</text>';
+svg+='<text x="196" y="'+(y+62)+'" font-size="36" font-weight="bold" fill="#0f2a52">'+xmlEsc(r.name)+'</text>';
+svg+='<rect x="420" y="'+(y+24)+'" width="150" height="50" rx="12" fill="#dbeafe"/>';
+svg+='<text x="495" y="'+(y+59)+'" font-size="29" font-weight="bold" fill="#1d4ed8" text-anchor="middle">'+xmlEsc(r.store)+'</text>';
+svg+='<text x="620" y="'+(y+64)+'" font-size="42" font-weight="bold" fill="#0f2a52">'+r.count.toFixed(2)+'</text>';
+svg+='<text x="716" y="'+(y+64)+'" font-size="24" fill="#64748b">件</text>';
+svg+='<text x="760" y="'+(y+62)+'" font-size="32" font-weight="bold" fill="'+(diff>=0?'#16a34a':'#dc2626')+'">'+(diff>=0?'▲ +':'▼ ')+diff.toFixed(2)+'</text>';
+svg+='<rect x="898" y="'+(y+22)+'" width="152" height="52" rx="26" fill="'+s.bg+'"/>';
+svg+='<text x="974" y="'+(y+58)+'" font-size="29" font-weight="bold" fill="'+s.color+'" text-anchor="middle">'+s.label+'</text>';
+const bx=150,bw=660,by=y+90;
+svg+='<rect x="'+bx+'" y="'+by+'" width="'+bw+'" height="15" rx="8" fill="#e5e7eb"/>';
+if(pct>0)svg+='<rect x="'+bx+'" y="'+by+'" width="'+Math.max(15,bw*Math.min(100,pct)/100)+'" height="15" rx="8" fill="'+s.bar+'"/>';
+svg+='<text x="1040" y="'+(y+104)+'" font-size="25" font-weight="bold" fill="#475569" text-anchor="end">目標 2 件・'+pct+'%</text>'});
+svg+='<rect y="'+(H-footH)+'" width="'+W+'" height="'+footH+'" fill="#eef4ff"/>';
+svg+='<text x="40" y="'+(H-62)+'" font-size="26" fill="#334155">差多少 = 本期件數 − 目標 2 件｜接近中 ≥1件、未達標 &lt;1件</text>';
+svg+='<text x="40" y="'+(H-24)+'" font-size="24" fill="#64748b">重複件、37投資客/建商不計；多人開發平分，總和=1</text>';
 return svg+'</svg>'}
+
 async function intakeUnmetPng(scope){const sharp=require('sharp');return sharp(Buffer.from(intakeUnmetSvg(scope))).png().toBuffer()}
 function intakeScope(req){const s=auth(req);if(!s)return null;if(s.role==='admin')return{all:true,edit:true};if(s.role!=='staff')return null;if(!s.name||s.name==='店內人員')return{all:true,edit:false};const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(s.name));if(c&&['秘書','主管'].includes(c.role))return{all:true,edit:false};return{all:false,edit:false,name:String(s.name).replace(/溫/g,'温')}}
 
