@@ -420,7 +420,24 @@ const text=`${map[event]||event}\n物件：${p.code} ${p.address}\n承辦人：$
 if(event==='borrow')notifyAgent(p,text,{borrow:true});
 else if(event!=='return_req')notifyAgent(p,text);
 }
+// 優化19：鑰匙/產調借出即時播報群組（Chen 2027-01-01 要測試看看；歸還不發避免洗版）
+// 後台開關 borrowGroupPush 預設開；只發最近有訊息的一個群組；不顯示借用人電話。
+async function broadcastBorrowGroup(p,recs){
+try{
+if(db.settings.borrowGroupPush===false)return false;
+const fresh=(recs||[]).filter(r=>r&&!r.groupBroadcastAt);
+if(!fresh.length)return false;
+const groups=knownLineGroups();if(!groups.length)return false;
+const items=fresh.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋');
+const r0=fresh[0];
+const _d=new Date(r0.borrowedAt||Date.now());const _tp={};new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(_d).forEach(x=>_tp[x.type]=x.value);const when=(+_tp.month)+'月'+(+_tp.day)+'日 '+String(+_tp.hour%24).padStart(2,'0')+':'+_tp.minute;
+const text='🔑 '+items+'借出\n借用人：'+(r0.name||'')+(r0.store?'（'+r0.store+'）':'')+'\n物件：'+p.code+' '+p.address+'\n時間：'+when;
+const ok=await pushOne(text,groups[0].id);
+if(ok){const at=new Date().toISOString();fresh.forEach(r=>r.groupBroadcastAt=at);save()}
+return ok;
+}catch(e){console.error('借出群組播報失敗',e.message);return false}}
 function notifyBorrow(p,recs){
+broadcastBorrowGroup(p,recs);
 if(PAUSE_BORROW_PUSH)return;
 const items=recs.map(r=>r.itemType==='doc'?'產調':'鑰匙').join('＋');
 const r0=recs[0];
@@ -706,23 +723,22 @@ async function dutyReminderPng(scope){const sharp=require('sharp');const rest=St
 return await sharp(Buffer.from(dutyReminderSvg(store,dateKey))).png().toBuffer()}
 function dutyReminderUrls(dateKey){const key=/^\d{4}-\d{2}-\d{2}$/.test(dateKey||'')?dateKey:taipeiTodayKey();return['吉安和平','重劃和平'].map(st=>intakeImgUrl('duty:'+st+':'+key))}
 
-function dutyMonthSvg(store,ym){const today=taipeiTodayKey();const cur=/^\d{4}-\d{2}$/.test(ym||'')?ym:today.slice(0,7);const pp=cur.split('-').map(Number);const days=new Date(Date.UTC(pp[0],pp[1],0)).getUTCDate();const firstDow=new Date(Date.UTC(pp[0],pp[1]-1,1)).getUTCDay();const rows=Math.ceil((firstDow+days)/7);const pad=n=>String(n).padStart(2,'0');
+function dutyMonthSvg(store,ym,planOverride){const today=taipeiTodayKey();const cur=/^\d{4}-\d{2}$/.test(ym||'')?ym:today.slice(0,7);const pp=cur.split('-').map(Number);const days=new Date(Date.UTC(pp[0],pp[1],0)).getUTCDate();const firstDow=new Date(Date.UTC(pp[0],pp[1]-1,1)).getUTCDay();const rows=Math.ceil((firstDow+days)/7);const pad=n=>String(n).padStart(2,'0');
 const W=1240,margin=36,gap=8,cellW=(W-margin*2-gap*6)/7,cellH=158,headH=66,titleH=168,footH=64;
 const H=titleH+headH+8+rows*cellH+(rows-1)*gap+footH+28;
 let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif">';
 svg+='<rect width="'+W+'" height="'+H+'" fill="#eef2f7"/>';
 svg+='<rect x="18" y="18" width="'+(W-36)+'" height="'+(H-36)+'" rx="26" fill="#ffffff"/>';
-svg+='<text x="'+margin+'" y="88" font-size="54" font-weight="900" fill="#0a2a5e">'+xmlEsc(store)+'店　'+pp[0]+'年'+pp[1]+'月值班表</text>';
+svg+='<text x="'+margin+'" y="88" font-size="54" font-weight="900" fill="#0a2a5e">'+xmlEsc(store)+'店　'+pp[0]+'年'+pp[1]+'月值班表'+(planOverride?'（預覽）':'')+'</text>';
 svg+='<rect x="'+margin+'" y="112" width="128" height="44" rx="10" fill="#e3f0ff"/><text x="'+(margin+64)+'" y="144" font-size="30" font-weight="800" fill="#0a3d91" text-anchor="middle">早班</text>';
 svg+='<rect x="'+(margin+146)+'" y="112" width="128" height="44" rx="10" fill="#ffeedd"/><text x="'+(margin+210)+'" y="144" font-size="30" font-weight="800" fill="#9a4a00" text-anchor="middle">晚班</text>';
-svg+='<circle cx="'+(margin+330)+'" cy="134" r="21" fill="#0a2a5e"/><text x="'+(margin+330)+'" y="145" font-size="28" font-weight="900" fill="#ffffff" text-anchor="middle">'+Number(today.slice(8,10))+'</text>';
-svg+='<text x="'+(margin+362)+'" y="145" font-size="30" font-weight="700" fill="#5b6b82">今天</text>';
+if(cur===today.slice(0,7)){svg+='<circle cx="'+(margin+330)+'" cy="134" r="21" fill="#0a2a5e"/><text x="'+(margin+330)+'" y="145" font-size="28" font-weight="900" fill="#ffffff" text-anchor="middle">'+Number(today.slice(8,10))+'</text>';svg+='<text x="'+(margin+362)+'" y="145" font-size="30" font-weight="700" fill="#5b6b82">今天</text>'}
 const hy=titleH;
 svg+='<rect x="'+margin+'" y="'+hy+'" width="'+(W-margin*2)+'" height="'+headH+'" rx="14" fill="#0a2a5e"/>';
 '日一二三四五六'.split('').forEach((wd,i)=>{svg+='<text x="'+(margin+i*(cellW+gap)+cellW/2)+'" y="'+(hy+46)+'" font-size="34" font-weight="900" fill="'+(i===0||i===6?'#ffb3ab':'#ffffff')+'" text-anchor="middle">'+wd+'</text>'});
 for(let d=1;d<=days;d++){const idx=firstDow+d-1;const col=idx%7,row=Math.floor(idx/7);
 const x=margin+col*(cellW+gap),y=hy+headH+8+row*(cellH+gap);
-const key=cur+'-'+pad(d);const names=dutyShiftNames(store,key);const isToday=key===today;const weekend=col===0||col===6;
+const key=cur+'-'+pad(d);const names=planOverride?(planOverride[key]||[]):dutyShiftNames(store,key);const isToday=key===today;const weekend=col===0||col===6;
 svg+='<rect x="'+x+'" y="'+y+'" width="'+cellW+'" height="'+cellH+'" rx="14" fill="#ffffff" stroke="'+(isToday?'#0a2a5e':'#e2e8f2')+'" stroke-width="'+(isToday?4:2)+'"/>';
 if(isToday)svg+='<circle cx="'+(x+34)+'" cy="'+(y+34)+'" r="25" fill="#0a2a5e"/><text x="'+(x+34)+'" y="'+(y+46)+'" font-size="32" font-weight="900" fill="#ffffff" text-anchor="middle">'+d+'</text>';
 else svg+='<text x="'+(x+16)+'" y="'+(y+46)+'" font-size="32" font-weight="900" fill="'+(weekend?'#d92d20':'#10233f')+'">'+d+'</text>';
@@ -731,10 +747,61 @@ if(nm){const fs=nm.length<=3?34:nm.length===4?29:25;
 svg+='<rect x="'+(x+6)+'" y="'+ly+'" width="'+(cellW-12)+'" height="44" rx="9" fill="'+(i===0?'#e3f0ff':'#ffeedd')+'"/>';
 svg+='<text x="'+(x+cellW/2)+'" y="'+(ly+33)+'" font-size="'+fs+'" font-weight="800" fill="'+(i===0?'#0a3d91':'#9a4a00')+'" text-anchor="middle" letter-spacing="-1">'+(i===0?'早 ':'晚 ')+xmlEsc(nm)+'</text>'}
 else svg+='<text x="'+(x+cellW/2)+'" y="'+(ly+33)+'" font-size="30" fill="#c3ccd8" text-anchor="middle">—</text>'})}
-svg+='<text x="'+margin+'" y="'+(H-44)+'" font-size="30" font-weight="700" fill="#5b6b82">換班請在 LINE 打「換班 日期 姓名」</text>';
+svg+='<text x="'+margin+'" y="'+(H-44)+'" font-size="30" font-weight="700" fill="#5b6b82">'+(planOverride?'預覽版尚未存入：秘書／主管打「確認排班」存入、「重新排班」換一版':'換班請在 LINE 打「換班 日期 姓名」')+'</text>';
 return svg+'</svg>'}
-async function dutyMonthPng(scope){const sharp=require('sharp');const m=String(scope).match(/^duty-month:(吉安和平|重劃和平):(\d{4}-\d{2})$/);const store=m?m[1]:'吉安和平';const ym=m?m[2]:taipeiTodayKey().slice(0,7);return await sharp(Buffer.from(dutyMonthSvg(store,ym))).png().toBuffer()}
+async function dutyMonthPng(scope){const sharp=require('sharp');const pm=String(scope).match(/^duty-preview:(吉安和平|重劃和平):(\d{4}-\d{2}):\d+$/);if(pm){const pv=db.settings.dutyAutoPreview;const plan=(pv&&pv.month===pm[2]&&pv.plan&&pv.plan[pm[1]])||{};return await sharp(Buffer.from(dutyMonthSvg(pm[1],pm[2],plan))).png().toBuffer()}const m=String(scope).match(/^duty-month:(吉安和平|重劃和平):(\d{4}-\d{2})$/);const store=m?m[1]:'吉安和平';const ym=m?m[2]:taipeiTodayKey().slice(0,7);return await sharp(Buffer.from(dutyMonthSvg(store,ym))).png().toBuffer()}
 function dutyMonthUrls(){const ym=taipeiTodayKey().slice(0,7);return['吉安和平','重劃和平'].map(st=>intakeImgUrl('duty-month:'+st+':'+ym))}
+// ===== 24 每月1號自動排下月值班表（預覽發群組，秘書/主管確認才存入）=====
+const DUTY_AUTO_ROSTER={'吉安和平':['盧姿妙','古家銘','葉蕙菱','戴淑萍','王靜雪','黎杭菊','黃進財','周靖富','洪慈君','邱慧玲','林煥鈞','羅毅展','彭曉君','温珞廷','錢宜邦','陳詩羽','林瑋倢','馮郁涵','陳姸妤','黃玥靜','賴柏元','陳姸邑','楊居龍','彭穎蓁','鍾元迪','余立夫','林億盈','高銘謙'],'重劃和平':['彭康政','羅建櫻','周麗娟','李麗華','李建明','楊耀華','許琳','吳福隆','林宣瑤','郭逢英','游貴宏','張秀娟','彭康治','張美姝','鍾嘉祐','陳芊卉','韓叢任','彭勝銀','賴偉鴻','楊士寬','游立銘','林佳樺','游繪民']};
+const DUTY_AUTO_EXCLUDE={'吉安和平':['古家銘','唐嘉萍'],'重劃和平':['羅建櫻','林佳樺','唐嘉萍']};
+function dutyAutoPool(store){return (DUTY_AUTO_ROSTER[store]||[]).filter(n=>!DUTY_AUTO_EXCLUDE[store].includes(n))}
+function dutyAutoDays(ym){const p=ym.split('-').map(Number);return new Date(Date.UTC(p[0],p[1],0)).getUTCDate()}
+function genDutyAutoPlan(store,ym){const pool=dutyAutoPool(store),days=dutyAutoDays(ym),slots=days*2,baseN=Math.floor(slots/pool.length),extra=slots%pool.length;
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const dsOf=d=>ym+'-'+String(d).padStart(2,'0');
+for(let attempt=0;attempt<200;attempt++){const remain={};pool.forEach(n=>remain[n]=baseN);shuffle(pool).slice(0,extra).forEach(n=>remain[n]++);
+const early={},late={};pool.forEach(n=>{early[n]=0;late[n]=0});const plan={};let prev=[],ok=true;const pairSeen=new Set();
+for(let d=1;d<=days&&ok;d++){const pick=[];for(let slot=0;slot<2;slot++){const cands=pool.filter(n=>remain[n]>0&&!pick.includes(n));
+if(!cands.length){ok=false;break}
+const scored=cands.map(n=>{let sc=remain[n]*10+Math.random()*6;if(prev.includes(n))sc-=100;sc-=(slot===0?early[n]:late[n])*3;if(slot===1&&pairSeen.has([pick[0],n].sort().join('|')))sc-=15;return[n,sc]}).sort((a,b2)=>b2[1]-a[1]);
+const chosen=scored[0][0];pick.push(chosen);remain[chosen]--;if(slot===0)early[chosen]++;else late[chosen]++}
+if(ok){plan[dsOf(d)]=pick;pairSeen.add([...pick].sort().join('|'));prev=pick}}
+if(ok&&Object.values(remain).every(v=>v===0))return plan}
+return null}
+function nextDutyAutoMonth(dateKey){const p=String(dateKey||taipeiTodayKey()).split('-').map(Number);const y=p[1]===12?p[0]+1:p[0],m=p[1]===12?1:p[1]+1;return y+'-'+String(m).padStart(2,'0')}
+function dutyAutoExistingDays(ym){const days=dutyAutoDays(ym),out={};for(const store of ['吉安和平','重劃和平']){out[store]=0;for(let d=1;d<=days;d++){const k=ym+'-'+String(d).padStart(2,'0');if((((db.duty||{})[store]||{})[k]||[]).length)out[store]++}}return out}
+function makeDutyAutoPreview(ym){const plan={};for(const store of ['吉安和平','重劃和平']){plan[store]=genDutyAutoPlan(store,ym);if(!plan[store])return null}
+const old=db.settings.dutyAutoPreview;const pv={month:ym,plan,version:(old&&old.month===ym?(old.version||1)+1:1),createdAt:new Date().toISOString()};
+db.settings.dutyAutoPreview=pv;save();return pv}
+function dutyAutoPreviewUrls(pv){return['吉安和平','重劃和平'].map(st=>intakeImgUrl('duty-preview:'+st+':'+pv.month+':'+pv.version))}
+function dutyAutoPreviewText(pv,head){const p=pv.month.split('-').map(Number);const ex=dutyAutoExistingDays(pv.month);
+let t=(head||'🗓️')+' '+p[0]+'年'+p[1]+'月值班表預覽（第'+pv.version+'版，尚未存入）';
+for(const store of ['吉安和平','重劃和平']){const counts={};dutyAutoPool(store).forEach(n=>counts[n]=0);Object.values(pv.plan[store]).flat().forEach(n=>counts[n]++);const vals=Object.values(counts);
+t+='\n🏠 '+store+'：每天早晚各1人，每人 '+Math.min(...vals)+'～'+Math.max(...vals)+' 班'}
+if(ex['吉安和平']||ex['重劃和平'])t+='\n⚠️ '+p[1]+'月已有班表（吉安 '+ex['吉安和平']+' 天、重劃 '+ex['重劃和平']+' 天），確認後會覆蓋。';
+t+='\n秘書／主管打「確認排班」正式存入，打「重新排班」換一版。';return t}
+async function handleDutyAutoCmd(sender,cmd,replyToken,source){
+if(cmd==='測試排班預覽'){const ym=nextDutyAutoMonth();if(db.settings.dutyAutoConfirmedMonth===ym){const pp=ym.split('-').map(Number);await lineReply(replyToken,'🗓️ '+pp[0]+'年'+pp[1]+'月值班表已確認存入，不再產生預覽，避免誤覆蓋。\n要調整請用「換班 日期 姓名」或後台值班表。');return true}let pv=db.settings.dutyAutoPreview;
+if(!pv||pv.month!==ym)pv=makeDutyAutoPreview(ym);
+if(!pv){await lineReply(replyToken,'🗓️ 排班產生失敗，請再試一次');return true}
+await lineReplyImages(replyToken,dutyAutoPreviewUrls(pv),dutyAutoPreviewText(pv,'🧪'));return true}
+if(!sender||!['秘書','主管'].includes(sender.role)){await lineReply(replyToken,'🗓️ 「'+cmd+'」只有秘書、主管可以操作。\n你的 LINE 還沒綁定身分，或身分不是秘書／主管。');return true}
+const pv=db.settings.dutyAutoPreview;
+if(!pv||!pv.plan){await lineReply(replyToken,'🗓️ 目前沒有待確認的排班預覽。\n每月1號會自動產生下月預覽發到群組，也可以先打「測試排班預覽」看一版。');return true}
+if(cmd==='重新排班'){const npv=makeDutyAutoPreview(pv.month);if(!npv){await lineReply(replyToken,'🗓️ 排班產生失敗，請再試一次');return true}
+db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:sender.name||'',action:'自動排班重新產生',detail:npv.month+' 第'+npv.version+'版（'+source+'）'});db.audit=db.audit.slice(0,500);save();
+await lineReplyImages(replyToken,dutyAutoPreviewUrls(npv),dutyAutoPreviewText(npv,'🔄'));return true}
+const ym=pv.month,days=dutyAutoDays(ym);db.duty=db.duty||{};
+for(const store of ['吉安和平','重劃和平']){const pool=dutyAutoPool(store);for(let d=1;d<=days;d++){const v=(pv.plan[store]||{})[ym+'-'+String(d).padStart(2,'0')];
+if(!Array.isArray(v)||v.length!==2||v[0]===v[1]||v.some(n=>!pool.includes(n))){await lineReply(replyToken,'🗓️ 預覽班表不完整或含不排班人員，請打「重新排班」產生新版。');return true}}}
+const ex=dutyAutoExistingDays(ym);let n=0;
+for(const store of ['吉安和平','重劃和平']){db.duty[store]=db.duty[store]||{};for(let d=1;d<=days;d++){const k=ym+'-'+String(d).padStart(2,'0');
+db.duty[store][k]=pv.plan[store][k].map(nm=>{const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(nm));return c?c.id:'name:'+nm});n++}}
+db.settings.dutyAutoPreview=null;db.settings.dutyAutoConfirmedMonth=ym;
+db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:sender.name||'',action:'自動排班確認存入',detail:ym+' '+n+' 天（'+source+'）'+((ex['吉安和平']||ex['重劃和平'])?'（覆蓋原有班表）':'')});db.audit=db.audit.slice(0,500);save();
+const p=ym.split('-').map(Number);
+await lineReply(replyToken,'✅ '+p[0]+'年'+p[1]+'月值班表已正式存入（兩店共 '+n+' 天）。\n之後要換班打「換班 日期 姓名」，要改單日請秘書在後台值班表調整。');return true}
+
 // ===== 生日提醒（只存月/日，不存年份）=====
 function birthdayMap(){db.birthdays=db.birthdays||{};return db.birthdays}
 function parseBirthday(v){const s=String(v||'').trim();if(!s)return '';const m=s.match(/^(?:\d{4}[-/])?(\d{1,2})[-/](\d{1,2})$/)||s.match(/^(\d{1,2})月(\d{1,2})日?$/)||s.match(/^(\d{2})(\d{2})$/);if(!m)return null;const mo=+m[1],d=+m[2];const dim=[31,29,31,30,31,30,31,31,30,31,30,31][mo-1];if(mo<1||mo>12||d<1||d>dim)return null;return String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
@@ -747,11 +814,95 @@ function birthdayConfetti(W,H){const colors=['#fde68a','#ffffff','#f9a8d4','#93c
 function birthdayCake(cx,cy,scale){let s='<g transform="translate('+cx+' '+cy+') scale('+scale+')">';s+='<rect x="-150" y="30" width="300" height="95" rx="18" fill="#fff7ed"/><rect x="-150" y="30" width="300" height="34" rx="17" fill="#f472b6"/><rect x="-112" y="-42" width="224" height="80" rx="16" fill="#fef3c7"/><rect x="-112" y="-42" width="224" height="30" rx="15" fill="#38bdf8"/>';[-70,0,70].forEach((x,i)=>{s+='<rect x="'+(x-7)+'" y="-105" width="14" height="62" rx="6" fill="'+['#f43f5e','#f59e0b','#8b5cf6'][i]+'"/><ellipse cx="'+x+'" cy="-122" rx="13" ry="22" fill="#fbbf24"/><ellipse cx="'+x+'" cy="-118" rx="6" ry="12" fill="#fff7ed"/>'});s+='<ellipse cx="0" cy="140" rx="190" ry="20" fill="#ffffff" opacity=".85"/></g>';return s}
 function birthdayCelebrateSvg(list,dateKey,isTest){const W=1080,H=1080;const p=String(dateKey||taipeiTodayKey()).split('-').map(Number);let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif"><defs><linearGradient id="bdBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".52" stop-color="#db2777"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><filter id="bdSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000000" flood-opacity=".22"/></filter></defs>';svg+='<rect width="'+W+'" height="'+H+'" fill="url(#bdBg)"/>'+birthdayConfetti(W,H);svg+='<ellipse cx="118" cy="210" rx="78" ry="100" fill="#38bdf8" opacity=".92"/><ellipse cx="962" cy="190" rx="72" ry="94" fill="#fde047" opacity=".95"/><path d="M118 310 q-24 90 8 160 M962 284 q26 86-4 156" stroke="#ffffff" stroke-width="5" fill="none" opacity=".8"/>';svg+='<text x="540" y="178" font-size="132" font-weight="900" fill="#ffffff" stroke="#831843" stroke-width="12" paint-order="stroke" text-anchor="middle" letter-spacing="8">生日快樂</text>';svg+='<rect x="390" y="212" width="300" height="64" rx="32" fill="#ffffff" opacity=".94"/><text x="540" y="257" font-size="40" font-weight="900" fill="#be185d" text-anchor="middle">'+p[1]+'月'+p[2]+'日'+(isTest?'・範例':'')+'</text>';const rows=list&&list.length?list:[{name:'今天沒有壽星',store:''}];const cardH=rows.length===1?300:rows.length===2?380:430;svg+='<rect x="90" y="318" width="900" height="'+cardH+'" rx="48" fill="#ffffff" filter="url(#bdSh)"/>';rows.forEach((r,i)=>{const slot=cardH/rows.length;const cy=318+slot*i+slot/2;const fs=r.name.length<=3?(rows.length===1?132:rows.length===2?104:82):(rows.length===1?104:82);svg+='<text x="540" y="'+(cy+(r.store?6:fs*.36))+'" font-size="'+fs+'" font-weight="900" fill="#831843" text-anchor="middle" letter-spacing="6">'+xmlEsc(r.name)+'</text>';if(r.store)svg+='<rect x="410" y="'+(cy+28)+'" width="260" height="58" rx="29" fill="'+(r.store==='重劃和平'?'#ffe4e6':'#dbeafe')+'"/><text x="540" y="'+(cy+69)+'" font-size="36" font-weight="900" fill="'+(r.store==='重劃和平'?'#9f1239':'#1e3a8a')+'" text-anchor="middle">'+xmlEsc(r.store)+'店</text>'});svg+=birthdayCake(540,318+cardH+158,rows.length>2?.78:.92);svg+='<text x="540" y="1036" font-size="34" font-weight="800" fill="#ffffff" text-anchor="middle">弘天團隊祝你心想事成、成交不斷</text>';return svg+'</svg>'}
 async function birthdayPng(scope){const sharp=require('sharp');let svg;if(scope==='birthday-test')svg=birthdayCelebrateSvg([{name:'範例壽星',store:'吉安和平'}],taipeiTodayKey(),true);else{const dateKey=String(scope).replace(/^birthday:/,'');svg=birthdayCelebrateSvg(birthdayTodayList(dateKey),/^\d{4}-\d{2}-\d{2}$/.test(dateKey)?dateKey:taipeiTodayKey(),false)}return await sharp(Buffer.from(svg)).png().toBuffer()}
-async function pushImages(to,urls){const token=db.settings.lineToken;if(!token||!to||!urls.length)return false;try{const r=await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:urls.slice(0,5).map(url=>({type:'image',originalContentUrl:url,previewImageUrl:url}))})});if(r.ok){const m=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);if(db.settings.lineMonth!==m){db.settings.lineMonth=m;db.settings.lineCount=0}db.settings.lineCount=(db.settings.lineCount||0)+urls.length;save();return true}db.settings.lineLastError='LINE 推播失敗（'+r.status+'）';save();return false}catch(e){db.settings.lineLastError='LINE 推播失敗：'+e.message;save();return false}}
+// ===== 團隊公告圖（LINE「公告 內容」，秘書/主管限定，簽名限時URL）=====
+function announcementWrap(text,fs){const maxUnits=Math.floor(820/fs);const lines=[];
+for(const para of String(text||'').split(/\n+/)){let line='',units=0;
+for(const ch of para.trim()){const u=/[\x00-\xff]/.test(ch)?.55:1;
+if(units+u>maxUnits&&line&&!'，。、；：！？）」』'.includes(ch)){lines.push(line);line=ch===' '? '':ch;units=ch===' '?0:u}else{line+=ch;units+=u}}
+if(line.trim())lines.push(line.trim())}
+return lines.length?lines:['']}
+function announcementSvg(text,author){const clean=String(text||'').trim().slice(0,160);
+const fs=clean.length<=12?98:clean.length<=24?82:clean.length<=42?68:clean.length<=72?56:clean.length<=110?47:41;
+const lines=announcementWrap(clean,fs);const lineH=Math.round(fs*1.32);
+const cardH=Math.max(300,lines.length*lineH+110);const W=1080,H=330+cardH+150;
+const star=(x,y,r,fill)=>{let pts='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.48:r;pts+=(x+Math.cos(a)*rr).toFixed(0)+','+(y+Math.sin(a)*rr).toFixed(0)+' '}return '<polygon points="'+pts+'" fill="'+fill+'"/>'};
+let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif">';
+svg+='<defs><linearGradient id="anBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".48" stop-color="#c4b5fd"/><stop offset="1" stop-color="#fda4af"/></linearGradient><filter id="anSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="10" dy="12" stdDeviation="0" flood-color="#1e1b4b" flood-opacity=".22"/></filter></defs>';
+svg+='<rect width="'+W+'" height="'+H+'" fill="url(#anBg)"/>';
+svg+=star(92,108,34,'#ffffff')+star(988,96,28,'#ffffff')+star(96,H-96,26,'#ffffff')+star(986,H-110,34,'#ffffff')+star(540,238,18,'#ffffff');
+svg+='<g transform="rotate(-1 540 128)"><rect x="252" y="48" width="576" height="160" rx="80" fill="#ffffff" stroke="#111827" stroke-width="7" filter="url(#anSh)"/><text x="540" y="158" font-size="92" font-weight="900" fill="#111827" text-anchor="middle" letter-spacing="10">📣 公告</text></g>';
+const today=taipeiTodayKey().split('-').map(Number);
+svg+='<rect x="400" y="232" width="280" height="62" rx="31" fill="#111827"/><text x="540" y="275" font-size="38" font-weight="900" fill="#ffffff" text-anchor="middle">'+today[1]+'月'+today[2]+'日</text>';
+svg+='<g transform="rotate(-.6 540 '+(330+cardH/2)+')"><rect x="70" y="330" width="940" height="'+cardH+'" rx="52" fill="#ffffff" stroke="#111827" stroke-width="7" filter="url(#anSh)"/>';
+const startY=330+cardH/2-(lines.length-1)*lineH/2+fs*.36;
+lines.forEach((ln,i)=>{svg+='<text x="540" y="'+Math.round(startY+i*lineH)+'" font-size="'+fs+'" font-weight="900" fill="#1e293b" text-anchor="middle">'+xmlEsc(ln)+'</text>'});
+svg+='</g>';
+svg+='<g transform="rotate(-1 540 '+(H-72)+')"><rect x="292" y="'+(H-112)+'" width="496" height="80" rx="40" fill="#ffffff" stroke="#111827" stroke-width="7"/><text x="540" y="'+(H-56)+'" font-size="42" font-weight="900" fill="#be185d" text-anchor="middle">弘天團隊'+(author?'・'+xmlEsc(author):'')+'</text></g>';
+return svg+'</svg>'}
+async function announcementPng(scope){const sharp=require('sharp');let text='明天早上9點全員開會，請準時到店',author='';
+if(String(scope).startsWith('announce:')){try{const d=JSON.parse(Buffer.from(String(scope).slice(9),'base64url').toString('utf8'));text=d.t||text;author=d.a||''}catch(e){}}
+return await sharp(Buffer.from(announcementSvg(text,author))).png().toBuffer()}
+function announcementUrl(text,author){const payload=Buffer.from(JSON.stringify({t:String(text).slice(0,160),a:String(author||'').slice(0,12)})).toString('base64url');return intakeImgUrl('announce:'+payload)}
+async function handleAnnouncement(sender,raw,replyToken,source){const m=String(raw||'').trim().match(/^公告(?:[\s:：]+([\s\S]+))?$/);if(!m)return false;
+if(!sender||!['秘書','主管'].includes(sender.role)){await lineReply(replyToken,'📣 公告圖只有秘書、主管可以發。\n你的 LINE 還沒綁定身分，或身分不是秘書／主管。');return true}
+const text=(m[1]||'').trim();
+if(!text){await lineReply(replyToken,'📣 用法：打「公告 內容」就會自動做成公告圖。\n例如：公告 明天早上9點全員開會，請準時到店');return true}
+if(text.length>160){await lineReply(replyToken,'📣 公告內容太長了（'+text.length+'字），請縮短到160字以內再發，圖才看得清楚。');return true}
+db.announcements=db.announcements||[];db.announcements.push({at:new Date().toISOString(),by:sender.name||'',role:sender.role,source,text});if(db.announcements.length>500)db.announcements=db.announcements.slice(-500);save();
+await lineReplyImage(replyToken,announcementUrl(text,sender.name),'');return true}
+// ===== 新人到職歡迎圖（LINE「歡迎 姓名 店別」，秘書/主管限定，簽名限時URL）=====
+function welcomeSvg(name,store){const W=1080,H=1080;const st=(store==='重劃和平'||store==='吉安和平')?store:'';
+const C=st==='重劃和平'?{g1:'#fda4af',g2:'#f472b6',g3:'#a855f7',main:'#9f1239',pill:'#ffe4e6'}:st==='吉安和平'?{g1:'#7dd3fc',g2:'#60a5fa',g3:'#a78bfa',main:'#1e3a8a',pill:'#dbeafe'}:{g1:'#67e8f9',g2:'#818cf8',g3:'#e879f9',main:'#4c1d95',pill:'#ede9fe'};const cx=st?430:540;
+const star=(x,y,r,fill)=>{let pts='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.48:r;pts+=(x+Math.cos(a)*rr).toFixed(0)+','+(y+Math.sin(a)*rr).toFixed(0)+' '}return '<polygon points="'+pts+'" fill="'+fill+'"/>'};
+let svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif">';
+svg+='<defs><linearGradient id="wlBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+C.g1+'"/><stop offset=".52" stop-color="'+C.g2+'"/><stop offset="1" stop-color="'+C.g3+'"/></linearGradient><filter id="wlSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000000" flood-opacity=".22"/></filter></defs>';
+svg+='<rect width="'+W+'" height="'+H+'" fill="url(#wlBg)"/>'+birthdayConfetti(W,H);
+svg+=star(96,120,38,'#ffffff')+star(984,110,32,'#fde047')+star(110,960,28,'#ffffff')+star(540,84,20,'#ffffff');
+svg+='<text x="540" y="168" font-size="96" font-weight="900" fill="#ffffff" stroke="'+C.main+'" stroke-width="12" paint-order="stroke" text-anchor="middle" letter-spacing="6">歡迎加入</text>';
+svg+='<text x="540" y="318" font-size="138" font-weight="900" fill="#fde047" stroke="'+C.main+'" stroke-width="14" paint-order="stroke" text-anchor="middle" letter-spacing="16">弘天團隊</text>';
+svg+='<rect x="90" y="392" width="900" height="400" rx="52" fill="#ffffff" filter="url(#wlSh)"/>';
+const nm=String(name||'新夥伴');const nfs=nm.length<=2?190:nm.length===3?168:nm.length===4?132:nm.length<=6?108:nm.length<=8?88:72;
+svg+='<text x="'+cx+'" y="'+(560+nfs*.36)+'" font-size="'+nfs+'" font-weight="900" fill="'+C.main+'" text-anchor="middle" letter-spacing="8">'+xmlEsc(nm)+'</text>';
+svg+='<rect x="'+(cx-150)+'" y="648" width="300" height="76" rx="38" fill="'+C.pill+'"/><text x="'+cx+'" y="701" font-size="44" font-weight="900" fill="'+C.main+'" text-anchor="middle">'+(st?st+'店':'弘天團隊')+'</text>';
+const ch=st?dutyCharUri(st):'';
+if(ch)svg+='<image x="690" y="408" width="316" height="552" preserveAspectRatio="xMidYMax meet" xlink:href="'+ch+'"/>';
+svg+='<rect x="190" y="916" width="700" height="88" rx="44" fill="#ffffff" opacity=".95"/><text x="540" y="975" font-size="42" font-weight="900" fill="'+C.main+'" text-anchor="middle">一起拚、一起成交</text>';
+return svg+'</svg>'}
+async function welcomePng(scope){const sharp=require('sharp');let name='範例新人',store='吉安和平';
+if(String(scope).startsWith('welcome:')){try{const d=JSON.parse(Buffer.from(String(scope).slice(8),'base64url').toString('utf8'));name=d.n||name;store=d.s!==undefined?d.s:store}catch(e){}}
+return await sharp(Buffer.from(welcomeSvg(name,store))).png().toBuffer()}
+function welcomeUrl(name,store){const payload=Buffer.from(JSON.stringify({n:String(name).slice(0,12),s:store||''})).toString('base64url');return intakeImgUrl('welcome:'+payload)}
+async function handleWelcome(sender,raw,replyToken,source){const m=String(raw||'').trim().match(/^歡迎(?:[\s:：]+([\s\S]+))?$/);if(!m)return false;
+if(!sender||!['秘書','主管'].includes(sender.role)){await lineReply(replyToken,'🎉 歡迎圖只有秘書、主管可以發。\n你的 LINE 還沒綁定身分，或身分不是秘書／主管。');return true}
+let rest=(m[1]||'').trim();let store='';
+const sm=rest.match(/吉安和平|重劃和平|吉安|重劃/);if(sm){store=sm[0].startsWith('吉安')?'吉安和平':'重劃和平';rest=rest.replace(sm[0],' ').trim()}
+const name=rest.replace(/店/g,'').replace(/[\s，,、：:]/g,'').trim();
+if(!name||name.length<2||name.length>6){await lineReply(replyToken,'🎉 用法：打「歡迎 姓名 店別」就會自動做成歡迎圖。\n例如：歡迎 王小明 吉安和平');return true}
+if(!store)store=personStore(name);
+if(!store){await lineReply(replyToken,'🎉 「'+name+'」是哪一家店？請打「歡迎 '+name+' 吉安和平」或「歡迎 '+name+' 重劃和平」。');return true}
+db.welcomes=db.welcomes||[];db.welcomes.push({at:new Date().toISOString(),by:sender.name||'',role:sender.role,source,name,store});if(db.welcomes.length>500)db.welcomes=db.welcomes.slice(-500);save();
+await lineReplyImage(replyToken,welcomeUrl(name,store),'');return true}
+// ===== 群組有人加入自動歡迎圖（memberJoined：查顯示名稱，綁定店別優先，未知用通用版）=====
+async function lineMemberName(groupId,type,userId){const token=(db.settings&&db.settings.lineToken)||process.env.LINE_TOKEN;if(!token||!userId)return '';const base=process.env.LINE_API_BASE||'https://api.line.me';const urls=[base+'/v2/bot/'+(type==='room'?'room':'group')+'/'+encodeURIComponent(groupId)+'/member/'+encodeURIComponent(userId),base+'/v2/bot/profile/'+encodeURIComponent(userId)];for(const u of urls){try{const r=await fetch(u,{headers:{Authorization:'Bearer '+token}});if(r.ok){const d=await r.json().catch(()=>({}));if(d.displayName)return String(d.displayName).trim()}}catch(e){}}return ''}
+async function handleMemberJoined(ev,src,id,type){const members=((ev.joined&&ev.joined.members)||[]).filter(m=>m&&m.userId);if(!members.length)return;
+db.welcomes=db.welcomes||[];const eventId=ev.webhookEventId||'';
+if(eventId&&db.welcomes.some(w=>w.eventId===eventId))return; // webhook 重送不重發
+const urls=[];
+for(const m of members.slice(0,10)){let c=db.lineContacts.find(x=>x.id===m.userId);if(!c){c={id:m.userId,type:'user',firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()};db.lineContacts.unshift(c)}c.lastSeenAt=new Date().toISOString();
+const displayName=await lineMemberName(id,type,m.userId);if(displayName&&!c.name){c.name=displayName;try{autoMatchContact(c)}catch(e){}}
+const name=(c.name||displayName||'新夥伴').trim()||'新夥伴';
+const store=(c.store==='吉安和平'||c.store==='重劃和平')?c.store:(personStore(name)||'');
+db.welcomes.push({at:new Date().toISOString(),by:'自動',role:'',source:'群組加入',name,store:store||'通用',groupId:id,userId:m.userId,eventId});
+urls.push(welcomeUrl(name,store))}
+if(db.welcomes.length>500)db.welcomes=db.welcomes.slice(-500);save();
+if(ev.replyToken){await lineReplyImages(ev.replyToken,urls.slice(0,5),'');if(urls.length>5)await pushImages(id,urls.slice(5),'')}
+else await pushImages(id,urls,'')}
+async function pushImages(to,urls,text){const token=db.settings.lineToken;if(!token||!to||!urls.length)return false;try{const r=await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[...urls.slice(0,4).map(url=>({type:'image',originalContentUrl:url,previewImageUrl:url})),...(text?[{type:'text',text}]:[])]})});if(r.ok){const m=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);if(db.settings.lineMonth!==m){db.settings.lineMonth=m;db.settings.lineCount=0}db.settings.lineCount=(db.settings.lineCount||0)+urls.length+(text?1:0);save();return true}db.settings.lineLastError='LINE 推播失敗（'+r.status+'）';save();return false}catch(e){db.settings.lineLastError='LINE 推播失敗：'+e.message;save();return false}}
 let _morningRunning=false;
 async function checkMorningPushes(){if(_morningRunning)return;const now=taipeiNowParts();const groups=knownLineGroups();if(!groups.length)return;_morningRunning=true;try{
 if(morningPushOn('morningDutyPush')&&now.mins>=500&&now.mins<720&&db.settings.morningDutySentDate!==now.date){const ok=await pushImages(groups[0].id,dutyReminderUrls(now.date));if(ok){db.settings.morningDutySentDate=now.date;save()}}
 if(morningPushOn('birthdayPush')&&now.mins>=505&&now.mins<720&&db.settings.birthdaySentDate!==now.date){const _bd=birthdayTodayList(now.date);if(_bd.length){const ok=await pushOneImage(groups[0].id,intakeImgUrl('birthday:'+now.date));if(ok){db.settings.birthdaySentDate=now.date;save()}}}
+const _dutyDay=+now.date.slice(8,10);if(morningPushOn('dutyAutoPreviewPush')&&_dutyDay<=3&&now.mins>=540&&now.mins<720){const _target=nextDutyAutoMonth(now.date);if(db.settings.dutyAutoPreviewSentFor!==_target&&db.settings.dutyAutoConfirmedMonth!==_target){let _pv=db.settings.dutyAutoPreview;if(!_pv||_pv.month!==_target)_pv=makeDutyAutoPreview(_target);if(_pv){const ok=await pushImages(groups[0].id,dutyAutoPreviewUrls(_pv),dutyAutoPreviewText(_pv,'🗓️'));if(ok){db.settings.dutyAutoPreviewSentFor=_target;save()}}}}
 if(morningPushOn('intakeMorningPush')&&now.mins>=515&&now.mins<720&&db.settings.intakeMorningSentDate!==now.date){const ok=await pushOneImage(groups[0].id,intakeImgUrl('pk-morning'));if(ok){db.settings.intakeMorningSentDate=now.date;save()}}
 }catch(e){console.error('晨間推播失敗',e.message)}finally{_morningRunning=false}}
 setTimeout(()=>{checkMorningPushes()},5000);setInterval(()=>{checkMorningPushes()},60e3);
@@ -818,7 +969,7 @@ if(req.method==='GET'&&p==='/icon.png'){res.writeHead(200,{'Content-Type':'image
 if(req.method==='GET'&&p==='/style.css')return send(res,200,fs.readFileSync(path.join(__dirname,'public','style.css'),'utf8'),'text/css; charset=utf-8');
 
 if(p==='/api/health')return send(res,200,{ok:true,lastWebhook:db.settings.lastWebhook||global._lastWebhook||null,lastReply:db.settings.lastReply||global._lastReply||null,lastError:db.settings.lastError||null,seed:Object.keys(SEED_URLS).length,matched:db.properties.filter(x=>urlOf(x)).length,valid:db.properties.filter(x=>['委託中','已延期'].includes(x.status)).length,sample:db.properties.slice(0,5).map(x=>x.code),lastBackup:db.settings.lastBackup||null});
-if(p==='/api/intake-unmet.png'&&req.method==='GET'){const d=intakeImgVerify(u.query.t);if(!d)return send(res,401,{error:'連結已失效，請重新查詢'});try{const png=String(d.scope).startsWith('birthday')?await birthdayPng(d.scope):String(d.scope).startsWith('duty-month:')?await dutyMonthPng(d.scope):String(d.scope).startsWith('duty:')?await dutyReminderPng(d.scope):await intakeUnmetPng(d.scope);res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});return res.end(png)}catch(e){return send(res,500,{error:'圖片產生失敗'})}}
+if(p==='/api/intake-unmet.png'&&req.method==='GET'){const d=intakeImgVerify(u.query.t);if(!d)return send(res,401,{error:'連結已失效，請重新查詢'});try{const png=String(d.scope).startsWith('welcome')?await welcomePng(d.scope):String(d.scope).startsWith('announce')?await announcementPng(d.scope):String(d.scope).startsWith('birthday')?await birthdayPng(d.scope):(String(d.scope).startsWith('duty-month:')||String(d.scope).startsWith('duty-preview:'))?await dutyMonthPng(d.scope):String(d.scope).startsWith('duty:')?await dutyReminderPng(d.scope):await intakeUnmetPng(d.scope);res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});return res.end(png)}catch(e){return send(res,500,{error:'圖片產生失敗'})}}
 if(p==='/api/intake-stats'&&req.method==='GET'){const sc=intakeScope(req);if(!sc)return send(res,401,{error:'權限不足，請先登入'});const st=intakeStats(u.query.month);st.canEdit=!!sc.edit;if(!sc.all){st.people=st.people.filter(x=>x.name===sc.name);st.detail=st.detail.filter(d=>d.developers.includes(sc.name));st.excluded=st.excluded.filter(d=>d.developers.includes(sc.name));st.summary={counted:st.detail.length,excluded:st.excluded.length,met:st.people.filter(x=>x.met).length,unmet:st.people.filter(x=>!x.met).length};delete st.compare;delete st.stores;delete st.pkLeader}return send(res,200,st)}
 if(p==='/api/intake-edit'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到物件'});if(b.developers!==undefined){const _submitted=String(b.developers||'').split(/[,，、\/／+＋;；|]/).map(x=>x.trim()).filter(Boolean);const _keptNoCount=intakeDevelopers(prop).filter(n=>intakeNoCount(n)&&!_submitted.includes(n));prop.developers=[..._submitted,..._keptNoCount]}if(b.exclude!==undefined){prop.intakeExclude=!!b.exclude;prop.intakeExcludeReason=b.exclude?(String(b.excludeReason||'').trim()||'管理員標記不計'):''}audit(req,'進案統計編輯',prop.code+' 開發:'+(prop.developers||[]).join(',')+(prop.intakeExclude?' 不計:'+prop.intakeExcludeReason:''));save();return send(res,200,{ok:true,developers:prop.developers||[],intakeExclude:!!prop.intakeExclude})}
 if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);global._lastWebhook=new Date().toISOString();db.settings.lastWebhook=global._lastWebhook;save();
@@ -834,9 +985,10 @@ if(src.userId&&src.userId!==id&&!db.lineContacts.find(c=>c.id===src.userId))db.l
 const _c=db.lineContacts.find(c=>c.id===(src.userId||id));
 if(_c&&!_c.name&&src.userId&&db.settings.lineToken){try{const _r=await fetch('https://api.line.me/v2/bot/profile/'+src.userId,{headers:{Authorization:'Bearer '+db.settings.lineToken}});if(_r.ok){const _d=await _r.json();if(_d.displayName){_c.name=_d.displayName;autoMatchContact(_c)}}}catch(e){}}
 save();
+if(ev.type==='memberJoined'&&type!=='user'){await handleMemberJoined(ev,src,id,type);continue;}
 const rawText=(ev.message&&ev.message.text||'').trim();
 if(type!=='user'&&rawText){db.groupMsgs=db.groupMsgs||[];db.groupMsgs.push({g:id,u:src.userId||'',name:(_c&&_c.name)||'成員',text:rawText.replace(/^@\S+\s*/,'').trim(),at:Date.now()});db.groupMsgs=db.groupMsgs.slice(-1000);save();}
-if(type!=='user'){const _mentees=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];let _cmd=rawText;for(const _m of _mentees.filter(m=>m.isSelf&&Number.isInteger(m.index)&&Number.isInteger(m.length)).sort((a,b)=>b.index-a.index))_cmd=_cmd.slice(0,_m.index)+' '+_cmd.slice(_m.index+_m.length);_cmd=_cmd.trim();if(!_mentees.length){const _tail=_cmd.match(/(誰未達標|未達標名單|本月值班表|本月值班|值班表|今日值班|今天值班|換班紀錄|測試生日圖)$/);if(/^@/.test(_cmd)&&_tail)_cmd=_tail[1];else _cmd=_cmd.replace(/^@\S+\s*/,'').trim()}const _sender=db.lineContacts.find(c=>c.id===(src.userId||id));if(/^(測試值班提醒|測試晨報)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(_cmd==='測試值班提醒')await lineReplyImages(ev.replyToken,dutyReminderUrls(),'🧪 值班提醒範例（測試，不影響正式推播）');else await lineReplyImage(ev.replyToken,intakeImgUrl('pk-morning'),'🧪 晨報範例（測試，不影響正式推播）');continue}if(_cmd==='換班紀錄'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReply(ev.replyToken,dutySwapLineText(_sender));continue}const _swapM=_cmd.match(/(換班\s+.+)$/);if(_swapM&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReply(ev.replyToken,handleDutySwap(_sender,_swapM[1],'群組'));continue}if(/^(誰未達標|未達標名單)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(_sender&&['秘書','主管'].includes(_sender.role)){const _un=intakeStats().people.filter(x=>!x.met).length;await lineReplyImages(ev.replyToken,intakeUnmetUrls(),_un?'📥 未達標 '+_un+' 人，分店名單如圖':'🎉 全員達標！')}else if(_sender&&_sender.role==='業務'){const _me=String(_sender.name||'').replace(/溫/g,'温');const _p=intakeStats().people.find(x=>x.name===_me);const _cnt=_p?_p.count:0;await lineReplyImage(ev.replyToken,intakeImgUrl(_me),'📥 你目前 '+_cnt.toFixed(2)+'/2 件'+(_cnt>=2?'，已達標 ✅':'，還差 '+(2-_cnt).toFixed(2)+' 件'))}else await lineReply(ev.replyToken,'📥 未達標名單是內部查詢，你的 LINE 還沒綁定身分。\n請先私訊官方帳號打「綁定」，再請管理員在後台設定秘書／主管／業務身分，設定好就能查。');continue}if(/^(本月值班表|本月值班|值班表|今日值班|今天值班)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(/^(本月值班表|本月值班|值班表)$/.test(_cmd))await lineReplyImages(ev.replyToken,dutyMonthUrls(),'');else await lineReplyImages(ev.replyToken,dutyReminderUrls(),'');continue}if(_cmd==='測試生日圖'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('birthday-test'),'🎂 生日慶祝圖範例（測試，不影響正式推播）');continue}}
+if(type!=='user'){const _mentees=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];let _cmd=rawText;for(const _m of _mentees.filter(m=>m.isSelf&&Number.isInteger(m.index)&&Number.isInteger(m.length)).sort((a,b)=>b.index-a.index))_cmd=_cmd.slice(0,_m.index)+' '+_cmd.slice(_m.index+_m.length);_cmd=_cmd.trim();if(!_mentees.length){const _tail=_cmd.match(/(誰未達標|未達標名單|本月值班表|本月值班|值班表|今日值班|今天值班|換班紀錄|測試生日圖|測試公告|測試歡迎圖|確認排班|重新排班|測試排班預覽)$/);const _anTail=_cmd.match(/((?:公告|歡迎)[\s:：][\s\S]*)$/);if(/^@/.test(_cmd)&&_tail)_cmd=_tail[1];else if(/^@/.test(_cmd)&&_anTail)_cmd=_anTail[1].trim();else _cmd=_cmd.replace(/^@\S+\s*/,'').trim()}const _sender=db.lineContacts.find(c=>c.id===(src.userId||id));if(/^(測試值班提醒|測試晨報)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(_cmd==='測試值班提醒')await lineReplyImages(ev.replyToken,dutyReminderUrls(),'🧪 值班提醒範例（測試，不影響正式推播）');else await lineReplyImage(ev.replyToken,intakeImgUrl('pk-morning'),'🧪 晨報範例（測試，不影響正式推播）');continue}if(_cmd==='測試公告'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('announce-test'),'📣 公告圖範例（測試）\n正式用法：秘書／主管打「公告 內容」');continue}if(/^公告([\s:：]|$)/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleAnnouncement(_sender,_cmd,ev.replyToken,'群組');continue}if(_cmd==='測試歡迎圖'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('welcome-test'),'🎉 新人歡迎圖範例（測試）\n正式用法：秘書／主管打「歡迎 姓名 店別」');continue}if(/^歡迎([\s:：]|$)/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleWelcome(_sender,_cmd,ev.replyToken,'群組');continue}if(/^(確認排班|重新排班|測試排班預覽)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleDutyAutoCmd(_sender,_cmd,ev.replyToken,'群組');continue}if(_cmd==='換班紀錄'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReply(ev.replyToken,dutySwapLineText(_sender));continue}const _swapM=_cmd.match(/(換班\s+.+)$/);if(_swapM&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReply(ev.replyToken,handleDutySwap(_sender,_swapM[1],'群組'));continue}if(/^(誰未達標|未達標名單)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(_sender&&['秘書','主管'].includes(_sender.role)){const _un=intakeStats().people.filter(x=>!x.met).length;await lineReplyImages(ev.replyToken,intakeUnmetUrls(),_un?'📥 未達標 '+_un+' 人，分店名單如圖':'🎉 全員達標！')}else if(_sender&&_sender.role==='業務'){const _me=String(_sender.name||'').replace(/溫/g,'温');const _p=intakeStats().people.find(x=>x.name===_me);const _cnt=_p?_p.count:0;await lineReplyImage(ev.replyToken,intakeImgUrl(_me),'📥 你目前 '+_cnt.toFixed(2)+'/2 件'+(_cnt>=2?'，已達標 ✅':'，還差 '+(2-_cnt).toFixed(2)+' 件'))}else await lineReply(ev.replyToken,'📥 未達標名單是內部查詢，你的 LINE 還沒綁定身分。\n請先私訊官方帳號打「綁定」，再請管理員在後台設定秘書／主管／業務身分，設定好就能查。');continue}if(/^(本月值班表|本月值班|值班表|今日值班|今天值班)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(/^(本月值班表|本月值班|值班表)$/.test(_cmd))await lineReplyImages(ev.replyToken,dutyMonthUrls(),'');else await lineReplyImages(ev.replyToken,dutyReminderUrls(),'');continue}if(_cmd==='測試生日圖'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('birthday-test'),'🎂 生日慶祝圖範例（測試，不影響正式推播）');continue}}
 if(type!=='user'){const _mn=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];if(!_mn.some(m=>m.isSelf))continue;}
 let text=rawText.replace(/^@\S+\s*/,'').trim();
 const _isCopyTrig=/(檢查文案|文案檢查|這樣寫可以嗎|有沒有觸法|會不會觸法|觸法嗎|檢查.*廣告|廣告.*檢查)/.test(text);
@@ -860,9 +1012,14 @@ const sender=db.lineContacts.find(c=>c.id===(src.userId||id))||db.lineContacts.f
 const isInternal=sender&&['秘書','主管','業務'].includes(sender.role);
 if(/^(誰未達標|未達標名單)$/.test(text.trim())){if(!isInternal){await lineReply(ev.replyToken,'📥 未達標名單是內部查詢，你的 LINE 還沒綁定身分。\n請先私訊官方帳號打「綁定」，再請管理員在後台設定秘書／主管／業務身分，設定好就能查。')}else if(sender.role==='業務'){const _me=String(sender.name||'').replace(/溫/g,'温');const _st=intakeStats();const _p=_st.people.find(x=>x.name===_me);const _cnt=_p?_p.count:0;await lineReplyImage(ev.replyToken,intakeImgUrl(_me),'📥 你目前 '+_cnt.toFixed(2)+'/2 件'+(_cnt>=2?'，已達標 ✅':'，還差 '+(2-_cnt).toFixed(2)+' 件'))}else{const _un=intakeStats().people.filter(x=>!x.met).length;await lineReplyImages(ev.replyToken,intakeUnmetUrls(),_un?'📥 未達標 '+_un+' 人，分店名單如圖':'🎉 全員達標！')}continue;}
 if(/^進案統計$/.test(text.trim())){if(!isInternal){await lineReply(ev.replyToken,'進案統計是內部查詢，只有秘書、主管、業務可以使用。')}else await lineReply(ev.replyToken,intakeLineText(sender));continue;}
+if(/^(確認排班|重新排班|測試排班預覽)$/.test(rawText.trim())){await handleDutyAutoCmd(sender,rawText.trim(),ev.replyToken,'私訊');continue;}
 if(/^(本月值班表|本月值班|值班表|今日值班|今天值班)$/.test(text.trim())){if(/^(本月值班表|本月值班|值班表)$/.test(text.trim()))await lineReplyImages(ev.replyToken,dutyMonthUrls(),'');else await lineReplyImages(ev.replyToken,dutyReminderUrls(),'');continue;}
 if(/^(測試值班提醒|測試晨報)$/.test(text.trim())){if(text.trim()==='測試值班提醒')await lineReplyImages(ev.replyToken,dutyReminderUrls(),'🧪 值班提醒範例（測試，不影響正式推播）');else await lineReplyImage(ev.replyToken,intakeImgUrl('pk-morning'),'🧪 晨報範例（測試，不影響正式推播）');continue;}
 if(text.trim()==='測試生日圖'){await lineReplyImage(ev.replyToken,intakeImgUrl('birthday-test'),'🎂 生日慶祝圖範例（測試，不影響正式推播）');continue;}
+if(rawText.trim()==='測試公告'){await lineReplyImage(ev.replyToken,intakeImgUrl('announce-test'),'📣 公告圖範例（測試）\n正式用法：秘書／主管打「公告 內容」');continue;}
+if(/^公告([\s:：]|$)/.test(rawText.trim())){await handleAnnouncement(sender,rawText.trim(),ev.replyToken,'私訊');continue;}
+if(rawText.trim()==='測試歡迎圖'){await lineReplyImage(ev.replyToken,intakeImgUrl('welcome-test'),'🎉 新人歡迎圖範例（測試）\n正式用法：秘書／主管打「歡迎 姓名 店別」');continue;}
+if(/^歡迎([\s:：]|$)/.test(rawText.trim())){await handleWelcome(sender,rawText.trim(),ev.replyToken,'私訊');continue;}
 if(text.trim()==='換班紀錄'){await lineReply(ev.replyToken,dutySwapLineText(sender));continue;}if(/^換班/.test(text.trim())){await lineReply(ev.replyToken,handleDutySwap(sender,text.trim(),'私訊'));continue;}
 if(!isInternal&&(/09\d{8}/.test(text)||/我叫|姓名[:：]/.test(text)))upsertGuestNeed(id,sender,text,(db.guestCtx||{})[id]);
 // 地號建號回填（業務限定）：「地址 地號777-16 建號1373」存 DB，下次同地址直接回
@@ -1812,7 +1969,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const _storeSite=u.query.store||'';const props=db.properties.filter(prop=>(!_storeSite||propStore(prop)===_storeSite)&&(auth(req).role==='admin'||!['已成交','委託結束','屋主不賣'].includes(prop.status))).map(prop=>({...prop,store:propStore(prop),type:propType(prop),url:urlOf(prop),taipeiSpecial:isTaipeiSpecial(prop),presaleMaster:isPresaleMaster(prop),ownerName:auth(req).role==='admin'?(prop.ownerName||''):'' ,ownerPhone:auth(req).role==='admin'?(prop.ownerPhone||''):'' ,commissionStart:auth(req).role==='admin'?(prop.commissionStart||''):'' ,commissionEnd:auth(req).role==='admin'?(prop.commissionEnd||''):'' ,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,weekCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
 return send(res,200,{properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||'',morningDutyPush:db.settings.morningDutyPush!==false,intakeMorningPush:db.settings.intakeMorningPush!==false,birthdayPush:db.settings.birthdayPush!==false},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,guestChats:(db.guestChats||[]).slice(0,100),birthdays:(auth(req).role==='admin'?(db.birthdays||{}):{}),birthdayPeople:(auth(req).role==='admin'?birthdayPeopleList():[]),dutySwaps:dutySwapsFor(dutySwapScope(req)),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[]),trash:(auth(req).role==='admin'?(db.trash||[]).map(t=>({code:t.prop.code,address:t.prop.address,deletedAt:t.deletedAt})):[]),orphanKeys:(auth(req).role==='admin'?(db.orphanKeys||[]):[]),duplicates:(auth(req).role==='admin'?(()=>{const m={};db.properties.forEach(x=>{const k=(x.address||'').replace(/\s/g,'').replace(/台/g,'臺');if(k)(m[k]=m[k]||[]).push(x.code)});return Object.entries(m).filter(([k,v])=>v.length>1).map(([address,codes])=>({address,codes}))})():[])});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||'',morningDutyPush:db.settings.morningDutyPush!==false,intakeMorningPush:db.settings.intakeMorningPush!==false,birthdayPush:db.settings.birthdayPush!==false,borrowGroupPush:db.settings.borrowGroupPush!==false},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,guestChats:(db.guestChats||[]).slice(0,100),birthdays:(auth(req).role==='admin'?(db.birthdays||{}):{}),birthdayPeople:(auth(req).role==='admin'?birthdayPeopleList():[]),dutySwaps:dutySwapsFor(dutySwapScope(req)),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[]),trash:(auth(req).role==='admin'?(db.trash||[]).map(t=>({code:t.prop.code,address:t.prop.address,deletedAt:t.deletedAt})):[]),orphanKeys:(auth(req).role==='admin'?(db.orphanKeys||[]):[]),duplicates:(auth(req).role==='admin'?(()=>{const m={};db.properties.forEach(x=>{const k=(x.address||'').replace(/\s/g,'').replace(/台/g,'臺');if(k)(m[k]=m[k]||[]).push(x.code)});return Object.entries(m).filter(([k,v])=>v.length>1).map(([address,codes])=>({address,codes}))})():[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=(auth(req)||{}).name||b.confirmedBy||'';audit(req,'確認歸還',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙'));save();
@@ -1979,7 +2136,7 @@ if(b.lineSecret!==undefined&&b.lineSecret!=='')db.settings.lineSecret=b.lineSecr
 if(b.secretaryId!==undefined)db.settings.secretaryId=b.secretaryId;
 if(b.overdueHours)db.settings.overdueHours=Number(b.overdueHours);
 if(b.geminiKey!==undefined&&b.geminiKey!=='')db.settings.geminiKey=b.geminiKey;
-for(const _k of ['morningDutyPush','intakeMorningPush','birthdayPush'])if(b[_k]!==undefined)db.settings[_k]=!!b[_k];
+for(const _k of ['morningDutyPush','intakeMorningPush','birthdayPush','borrowGroupPush'])if(b[_k]!==undefined)db.settings[_k]=!!b[_k];
 save();return send(res,200,{ok:true});}
 if(p==='/api/line-auto-match'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
 let matched=0;(db.lineContacts||[]).forEach(c=>{if(autoMatchContact(c))matched++});save();
@@ -2064,9 +2221,7 @@ const names=line.split(/\s+/).slice(2).filter(Boolean);const cs=names.map(nm=>{c
 db.duty[store]=db.duty[store]||{};db.duty[store][ds]=cs;n++}
 audit(req,'貼上值班表',n+' 天');save();return send(res,200,{ok:true,n,miss:miss.slice(0,10)});}
 if(p==='/api/duty-auto-month'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
-const DUTY_ROSTER={'吉安和平':['盧姿妙','古家銘','葉蕙菱','戴淑萍','王靜雪','黎杭菊','黃進財','周靖富','洪慈君','邱慧玲','林煥鈞','羅毅展','彭曉君','温珞廷','錢宜邦','陳詩羽','林瑋倢','馮郁涵','陳姸妤','黃玥靜','賴柏元','陳姸邑','楊居龍','彭穎蓁','鍾元迪','余立夫','林億盈','高銘謙'],'重劃和平':['彭康政','羅建櫻','周麗娟','李麗華','李建明','楊耀華','許琳','吳福隆','林宣瑤','郭逢英','游貴宏','張秀娟','彭康治','張美姝','鍾嘉祐','陳芊卉','韓叢任','彭勝銀','賴偉鴻','楊士寬','游立銘','林佳樺','游繪民']};
-const DUTY_EXCLUDE={'吉安和平':['古家銘','唐嘉萍'],'重劃和平':['羅建櫻','林佳樺','唐嘉萍']};
-const poolOf=store=>DUTY_ROSTER[store].filter(n=>!DUTY_EXCLUDE[store].includes(n));
+const DUTY_ROSTER=DUTY_AUTO_ROSTER;const DUTY_EXCLUDE=DUTY_AUTO_EXCLUDE;const poolOf=store=>DUTY_ROSTER[store].filter(n=>!DUTY_EXCLUDE[store].includes(n));
 const nowT=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
 const month=String(b.month||(nowT.getFullYear()+'-'+String(nowT.getMonth()+1).padStart(2,'0')));
 const mm=month.match(/^(\d{4})-(\d{2})$/);if(!mm||+mm[2]<1||+mm[2]>12)return send(res,400,{error:'月份格式錯誤（YYYY-MM）'});
@@ -2074,17 +2229,7 @@ const y=+mm[1],mo=+mm[2]-1,days=new Date(y,mo+1,0).getDate();
 const dsOf=d=>y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
 db.duty=db.duty||{};
 const existingDays={};for(const store of ['吉安和平','重劃和平']){existingDays[store]=0;for(let d=1;d<=days;d++)if(((db.duty[store]||{})[dsOf(d)]||[]).length)existingDays[store]++}
-const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function genPlan(store){const pool=poolOf(store),slots=days*2,baseN=Math.floor(slots/pool.length),extra=slots%pool.length;
-for(let attempt=0;attempt<200;attempt++){const remain={};pool.forEach(n=>remain[n]=baseN);shuffle(pool).slice(0,extra).forEach(n=>remain[n]++);
-const early={},late={};pool.forEach(n=>{early[n]=0;late[n]=0});const plan={};let prev=[],ok=true;const pairSeen=new Set();
-for(let d=1;d<=days&&ok;d++){const pick=[];for(let slot=0;slot<2;slot++){const cands=pool.filter(n=>remain[n]>0&&!pick.includes(n));
-if(!cands.length){ok=false;break}
-const scored=cands.map(n=>{let sc=remain[n]*10+Math.random()*6;if(prev.includes(n))sc-=100;sc-=(slot===0?early[n]:late[n])*3;if(slot===1&&pairSeen.has([pick[0],n].sort().join('|')))sc-=15;return[n,sc]}).sort((a,b2)=>b2[1]-a[1]);
-const chosen=scored[0][0];pick.push(chosen);remain[chosen]--;if(slot===0)early[chosen]++;else late[chosen]++}
-if(ok){plan[dsOf(d)]=pick;pairSeen.add([...pick].sort().join('|'));prev=pick}}
-if(ok&&Object.values(remain).every(v=>v===0))return plan}
-return null}
+const genPlan=store=>genDutyAutoPlan(store,month);
 if(b.mode!=='apply'){const plan={},counts={};for(const store of ['吉安和平','重劃和平']){plan[store]=genPlan(store);if(!plan[store])return send(res,500,{error:store+'排班產生失敗，請再試一次'});counts[store]={};poolOf(store).forEach(n=>counts[store][n]=0);Object.values(plan[store]).flat().forEach(n=>counts[store][n]++)}
 return send(res,200,{ok:true,preview:true,month,days,existingDays,plan,counts,excluded:DUTY_EXCLUDE,poolSizes:{'吉安和平':poolOf('吉安和平').length,'重劃和平':poolOf('重劃和平').length}})}
 const plan=b.plan||{};
