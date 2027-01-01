@@ -1910,10 +1910,36 @@ const store=line.includes('重劃')?'重劃和平':'吉安和平';
 const names=line.split(/\s+/).slice(2).filter(Boolean);const cs=names.map(nm=>{const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(nm));return c?c.id:'name:'+nm});
 db.duty[store]=db.duty[store]||{};db.duty[store][ds]=cs;n++}
 audit(req,'貼上值班表',n+' 天');save();return send(res,200,{ok:true,n,miss:miss.slice(0,10)});}
-if(p==='/api/duty-auto-month'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const roster={'吉安和平':['盧姿妙','古家銘','葉蕙菱','戴淑萍','王靜雪','黎杭菊','黃進財','周靖富','洪慈君','邱慧玲','林煥鈞','羅毅展','彭曉君','溫珞廷','錢宜邦','陳詩羽','林瑋倢','馮郁涵','陳姸妤','黃玥靜','賴柏元','陳姸邑','楊居龍','彭穎蓁','鍾元迪','余立夫','林億盈','高銘謙'],'重劃和平':['彭康政','羅建櫻','周麗娟','李麗華','李建明','楊耀華','許琳','吳福隆','林宣瑤','郭逢英','游貴宏','張秀娟','彭康治','張美姝','鍾嘉祐','陳芊卉','韓叢任','彭勝銀','賴偉鴻','楊士寬','游立銘','林佳樺','游繪民']};
-db.duty=db.duty||{};let n=0;const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));const y=now.getFullYear(),mo=now.getMonth();const days=new Date(y,mo+1,0).getDate();
-for(const store of ['吉安和平','重劃和平']){const list=roster[store];db.duty[store]=db.duty[store]||{};for(let d=1;d<=days;d++){const ds=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');const a=list[(d*2-2)%list.length],bb=list[(d*2-1)%list.length];const idOf=n=>{const c=(db.lineContacts||[]).find(x=>normName(x.name)===normName(n));return c?c.id:'name:'+n};db.duty[store][ds]=[idOf(a),idOf(bb)];n++}}
-audit(req,'一鍵自動排班',n+' 天');save();return send(res,200,{ok:true,n});}
+if(p==='/api/duty-auto-month'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
+const DUTY_ROSTER={'吉安和平':['盧姿妙','古家銘','葉蕙菱','戴淑萍','王靜雪','黎杭菊','黃進財','周靖富','洪慈君','邱慧玲','林煥鈞','羅毅展','彭曉君','温珞廷','錢宜邦','陳詩羽','林瑋倢','馮郁涵','陳姸妤','黃玥靜','賴柏元','陳姸邑','楊居龍','彭穎蓁','鍾元迪','余立夫','林億盈','高銘謙'],'重劃和平':['彭康政','羅建櫻','周麗娟','李麗華','李建明','楊耀華','許琳','吳福隆','林宣瑤','郭逢英','游貴宏','張秀娟','彭康治','張美姝','鍾嘉祐','陳芊卉','韓叢任','彭勝銀','賴偉鴻','楊士寬','游立銘','林佳樺','游繪民']};
+const DUTY_EXCLUDE={'吉安和平':['古家銘','唐嘉萍'],'重劃和平':['羅建櫻','林佳樺','唐嘉萍']};
+const poolOf=store=>DUTY_ROSTER[store].filter(n=>!DUTY_EXCLUDE[store].includes(n));
+const nowT=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
+const month=String(b.month||(nowT.getFullYear()+'-'+String(nowT.getMonth()+1).padStart(2,'0')));
+const mm=month.match(/^(\d{4})-(\d{2})$/);if(!mm||+mm[2]<1||+mm[2]>12)return send(res,400,{error:'月份格式錯誤（YYYY-MM）'});
+const y=+mm[1],mo=+mm[2]-1,days=new Date(y,mo+1,0).getDate();
+const dsOf=d=>y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+db.duty=db.duty||{};
+const existingDays={};for(const store of ['吉安和平','重劃和平']){existingDays[store]=0;for(let d=1;d<=days;d++)if(((db.duty[store]||{})[dsOf(d)]||[]).length)existingDays[store]++}
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function genPlan(store){const pool=poolOf(store),slots=days*2,baseN=Math.floor(slots/pool.length),extra=slots%pool.length;
+for(let attempt=0;attempt<200;attempt++){const remain={};pool.forEach(n=>remain[n]=baseN);shuffle(pool).slice(0,extra).forEach(n=>remain[n]++);
+const early={},late={};pool.forEach(n=>{early[n]=0;late[n]=0});const plan={};let prev=[],ok=true;const pairSeen=new Set();
+for(let d=1;d<=days&&ok;d++){const pick=[];for(let slot=0;slot<2;slot++){const cands=pool.filter(n=>remain[n]>0&&!pick.includes(n));
+if(!cands.length){ok=false;break}
+const scored=cands.map(n=>{let sc=remain[n]*10+Math.random()*6;if(prev.includes(n))sc-=100;sc-=(slot===0?early[n]:late[n])*3;if(slot===1&&pairSeen.has([pick[0],n].sort().join('|')))sc-=15;return[n,sc]}).sort((a,b2)=>b2[1]-a[1]);
+const chosen=scored[0][0];pick.push(chosen);remain[chosen]--;if(slot===0)early[chosen]++;else late[chosen]++}
+if(ok){plan[dsOf(d)]=pick;pairSeen.add([...pick].sort().join('|'));prev=pick}}
+if(ok&&Object.values(remain).every(v=>v===0))return plan}
+return null}
+if(b.mode!=='apply'){const plan={},counts={};for(const store of ['吉安和平','重劃和平']){plan[store]=genPlan(store);if(!plan[store])return send(res,500,{error:store+'排班產生失敗，請再試一次'});counts[store]={};poolOf(store).forEach(n=>counts[store][n]=0);Object.values(plan[store]).flat().forEach(n=>counts[store][n]++)}
+return send(res,200,{ok:true,preview:true,month,days,existingDays,plan,counts,excluded:DUTY_EXCLUDE,poolSizes:{'吉安和平':poolOf('吉安和平').length,'重劃和平':poolOf('重劃和平').length}})}
+const plan=b.plan||{};
+for(const store of ['吉安和平','重劃和平']){const pool=poolOf(store);for(let d=1;d<=days;d++){const v=(plan[store]||{})[dsOf(d)];if(!Array.isArray(v)||v.length!==2||v[0]===v[1]||v.some(n=>!pool.includes(n)))return send(res,400,{error:'預覽班表不完整或含不排班人員，請重新產生預覽'})}}
+const existTotal=existingDays['吉安和平']+existingDays['重劃和平'];
+if(existTotal>0&&!b.overwrite)return send(res,409,{error:month+' 已有班表（吉安和平 '+existingDays['吉安和平']+' 天、重劃和平 '+existingDays['重劃和平']+' 天），確認覆蓋才會儲存',existingDays});
+let n=0;for(const store of ['吉安和平','重劃和平']){db.duty[store]=db.duty[store]||{};for(let d=1;d<=days;d++){const idOf=nm=>{const c=(db.lineContacts||[]).find(x=>normName(x.name)===normName(nm));return c?c.id:'name:'+nm};db.duty[store][dsOf(d)]=plan[store][dsOf(d)].map(idOf);n++}}
+audit(req,'自動排班',month+' '+n+' 天'+(existTotal?'（覆蓋原有 '+existTotal+' 天）':''));save();return send(res,200,{ok:true,month,n,overwrote:existTotal});}
 if(p==='/api/duty-auto'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const ids=(b.ids||[]).filter(Boolean);if(!ids.length)return send(res,400,{error:'請先勾選值班業務'});
 db.duty=db.duty||{};db.duty[b.store]=db.duty[b.store]||{};for(let i=0;i<30;i++){const d=new Date(Date.now()+i*86400e3).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});db.duty[b.store][d]=ids[i%ids.length]}save();return send(res,200,{ok:true})}
