@@ -340,7 +340,7 @@ function showTab(t,elOverride){
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
     <p>借出、確認歸還、逾時、委託到期只通知該物件承辦人，不通知秘書（主管借出不通知；承辦未綁 LINE 時改通知主管；申請歸還不通知，由店內人員在後台確認）。</p></div>
     </div></div><div class="subpage" data-sub="birthday" style="display:none"><div class="card"><h3>🎂 生日管理</h3>
-    <p style="font-weight:800">只存月/日、不存年份。每天 08:25 有壽星自動發慶祝圖到群組；群組打「本月生日」看本月壽星圖。</p>
+    <p style="font-weight:800">只存月/日、不存年份。每天 08:25 有壽星自動發慶祝圖到群組。</p>
     <label>批次貼上（一行一人：姓名 生日）</label>
     <textarea id="birthdayPaste" rows="7" placeholder="王小明 3/5&#10;李小華 12月25日&#10;陳小美 1990-07-08"></textarea>
     <button onclick="birthdayImport()" style="width:100%;font-size:20px">⚡ 批次匯入生日</button>
