@@ -920,29 +920,38 @@ async function saveIntakeEdit(code){try{await post('/api/intake-edit',{code,deve
 async function loadFood(){const el=document.getElementById('tab-food');if(!el)return;el.innerHTML='<div class="card"><p>載入點餐中…</p></div>';
 try{const d=await api('/api/food-orders');window._foodOrders=d.orders||[];renderFood()}
 catch(e){el.innerHTML='<div class="card"><p style="font-weight:900;color:#c00">'+esc(e.message)+'</p></div>'}}
-function foodOrderCard(o){const rows=o.itemTotals.filter(x=>x.qty>0).map(x=>'<div style="display:flex;justify-content:space-between;font-size:20px;font-weight:900;padding:8px 2px;border-bottom:2px dashed #e2e8f0"><span>'+esc(x.name)+'</span><span style="color:#2563eb">x'+x.qty+'</span><span style="color:#be185d">$'+x.amount+'</span></div>').join('');
-const people=(o.entries||[]).map(e=>'<div style="border:1px solid #dbe4f0;border-radius:12px;padding:10px 12px;margin:8px 0;background:#f8fbff;font-size:18px"><b>'+esc(e.name)+'</b>'+(e.store?'（'+esc(e.store)+'）':'')+'：'+e.lines.map(l=>esc(l.name)+' x'+l.qty).join('、')+'　<b style="color:#be185d">$'+e.total+'</b>'+(e.note?'<br>📝 '+esc(e.note):'')+'</div>').join('');
-return '<div class="card"><h3 style="font-size:26px;margin:0 0 6px">🍱 '+esc(o.shop)+' <span class="badge '+(o.status==='closed'?'over':'ok')+'">'+(o.status==='closed'?'已結單':'點餐中')+'</span></h3>'
-+'<p style="font-weight:800;margin:4px 0">'+(o.deadline?'⏰ 截止：'+esc(o.deadline)+'　':'')+'已點 '+o.peopleCount+' 人・'+o.totalQty+' 份・總計 <b style="color:#be185d;font-size:22px">$'+o.grandTotal+'</b></p>'
+function foodOrderCard(o){const isDrink=o.kind==='drink';const isSet=o.kind==='set';const statRows=(isDrink||isSet)?(o.groupTotals||[]):o.itemTotals.filter(x=>x.qty>0);const rows=statRows.map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;font-size:20px;font-weight:900;padding:8px 2px;border-bottom:2px dashed #e2e8f0"><span style="flex:1">'+esc(x.label||x.name)+'</span><span style="color:#2563eb">x'+x.qty+'</span><span style="color:#be185d">$'+x.amount+'</span></div>').join('');
+const people=(o.entries||[]).map(e=>'<div style="border:1px solid #dbe4f0;border-radius:12px;padding:10px 12px;margin:8px 0;background:#f8fbff;font-size:18px"><b>'+esc(e.name)+'</b>'+(e.store?'（'+esc(e.store)+'）':'')+'：'+e.lines.map(l=>esc(l.label||l.name)+(l.qty>1?' x'+l.qty:'')).join('、')+'　<b style="color:#be185d">$'+e.total+'</b>'+(e.note?'<br>📝 '+esc(e.note):'')+'</div>').join('');
+return '<div class="card"><h3 style="font-size:26px;margin:0 0 6px">'+(isDrink?'🧋':isSet?'🥩':'🍱')+' '+esc(o.shop)+' <span class="badge ok">'+(isDrink?'飲料':isSet?'牛排套餐':'便當')+'・'+o.items.length+'項'+(o.sections&&o.sections.length?'・'+o.sections.join('/'):'')+'</span> '+'<span class="badge '+(o.status==='closed'?'over':'ok')+'">'+(o.status==='closed'?'已結單':'點餐中')+'</span></h3>'
++'<p style="font-weight:800;margin:4px 0">'+(o.deadline?'⏰ 截止：'+esc(o.deadline)+'　':'')+'已點 '+o.peopleCount+' 人・'+o.totalQty+' '+(isDrink?'杯':'份')+'・總計 <b style="color:#be185d;font-size:22px">$'+o.grandTotal+'</b></p>'
 +(o.status==='open'?'<label>點餐連結（複製貼到 LINE 群組）</label><input readonly value="'+esc(o.url)+'" onclick="this.select()" style="font-size:17px"><div style="display:flex;gap:8px;margin-top:8px"><button style="flex:1;font-size:20px" onclick="copyFoodLink(\''+o.id+'\')">📋 複製連結</button><button class="ghost" style="flex:1;font-size:20px" onclick="loadFood()">🔄 重新整理統計</button><button class="danger" style="flex:1;font-size:20px" onclick="closeFood(\''+o.id+'\')">🔒 結單</button></div>':'')
-+'<h4 style="font-size:20px;margin:14px 0 4px">品項統計</h4>'+(rows||'<p>還沒有人點餐。</p>')
++'<h4 style="font-size:20px;margin:14px 0 4px">'+(isDrink?'品項＋甜度冰塊加料統計（同口味合併）':isSet?'套餐分段統計（沙拉/前菜/主菜/飲料甜冰/甜點）':'品項統計')+'</h4>'+(rows||'<p>還沒有人點餐。</p>')
 +'<h4 style="font-size:20px;margin:14px 0 4px">誰點什麼</h4>'+(people||'<p>尚無。</p>')+'</div>'}
 function renderFood(){const el=document.getElementById('tab-food');if(!el)return;const orders=window._foodOrders||[];
 el.innerHTML='<div class="card"><h3 style="font-size:26px;margin:0 0 8px">🍱 團隊點餐開單</h3>'
-+'<p style="font-weight:800">秘書填店名＋菜單，產生連結貼到 LINE 群組，大家點連結選餐送出，群組不用打字洗版。打「點餐統計」回統計圖，「點餐結單」關閉。</p>'
++'<p style="font-weight:800">秘書把整份菜單貼上來，系統自動分析：牛排套餐自動分沙拉／前菜／湯品／主菜／飲料／甜點（每段選一項、飲料選甜冰），飲料店自動甜度冰塊加料（60項可搜尋），一般便當照數量選。先按「自動分析菜單」看分段對不對，再開單產生連結貼 LINE 群組。打「點餐統計」回統計圖，「點餐結單」關閉。</p>'
++'<label>類型（不確定就選自動分析）</label><select id="foodKind" onchange="foodKindChange()" style="font-size:22px"><option value="auto">🤖 自動分析菜單（推薦）</option><option value="set">🥩 牛排套餐（沙拉/前菜/主菜/飲料/甜點）</option><option value="drink">🧋 飲料店（甜度／冰塊／加料）</option><option value="food">🍱 便當／一般餐點</option></select>'
 +'<label>店名</label><input id="foodShop" placeholder="例：阿婆便當" style="font-size:22px">'
 +'<label>截止時間（可不填）</label><input id="foodDeadline" placeholder="例：今天 11:30" style="font-size:22px">'
-+'<label>菜單（一行一項：品名 價格）</label><textarea id="foodMenu" rows="7" placeholder="雞腿飯 120&#10;排骨飯 110&#10;珍珠奶茶 60" style="font-size:22px"></textarea>'
++'<label>菜單（整份貼上即可，系統自動分段；一行一項：品名 價格）</label><textarea id="foodMenu" rows="11" placeholder="【沙拉】&#10;凱薩沙拉 0&#10;【主菜】&#10;菲力牛排 680&#10;【飲料】&#10;紅茶 0&#10;【甜點】&#10;起司蛋糕 0" style="font-size:22px"></textarea>'
++'<button class="ghost" style="width:100%;font-size:22px;margin-top:8px" onclick="analyzeFoodMenu()">🤖 自動分析菜單（先看分段）</button><div id="foodAnalyze"></div>'
++'<div id="foodTopBox"><label>加料（一行一項：名稱 價格，可改）</label><textarea id="foodToppings" rows="4" style="font-size:22px">珍珠 10&#10;椰果 10&#10;布丁 15&#10;仙草 10&#10;蘆薈 15&#10;粉粿 10&#10;奶蓋 20&#10;燕麥 15</textarea></div>'
 +'<button style="width:100%;font-size:24px;margin-top:10px" onclick="createFood()">🍱 開單產生連結</button><div id="foodMsg"></div></div>'
 +(orders.length?orders.map(foodOrderCard).join(''):'<div class="card"><p>尚無點餐單，先在上面開一張。</p></div>')}
+function foodKindChange(){const k=document.getElementById('foodKind').value;document.getElementById('foodTopBox').style.display=(k==='drink'||k==='auto')?'block':'none';document.getElementById('foodMenu').placeholder=k==='drink'?'珍珠奶茶 60\n四季春青茶 35\n冬瓜檸檬 50':k==='set'?'【沙拉】\n凱薩沙拉 0\n【前菜】\n蒜香麵包 0\n【主菜】\n菲力牛排 680\n【飲料】\n紅茶 0\n【甜點】\n起司蛋糕 0':'雞腿飯 120\n排骨飯 110'}
+async function analyzeFoodMenu(){const menuText=document.getElementById('foodMenu').value;const box=document.getElementById('foodAnalyze');
+if(!menuText.trim()){alert('先把菜單貼上來');return}
+try{const d=await post('/api/food-order/analyze',{menuText});const kindName=d.kind==='set'?'🥩 牛排套餐':d.kind==='drink'?'🧋 飲料店':'🍱 一般餐點';
+box.innerHTML='<div style="border:3px solid #16a34a;background:#f0fdf4;border-radius:16px;padding:14px;margin-top:10px;font-size:20px;font-weight:800">🤖 分析結果：<b>'+kindName+'</b>，共 '+d.items.length+' 項<br>'+esc(d.summary||'無分段')+(d.sawSweetIce?'<br>飲料甜度／冰塊：有':'')+(d.warnings&&d.warnings.length?'<br><span style="color:#b45309">⚠️ '+d.warnings.map(esc).join('；')+'</span>':'')+'<br><span style="color:#64748b">分段不對就改菜單標題（例【主菜】）再分析一次；沒問題直接按開單產生連結。</span></div>'}
+catch(e){alert(e.message)}}
 async function createFood(){const shop=document.getElementById('foodShop').value.trim();const menuText=document.getElementById('foodMenu').value;
 if(!shop){alert('請填店名');return}if(!menuText.trim()){alert('請填菜單，一行一項：雞腿飯 120');return}
-try{const d=await post('/api/food-order/create',{shop,deadline:document.getElementById('foodDeadline').value.trim(),menuText});
-await loadFood();const ok=await copyTextFallback('🍱 '+d.order.shop+' 點餐連結'+(d.order.deadline?'（截止 '+d.order.deadline+'）':'')+'\n'+d.order.url+'\n點進去選名字＋餐點送出就好，不用在群組打字。');
+try{const kind=document.getElementById('foodKind').value;const d=await post('/api/food-order/create',{shop,kind,toppingsText:document.getElementById('foodToppings').value,deadline:document.getElementById('foodDeadline').value.trim(),menuText});
+await loadFood();const ok=await copyTextFallback('🍱 '+d.order.shop+' 點餐連結'+(d.order.deadline?'（截止 '+d.order.deadline+'）':'')+'\n'+d.order.url+'\n點進去選名字送出就好（套餐每段選一項、飲料選甜冰），不用在群組打字。');
 alert(ok?'開單好了！連結已複製，貼到 LINE 群組就可以。':'開單好了！連結在下面卡片裡，複製貼到 LINE 群組。')}
 catch(e){alert(e.message)}}
 async function copyFoodLink(id){const o=(window._foodOrders||[]).find(x=>x.id===id);if(!o)return;
-const ok=await copyTextFallback('🍱 '+o.shop+' 點餐連結'+(o.deadline?'（截止 '+o.deadline+'）':'')+'\n'+o.url+'\n點進去選名字＋餐點送出就好，不用在群組打字。');
+const ok=await copyTextFallback('🍱 '+o.shop+' 點餐連結'+(o.deadline?'（截止 '+o.deadline+'）':'')+'\n'+o.url+'\n點進去選名字送出就好（套餐每段選一項、飲料選甜冰），不用在群組打字。');
 if(ok)alert('已複製，貼到 LINE 群組就可以。')}
 async function closeFood(id){if(!confirm('確定結單？結單後大家就不能再點了。'))return;
 try{await post('/api/food-order/close',{id});await loadFood();alert('已結單，群組打「點餐統計」可以看統計圖。')}catch(e){alert(e.message)}}
