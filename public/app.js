@@ -371,14 +371,12 @@ function showTab(t,elOverride){
     <label>新管理員 PIN（至少 6 碼，可不填）</label><input id="newAdminPin" type="password">
     <label>新店內人員 PIN（至少 6 碼，可不填）</label><input id="newStaffPin" type="password">
     <button onclick="changePin()">重設 PIN（重設後全部重新登入）</button>
-    <p>店內人員只能在店內網路登入；管理員手機任何地方都能操作。在店內按下面按鈕，把店內 IP 加入允許清單（兩家店各按一次）。</p>
     <h3>👥 個人帳號管理</h3>
     <div id="userList">載入帳號中…</div>
     <label>姓名</label><input id="u_name"><label>PIN（管理員至少 6 碼）</label><input id="u_pin" type="password">
     <label>身分</label><select id="u_role">${isSuper()?'<option value="superadmin">完整管理員</option>':''}<option value="admin">管理員</option><option value="staff">店內人員</option></select>
     <button onclick="saveUser()">儲存個人帳號</button>
     ${isSuper()?'<button class="ghost" onclick="downloadBackup()">⬇️ 下載完整備份</button>':''}
-    <button class="ghost" onclick="allowIp()">把目前 IP 加入店內允許清單</button>
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
     <button onclick="saveSettings(this)" style="width:100%;font-size:21px;padding:18px">💾 儲存設定</button><p id="saveSettingsMsg" style="font-weight:900;font-size:19px"></p>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> ${isSuper()?'<button class="danger" onclick="clearLine()">刪除 LINE 設定</button>':''}
@@ -836,7 +834,6 @@ async function downloadBackup(){const r=await fetch('/api/backup-download',{head
 
 async function createSuperPin(){try{await post('/api/super-pin',{pin:document.getElementById('newSuperPinOnce').value});superAdminSet=true;localStorage.setItem('superAdminSet','1');alert('👑 完整管理員 PIN 已建立。請登出後用新 PIN 登入，就能看到賀成交圖；目前這組 PIN 是管理員。');home(true)}catch(e){alert(e.message)}}
 async function changePin(){try{await post('/api/change-pin',{currentPin:curPin.value,newSuperPin:document.getElementById('newSuperPin')?document.getElementById('newSuperPin').value:'',newAdminPin:newAdminPin.value,newStaffPin:newStaffPin.value});alert('PIN 已重設，請用新 PIN 重新登入');localStorage.clear();location.reload()}catch(e){alert(e.message)}}
-async function allowIp(){try{const d=await post('/api/allow-ip',{});alert('已加入店內 IP：'+d.ip+'\n目前允許清單：'+d.allowedIps.join('、'))}catch(e){alert(e.message)}}
 
 async function batchExpired(action){const agent=document.getElementById('expAgentSel')?document.getElementById('expAgentSel').value:'';let to='';if(action==='transfer'){to=prompt('轉給哪位承辦？');if(!to)return}if(!confirm('確定批次處理'+(agent?'「'+agent+'」的':'全部')+'已過期物件？'))return;const d=await post('/api/batch-expired',{action,agent,to});alert('已處理 '+d.n+' 件');home(true)}
 async function transferAgent(){if(!confirm('把「'+trFrom.value+'」的物件全部轉給「'+(trTo.value||'秘書代管')+'」？'))return;const d=await post('/api/transfer-agent',{from:trFrom.value,to:trTo.value});alert('已轉移 '+d.n+' 件');home(true)}
