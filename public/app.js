@@ -15,7 +15,7 @@ function storeSwitchHtml(){const cur=window._storeSite||'';const btn=(v,label)=>
 const esc=s=>String(s??'').replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'',sharedPin=localStorage.getItem('sharedPin')==='1',superAdminSet=localStorage.getItem('superAdminSet')==='1';
 const isSuper=()=>role==='superadmin';const isAdmin=()=>role==='admin'||role==='superadmin';
-const roleLabel=r=>r==='superadmin'?'完整管理員':r==='admin'?'一般管理員':'店內人員';
+const roleLabel=r=>r==='superadmin'?'完整管理員':r==='admin'?'管理員':'店內人員';
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'發生錯誤');return d}
 const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
@@ -81,7 +81,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   const st=await api('/api/setup-status');
   if(st.needsSetup){app.innerHTML=`<div class="card"><h2>第一次設定</h2>
     <label>完整管理員 PIN（最高權限，含賀成交圖，至少 6 碼）</label><input id="sup" type="password">
-    <label>一般管理員 PIN（店長/秘書，看不到賀成交圖，至少 6 碼）</label><input id="ap" type="password">
+    <label>管理員 PIN（店長/秘書，看不到賀成交圖，至少 6 碼）</label><input id="ap" type="password">
     <label>店內人員 PIN</label><input id="sp" type="password">
     <button id="setupBtn">設定完成</button></div>`;
     document.getElementById('setupBtn').onclick=async()=>{try{await post('/api/setup',{superPin:sup.value,adminPin:ap.value,staffPin:sp.value});home()}catch(e){alert(e.message)}};return}
@@ -323,7 +323,7 @@ function showTab(t,elOverride){
 <button data-sub="birthday" onclick="goSub('birthday')">🎂 生日管理</button><button data-sub="audit" onclick="goSub('audit')">📜 處理紀錄</button></div>
 <div class="subpage" data-sub="push" style="display:none"><div class="card"><h3>LINE 通知設定</h3>
     <p>目前狀態：${s.settings.lineConnected?'已填入 Token':'尚未連結'}（目前身分：${roleLabel(role)}）</p>
-    ${isSuper()?'<label>Channel access token</label><input id="lineToken" type="password" placeholder="填入後儲存（不會顯示）"><label>Channel secret（驗證 webhook 用）</label><input id="lineSecret" type="password" placeholder="填入後儲存（不會顯示）">':'<p style="font-weight:800;color:#5b6b82">LINE 與 AI 金鑰只有完整管理員可修改。</p>'}
+    ${isSuper()?'<label>Channel access token</label><input id="lineToken" type="password" placeholder="填入後儲存（不會顯示）"><label>Channel secret（驗證 webhook 用）</label><input id="lineSecret" type="password" placeholder="填入後儲存（不會顯示）">':''}
     <p>Webhook URL（貼到 LINE Developers 的 Messaging API 設定並開啟 Use webhook）：<br><b>${location.origin}/line/webhook</b></p>
     <p>秘書與承辦人加官方帳號好友後，傳一句「綁定」，ID 就會出現在下面，不用自己找。</p>
     <h3>🌅 群組晨間推播（預設開）</h3>
@@ -342,17 +342,17 @@ function showTab(t,elOverride){
     ${isSuper()?`<label>OpenAI 金鑰（賀成交圖優先用，較便宜，填入後儲存不會顯示）</label><input id="openaiKey" type="password" placeholder="貼上 OpenAI API key（sk-...）">${s.settings.openaiSet?'<p style="font-weight:900;color:#0a7d33">✅ OpenAI 金鑰已儲存（不用重填）</p>':'<p style="font-weight:800;color:#c00">尚未儲存 OpenAI 金鑰</p>'}
     <label>Gemini AI 金鑰（LINE 智能回覆／成交圖備援，填入後儲存不會顯示）</label><input id="geminiKey" type="password" placeholder="貼上 Gemini API key">${s.settings.geminiSet?'<p style="font-weight:900;color:#0a7d33">✅ Gemini 金鑰已儲存（不用重填）</p>':''}`:''}
     <h3>🔐 安全設定（目前身分：${roleLabel(role)}）</h3>
-    ${!superAdminSet&&!isSuper()?'<div style="background:#fff3e0;border:2px solid #f0b429;border-radius:12px;padding:14px;margin:10px 0"><p style="font-weight:900;font-size:19px;margin:0 0 8px">👑 尚未建立完整管理員</p><p style="font-weight:800;margin:0 0 8px">請設定一組新的完整管理員 PIN（至少 6 碼、不可與目前 PIN 相同）。建立後登出，用新 PIN 登入就是完整管理員（含賀成交圖）；目前這組 PIN 之後是一般管理員，看不到賀成交圖。</p><label>完整管理員 PIN</label><input id="newSuperPinOnce" type="password"><button onclick="createSuperPin()" style="width:100%;font-size:20px">👑 建立完整管理員 PIN</button></div>':''}
-    <label>目前${isSuper()?'完整管理員':'一般管理員'} PIN</label><input id="curPin" type="password">
+    ${!superAdminSet&&!isSuper()?'<div style="background:#fff3e0;border:2px solid #f0b429;border-radius:12px;padding:14px;margin:10px 0"><p style="font-weight:900;font-size:19px;margin:0 0 8px">👑 尚未建立完整管理員</p><p style="font-weight:800;margin:0 0 8px">請設定一組新的完整管理員 PIN（至少 6 碼、不可與目前 PIN 相同）。建立後登出，用新 PIN 登入就是完整管理員（含賀成交圖）；目前這組 PIN 之後是管理員，看不到賀成交圖。</p><label>完整管理員 PIN</label><input id="newSuperPinOnce" type="password"><button onclick="createSuperPin()" style="width:100%;font-size:20px">👑 建立完整管理員 PIN</button></div>':''}
+    <label>目前${isSuper()?'完整管理員':'管理員'} PIN</label><input id="curPin" type="password">
     ${isSuper()?'<label>新完整管理員 PIN（至少 6 碼，可不填）</label><input id="newSuperPin" type="password">':''}
-    <label>新一般管理員 PIN（至少 6 碼，可不填）</label><input id="newAdminPin" type="password">
+    <label>新管理員 PIN（至少 6 碼，可不填）</label><input id="newAdminPin" type="password">
     <label>新店內人員 PIN（至少 6 碼，可不填）</label><input id="newStaffPin" type="password">
     <button onclick="changePin()">重設 PIN（重設後全部重新登入）</button>
     <p>店內人員只能在店內網路登入；管理員手機任何地方都能操作。在店內按下面按鈕，把店內 IP 加入允許清單（兩家店各按一次）。</p>
     <h3>👥 個人帳號管理</h3>
     <div id="userList">載入帳號中…</div>
     <label>姓名</label><input id="u_name"><label>PIN（管理員至少 6 碼）</label><input id="u_pin" type="password">
-    <label>身分</label><select id="u_role">${isSuper()?'<option value="superadmin">完整管理員</option>':''}<option value="admin">一般管理員</option><option value="staff">店內人員</option></select>
+    <label>身分</label><select id="u_role">${isSuper()?'<option value="superadmin">完整管理員</option>':''}<option value="admin">管理員</option><option value="staff">店內人員</option></select>
     <button onclick="saveUser()">儲存個人帳號</button>
     ${isSuper()?'<button class="ghost" onclick="downloadBackup()">⬇️ 下載完整備份</button>':''}
     <button class="ghost" onclick="allowIp()">把目前 IP 加入店內允許清單</button>
@@ -716,7 +716,7 @@ try{await post('/api/line-clear',{});await refreshTab('settings')}catch(e){alert
 async function setContactRole(id,role){try{await post('/api/line-contact-role',{id,role})}catch(e){alert(e.message)}}
 async function setContactStore(id,store){try{await post('/api/line-contact-role',{id,store})}catch(e){alert(e.message)}}
 async function loadUsers(){try{const d=await api('/api/users');const el=document.getElementById('userList');if(!el)return;
-el.innerHTML=d.users.length?d.users.map(u=>`<p><b>${esc(u.name)}</b>（${roleLabel(u.role)}）${(u.role==='superadmin'&&!isSuper())?'':'<button class="danger small" onclick="deleteUser(\''+esc(u.name)+'\')">刪除</button>'}</p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
+const _users=d.users.filter(u=>isSuper()||u.role!=='superadmin');el.innerHTML=_users.length?_users.map(u=>`<p><b>${esc(u.name)}</b>（${roleLabel(u.role)}）${(u.role==='superadmin'&&!isSuper())?'':'<button class="danger small" onclick="deleteUser(\''+esc(u.name)+'\')">刪除</button>'}</p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
 async function saveUser(){try{await post('/api/user-save',{name:document.getElementById('u_name').value.trim(),pin:document.getElementById('u_pin').value,role:document.getElementById('u_role').value});alert('帳號已儲存');loadUsers()}catch(e){alert(e.message)}}
 async function deleteUser(name){if(!confirm('確定刪除帳號 '+name+'？'))return;try{await post('/api/user-delete',{name});loadUsers()}catch(e){alert(e.message)}}
 async function saveSettings(btn){const _v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};const _ck=id=>{const e=document.getElementById(id);return e?e.checked:undefined};const _old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='儲存中…'}try{const _oa=_v('openaiKey'),_gm=_v('geminiKey');const d=await post('/api/settings',{lineToken:_v('lineToken'),lineSecret:_v('lineSecret'),secretaryId:document.getElementById('secretaryId')?_v('secretaryId'):undefined,overdueHours:document.getElementById('overdueHours')?_v('overdueHours'):undefined,geminiKey:_gm,openaiKey:_oa,morningDutyPush:_ck('morningDutyPush'),intakeMorningPush:_ck('intakeMorningPush'),birthdayPush:_ck('birthdayPush')});await refreshTab('settings');alert('✅ 設定已儲存'+(_oa?'，OpenAI 金鑰已存入':d&&d.openaiSet?'（OpenAI 金鑰之前已儲存）':'')+(_gm?'，Gemini 金鑰已存入':''))}catch(e){if(btn){btn.disabled=false;btn.textContent=_old}alert('儲存失敗：'+e.message)}}
@@ -803,7 +803,7 @@ async function restoreTrash(code){await post('/api/trash-restore',{code});alert(
 async function mergeDup(keep,drop){if(!confirm('把 '+drop+' 合併到 '+keep+'？'))return;await post('/api/merge-duplicate',{keep,drop});alert('已合併');home(true)}
 async function downloadBackup(){const r=await fetch('/api/backup-download',{headers:{Authorization:'Bearer '+localStorage.getItem('token')}});if(!r.ok)return alert('下載失敗');const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='hongtian-backup.json';a.click()}
 
-async function createSuperPin(){try{await post('/api/super-pin',{pin:document.getElementById('newSuperPinOnce').value});superAdminSet=true;localStorage.setItem('superAdminSet','1');alert('👑 完整管理員 PIN 已建立。請登出後用新 PIN 登入，就能看到賀成交圖；目前這組 PIN 是一般管理員。');home(true)}catch(e){alert(e.message)}}
+async function createSuperPin(){try{await post('/api/super-pin',{pin:document.getElementById('newSuperPinOnce').value});superAdminSet=true;localStorage.setItem('superAdminSet','1');alert('👑 完整管理員 PIN 已建立。請登出後用新 PIN 登入，就能看到賀成交圖；目前這組 PIN 是管理員。');home(true)}catch(e){alert(e.message)}}
 async function changePin(){try{await post('/api/change-pin',{currentPin:curPin.value,newSuperPin:document.getElementById('newSuperPin')?document.getElementById('newSuperPin').value:'',newAdminPin:newAdminPin.value,newStaffPin:newStaffPin.value});alert('PIN 已重設，請用新 PIN 重新登入');localStorage.clear();location.reload()}catch(e){alert(e.message)}}
 async function allowIp(){try{const d=await post('/api/allow-ip',{});alert('已加入店內 IP：'+d.ip+'\n目前允許清單：'+d.allowedIps.join('、'))}catch(e){alert(e.message)}}
 
