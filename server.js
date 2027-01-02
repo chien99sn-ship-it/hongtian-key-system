@@ -1461,6 +1461,136 @@ if(cmd==='測試系統狀態'||cmd==='測試系統狀態圖'){await lineReplyIma
 if(!sender||!['秘書','主管'].includes(sender.role)){await lineReply(replyToken,'系統狀態只有秘書、主管可以查詢。\n你的 LINE 還沒綁定身分，或身分不是秘書／主管。');return true}
 await lineReplyImage(replyToken,intakeImgUrl('health'),'');return true}
 // ===== 成交明細＋月底銷售產品分析（Chen 2027-01-02：欄位年月日/店別/業務/產品/金額，月底22:30自動發群組）=====
+// ===== 反開發比對：貼同業連結抓地址/價格/坪數，比我們有無，給開發建議（共用 PIN 限定）=====
+const REVDEV_BRANDS={'twhg.com.tw':'台灣房屋','sinyi.com.tw':'信義房屋','hbhousing.com.tw':'住商不動產','ctbhouse.com.tw':'中信房屋','u-trust.com.tw':'有巢氏房屋','twty.com.tw':'台慶不動產','etwarm.com.tw':'東森房屋','century21.com.tw':'21世紀不動產','591.com.tw':'591房屋交易','yungching.com.tw':'永慶不動產','rakuya.com.tw':'樂屋網','housefun.com.tw':'好房網','evertrust.com.tw':'永義房屋','yungyi.com.tw':'永義房屋'};
+function revBrandOf(host){host=String(host||'').toLowerCase();for(const d in REVDEV_BRANDS){if(host===d||host.endsWith('.'+d))return REVDEV_BRANDS[d]}return ''}
+function revNum(v){const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(n)?n:0}
+function revDecode(s){return String(s||'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n))}
+function revHtmlText(html){
+  let h=String(html||'');
+  const title=(h.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)||h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i)||h.match(/<title[^>]*>([^<]+)<\/title>/i)||[])[1]||'';
+  const desc=(h.match(/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)["']/i)||[])[1]||'';
+  h=h.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<!--[\s\S]*?-->/g,' ');
+  const text=revDecode(h.replace(/<[^>]+>/g,' ')).replace(/[ \t ]+/g,' ').replace(/\s*\n\s*/g,'\n');
+  return {title:revDecode(title).trim(),desc:revDecode(desc).trim(),text};
+}
+function revParseListing(html,url){
+  const {title,desc,text}=revHtmlText(html);
+  const all=(title+'\n'+desc+'\n'+text).replace(/，/g,',');
+  const pick=(re)=>{const m=all.match(re);return m?m[1]:''};
+  // 地址：縣市+鄉鎮市區+路街…（截到查看地圖/空白/標點）
+  let address=pick(/([\u4e00-\u9fff]{2,3}[縣市][\u4e00-\u9fff]{1,4}(?:鄉|鎮|市|區)[\u4e00-\u9fff0-9０-９\-之]{1,24}?(?:路|街|大道)(?:[一二三四五六七八九十0-9０-９]+段)?(?:[0-9０-９]+巷)?(?:[0-9０-９]+弄)?(?:[0-9０-９]+(?:之[0-9０-９]+)?號)?(?:[0-9０-９]+樓(?:之[0-9０-９]+)?)?)/);
+  if(!address)address=pick(/地址[:：]?\s*([\u4e00-\u9fff0-9０-９\-之]{4,30})/);
+  address=String(address||'').replace(/查看地圖.*$/,'').replace(/^(?:位於|於|在)/,'').trim();
+  // 價格（萬）：優先「總價/售價 X萬」，其次第一個合理萬數；億換算
+  let price=0;
+  const yi=pick(/(?:總價|售價|開價)?[:：]?\s*([0-9][0-9,]*\.?[0-9]*)\s*億/);
+  const wan=pick(/(?:總價|售價|開價|價格)[:：]?\s*([0-9][0-9,]*\.?[0-9]*)\s*萬/)||pick(/([0-9][0-9,]{2,}\.?[0-9]*)\s*萬(?![\/／]坪)/);
+  if(yi)price=Math.round(revNum(yi)*10000);else if(wan)price=revNum(wan);
+  const buildPing=revNum(pick(/(?:建坪|權狀坪數|登記坪數|總坪數)[:：]?\s*([0-9]+\.?[0-9]*)\s*坪/));
+  const landPing=revNum(pick(/(?:地坪|土地坪數|土地面積)[:：]?\s*([0-9]+\.?[0-9]*)\s*坪/));
+  const perPing=revNum(pick(/(?:單價|每坪)[:：]?\s*([0-9]+\.?[0-9]*)\s*萬/));
+  const age=pick(/屋齡[:：]?\s*([0-9]+\.?[0-9]*)\s*年/);
+  const layout=pick(/([0-9]+\s*房\s*[0-9]+\s*廳\s*[0-9]+\s*衛)/).replace(/\s+/g,'');
+  let type=pick(/類型[:：]?\s*([\u4e00-\u9fff]{2,6})/);
+  if(!/透天|別墅|華廈|大樓|公寓|套房|店面|店住|平房|農舍|土地|農地|建地/.test(type)){
+    const tm=(title+' '+desc).match(/透天別墅|透天|別墅|華廈|大樓|公寓|套房|店面|店住|平房|農舍|農地|建地|土地/);type=tm?tm[0]:type;
+  }
+  // 同業承辦/店名（公開刊登資訊）：例 戴玉如-0912225099-花蓮東耀特許加盟店
+  let rivalAgent='',rivalStore='';
+  const rm=all.match(/([\u4e00-\u9fff]{2,4})[-－](0[0-9\-]{8,12})[-－]([\u4e00-\u9fff]{2,16}(?:加盟店|直營店|特許加盟店))/);
+  if(rm){rivalAgent=rm[1];rivalStore=rm[3]}
+  const brand=revBrandOf(new URL(url).hostname);
+  return {url,brand,title:title.slice(0,80),address,price,buildPing,landPing,perPing:perPing||(price&&buildPing?Math.round(price/buildPing*100)/100:0),age,layout,type,rivalAgent,rivalStore};
+}
+async function revFetchListing(rawUrl){
+  let u;try{u=new URL(String(rawUrl||'').trim())}catch(e){throw new Error('連結格式不正確，請貼完整的同業物件網址')}
+  if(u.protocol!=='https:')throw new Error('只接受 https 的同業物件連結');
+  if(!revBrandOf(u.hostname))throw new Error('這個網站不在支援清單（台灣房屋／信義／住商／中信／有巢氏／台慶／東森／21世紀／591／樂屋／好房／永慶），可改手填地址價格坪數比對');
+  let cur=u.href;
+  for(let hop=0;hop<4;hop++){
+    const r=await fetch(cur,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{'User-Agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15','Accept-Language':'zh-TW'}});
+    if(r.status>=300&&r.status<400&&r.headers.get('location')){
+      const next=new URL(r.headers.get('location'),cur);
+      if(next.protocol!=='https:'||!revBrandOf(next.hostname))throw new Error('連結轉址到不支援的網站，已停止抓取');
+      cur=next.href;continue;
+    }
+    if(!r.ok)throw new Error('同業網站回應 '+r.status+'，可能已下架或擋抓取，可改手填比對');
+    const buf=Buffer.from(await r.arrayBuffer());
+    if(buf.length>3000000)throw new Error('同業頁面太大，抓取中止，可改手填比對');
+    return revParseListing(buf.toString('utf8'),cur);
+  }
+  throw new Error('連結轉址太多次，已停止抓取');
+}
+function revNormAddr(a){
+  return String(a||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+    .replace(/臺/g,'台').replace(/之/g,'-').replace(/\s+/g,'')
+    .replace(/^[^縣市]{2,3}[縣市]/,'');
+}
+function revRoadCore(a){
+  const n=revNormAddr(a);
+  const m=n.match(/^(.{1,4}?(?:鄉|鎮|市|區))?([\u4e00-\u9fff0-9\-]{1,16}?(?:路|街|大道)(?:[一二三四五六七八九十0-9]+段)?(?:[0-9]+巷)?(?:[0-9]+弄)?)/);
+  return m?{town:m[1]||'',road:m[2]||''}:{town:'',road:''};
+}
+function revTypeGroup(t){t=String(t||'');if(/透天|別墅|平房|農舍/.test(t))return '透天別墅';if(/華廈|大樓|公寓|套房/.test(t))return '華廈大樓';if(/店面|店住/.test(t))return '店面店住';if(/農地|建地|土地/.test(t))return '土地';return t||'其他'}
+function revPingOf(p){const b=revNum(p.buildPing),l=revNum(p.landPing);return revTypeGroup(p.type)==='土地'?(l||b):(b||l)}
+function revCompare(comp){
+  const cAddr=revNormAddr(comp.address),core=revRoadCore(comp.address);
+  const cPing=comp.buildPing||comp.landPing||0;
+  const scored=[];
+  for(const p of (db.properties||[])){
+    const pAddr=revNormAddr(p.address),pCore=revRoadCore(p.address),pPing=revPingOf(p),pPrice=revNum(p.price);
+    let score=0;const why=[];
+    if(cAddr&&pAddr&&(pAddr===cAddr||pAddr.startsWith(cAddr)||cAddr.startsWith(pAddr))){score=100;why.push('地址相同')}
+    else{
+      if(core.road&&pCore.road&&core.road===pCore.road){score+=45;why.push('同'+core.road)}
+      else if(core.town&&pCore.town===core.town){score+=10;why.push('同'+core.town)}
+      if(cPing&&pPing){const d=Math.abs(cPing-pPing);if(d<=0.6){score+=30;why.push('坪數幾乎相同')}else if(d<=1.5){score+=18;why.push('坪數接近')}else if(d<=3){score+=8}}
+      if(comp.price&&pPrice){const r=Math.abs(comp.price-pPrice)/comp.price;if(r<=0.03){score+=20;why.push('價格幾乎相同')}else if(r<=0.08){score+=12;why.push('價格接近')}else if(r<=0.15){score+=5}}
+      if(comp.layout&&p.layout&&String(p.layout).replace(/\s/g,'')===comp.layout){score+=8;why.push('格局相同')}
+      if(revTypeGroup(comp.type)===revTypeGroup(p.type||propType(p)))score+=5;
+    }
+    if(score>=45)scored.push({p,score,why});
+  }
+  scored.sort((a,b)=>b.score-a.score);
+  const validStates=['委託中','已延期'];
+  const top=scored.slice(0,8).map(({p,score,why})=>({code:p.code,address:p.address,type:p.type||propType(p),price:revNum(p.price),buildPing:revNum(p.buildPing),landPing:revNum(p.landPing),layout:p.layout||'',agent:p.agent||'',store:propStore(p),status:p.status||'',commissionEnd:p.commissionEnd||'',url:urlOf(p)||'',score,why:why.join('・'),valid:validStates.includes(p.status)}));
+  const bestValid=top.find(x=>x.valid&&x.score>=70)||null;
+  const bestOld=top.find(x=>!x.valid&&x.score>=70)||null;
+  const sameRoad=top.filter(x=>x.why.includes('同')||x.score===100);
+  // 同鄉鎮同類型我們有效物件的每坪中位數（價格定位）
+  const peers=(db.properties||[]).filter(p=>validStates.includes(p.status)&&revTypeGroup(p.type||propType(p))===revTypeGroup(comp.type)&&(!core.town||revRoadCore(p.address).town===core.town)&&revPingOf(p)>0&&revNum(p.price)>0);
+  const pps=peers.map(p=>revNum(p.price)/revPingOf(p)).sort((a,b)=>a-b);
+  const median=pps.length?(pps.length%2?pps[(pps.length-1)/2]:(pps[pps.length/2-1]+pps[pps.length/2])/2):0;
+  const compPP=comp.perPing||(comp.price&&cPing?comp.price/cPing:0);
+  let verdict,level;const advice=[];
+  const hasNumber=/[0-9]+號/.test(comp.address||'');
+  if(bestValid){
+    verdict='我們已經有這間，不用反開發';level='have';
+    advice.push('承辦是 '+bestValid.store+' '+(bestValid.agent||'（未填承辦）')+'（'+bestValid.code+'），先找承辦確認是不是同一間、委託到 '+(bestValid.commissionEnd||'未填')+'。');
+    if(comp.price&&bestValid.price){const diff=Math.round((comp.price-bestValid.price)/bestValid.price*1000)/10;
+      advice.push(diff<=-3?'⚠️ 同業開價比我們低 '+Math.abs(diff)+'%，客人會拿同業價壓我們，盡快跟屋主確認價格是否一致。':diff>=3?'同業開價比我們高 '+diff+'%，我們價格有優勢，行銷主打我們這邊。':'兩邊開價接近（差 '+diff+'%），比服務與曝光就好。');}
+    advice.push('不要重複去找屋主，避免同公司撞件；要合作開發先跟承辦講好拆分。');
+  }else if(bestOld){
+    verdict='我們曾經有這間（'+bestOld.status+'），優先回訪屋主';level='old';
+    advice.push('系統裡有同地址紀錄 '+bestOld.code+'，原承辦 '+(bestOld.agent||'未填')+'，狀態 '+bestOld.status+'，委託到期 '+(bestOld.commissionEnd||'未填')+'。');
+    advice.push('先問原承辦當初為什麼沒賣掉／解約，再回訪屋主：屋主現在給同業賣，代表還想賣，是最熱的反開發名單。');
+    advice.push('回訪話術重點：上次沒成交的原因這次怎麼解決（價格、曝光、帶看量），不要只說「給我賣」。');
+  }else{
+    verdict='我們沒有這間，是反開發名單';level='new';
+    if(!hasNumber)advice.push('同業只公開路段、沒門牌：先用建案名／路段＋坪數 '+(cPing||'?')+' 坪＋格局 '+(comp.layout||'?')+' 到現場或街景確認門牌，再查謄本找屋主。');
+    else advice.push('地址有門牌：直接查謄本確認屋主，寄開發信＋現場拜訪雙管齊下。');
+    if(comp.rivalStore)advice.push('目前是 '+(comp.brand||'同業')+' '+comp.rivalStore+(comp.rivalAgent?'（'+comp.rivalAgent+'）':'')+' 在賣，先確認是專任還是一般委託：一般委託可直接談並行，專任就等到期前 2 週再進場。');
+    else advice.push('先確認同業是專任還是一般委託：一般委託可直接談並行，專任就記下上架時間、到期前 2 週再進場。');
+    if(median&&compPP){const diff=Math.round((compPP-median)/median*1000)/10;
+      advice.push('價格定位：同業每坪 '+Math.round(compPP*10)/10+' 萬，我們同區同類型中位數每坪 '+Math.round(median*10)/10+' 萬（'+peers.length+' 間），同業'+(diff>=8?'偏高 '+diff+'%，屋主期待高，開發時先用實價與同區物件教育價格，不要硬接高價。':diff<=-8?'偏低 '+Math.abs(diff)+'%，價格有競爭力，屋主可能急售，動作要快。':'在行情附近（差 '+diff+'%），價格合理，拚曝光與帶看。'));}
+    advice.push('開發話術：表明永慶兩店聯賣＋弘天團隊在地買方名單，先爭取一般委託並行，不用等同業到期。');
+  }
+  if(sameRoad.length&&!bestValid&&!bestOld)advice.push('同路段我們有 '+sameRoad.length+' 間（見下方清單），人工核對坪數格局，確認不是同一間換地址寫法。');
+  return {verdict,level,advice,matches:top,peerCount:peers.length,medianPerPing:median?Math.round(median*10)/10:0,compPerPing:compPP?Math.round(compPP*10)/10:0};
+}
+function isSharedPin(req){const s=auth(req);return !!(s&&s.role==='staff'&&(s.sharedPin===true||s.name==='店內人員'))}
+
 function salesRecords(){db.salesRecords=Array.isArray(db.salesRecords)?db.salesRecords:[];return db.salesRecords}
 function salesNormDate(v){const s=String(v||'').trim().replace(/\./g,'/');let m=s.match(/^(20\d{2})[-/](\d{1,2})[-/](\d{1,2})$/);let y,mo,d;
 if(m){y=+m[1];mo=+m[2];d=+m[3]}else{m=s.match(/^(\d{2,3})[-/](\d{1,2})[-/](\d{1,2})$/);if(!m)return '';y=+m[1]+1911;mo=+m[2];d=+m[3]}
@@ -2622,13 +2752,13 @@ if(db.settings.adminPinHash)return send(res,400,{error:'已設定過 PIN'});
 if(!b.adminPin||!b.staffPin)return send(res,400,{error:'請填管理員與店內人員 PIN'});
 db.settings.adminPinHash=hash(b.adminPin);db.settings.staffPinHash=hash(b.staffPin);save();return send(res,200,{ok:true});}
 if(p==='/api/login'&&req.method==='POST'){const _ip=clientIp(req);global._loginTry=global._loginTry||{};const _t=global._loginTry[_ip]||{n:0,until:0};if(Date.now()<_t.until)return send(res,429,{error:'登入失敗太多次，請 10 分鐘後再試'});const b=await body(req);
-let role=null,name=(b.name||'').trim();
+let role=null,name=(b.name||'').trim(),sharedPin=false;
 const user=(db.users||[]).find(u=>u.name===name&&u.pinHash===hash(b.pin||''));
 if(user)role=user.role;
 else if(!name&&hash(b.pin||'')===db.settings.adminPinHash){role='admin';name='管理員'}
-else if(!name&&hash(b.pin||'')===db.settings.staffPinHash){role='staff';name='店內人員'}
+else if(!name&&hash(b.pin||'')===db.settings.staffPinHash){role='staff';name='店內人員';sharedPin=true}
 if(!role){_t.n++;if(_t.n>=5){_t.until=Date.now()+10*60e3;_t.n=0;(db.lineContacts||[]).filter(c=>c.role==='主管').forEach(c=>pushOne('⚠️ 異常登入警告\n有人連續試錯 PIN 5 次，已鎖定 10 分鐘。\nIP：'+_ip,c.id))}global._loginTry[_ip]=_t;return send(res,401,{error:'姓名或 PIN 錯誤'})}delete global._loginTry[_ip];if(role==='staff'&&(db.settings.allowedIps||[]).length&&!(db.settings.allowedIps||[]).includes(clientIp(req)))return send(res,403,{error:'店內人員只能在店內網路登入'});
-const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role,name,exp:Date.now()+7*86400e3});return send(res,200,{token,role,name});}
+const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role,name,sharedPin,exp:Date.now()+7*86400e3});return send(res,200,{token,role,name,sharedPin});}
 if(p==='/api/users'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
 return send(res,200,{users:(db.users||[]).map(u=>({name:u.name,role:u.role}))});}
 if(p==='/api/user-save'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
@@ -2710,7 +2840,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 // staff/admin
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const _storeSite=u.query.store||'';const props=db.properties.filter(prop=>(!_storeSite||propStore(prop)===_storeSite)&&(auth(req).role==='admin'||!['已成交','委託結束','屋主不賣'].includes(prop.status))).map(prop=>({...prop,store:propStore(prop),type:propType(prop),url:urlOf(prop),taipeiSpecial:isTaipeiSpecial(prop),presaleMaster:isPresaleMaster(prop),ownerName:auth(req).role==='admin'?(prop.ownerName||''):'' ,ownerPhone:auth(req).role==='admin'?(prop.ownerPhone||''):'' ,commissionStart:auth(req).role==='admin'?(prop.commissionStart||''):'' ,commissionEnd:auth(req).role==='admin'?(prop.commissionEnd||''):'' ,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,weekCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
-return send(res,200,{properties:props,records:[...db.records].reverse(),
+const _auth=auth(req);return send(res,200,{auth:{role:_auth.role,name:_auth.name||'',sharedPin:_auth.sharedPin!==undefined?_auth.sharedPin===true:(_auth.role==='staff'&&_auth.name==='店內人員')},properties:props,records:[...db.records].reverse(),
 settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||'',morningDutyPush:db.settings.morningDutyPush!==false,intakeMorningPush:db.settings.intakeMorningPush!==false,birthdayPush:db.settings.birthdayPush!==false},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,guestChats:(db.guestChats||[]).slice(0,100),birthdays:(auth(req).role==='admin'?(db.birthdays||{}):{}),birthdayPeople:(auth(req).role==='admin'?birthdayPeopleList():[]),dutySwaps:dutySwapsFor(dutySwapScope(req)),audit:(auth(req).role==='admin'?(db.audit||[]).slice(0,100):[]),trash:(auth(req).role==='admin'?(db.trash||[]).map(t=>({code:t.prop.code,address:t.prop.address,deletedAt:t.deletedAt})):[]),orphanKeys:(auth(req).role==='admin'?(db.orphanKeys||[]):[]),duplicates:(auth(req).role==='admin'?(()=>{const m={};db.properties.forEach(x=>{const k=(x.address||'').replace(/\s/g,'').replace(/台/g,'臺');if(k)(m[k]=m[k]||[]).push(x.code)});return Object.entries(m).filter(([k,v])=>v.length>1).map(([address,codes])=>({address,codes}))})():[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
@@ -2908,6 +3038,30 @@ const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{er
 c.name=String(b.name||'').slice(0,30);save();return send(res,200,{ok:true});}
 if(p==='/api/birthday-set'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const name=birthdayCanonName(b.name);if(!name||name.length<2||name.length>6)return send(res,400,{error:'姓名不正確'});const md=parseBirthday(b.birthday);if(b.birthday&&!md)return send(res,400,{error:'生日格式不正確，請填月/日，例 3/5'});const bm=birthdayMap();if(md)bm[name]=md;else delete bm[name];audit(req,'設定生日',name+' '+(md||'清除'));save();return send(res,200,{ok:true,name,birthday:md||'',total:Object.keys(bm).length})}
 if(p==='/api/birthday-import'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const r=importBirthdays(b.text);audit(req,'批次匯入生日','新增'+r.added+' 更新'+r.updated+' 錯誤'+r.errors.length);save();return send(res,200,{ok:true,...r})}
+
+// ===== 反開發比對 API（共用 PIN 限定）=====
+if(p==='/api/reverse-dev'&&req.method==='POST'){
+if(!auth(req))return send(res,401,{error:'權限不足，請先登入'});
+if(!isSharedPin(req))return send(res,403,{error:'反開發比對只開放共用 PIN 登入使用'});
+const b=await body(req);
+try{
+  let comp;
+  if(b.manual&&typeof b.manual==='object'){
+    comp={url:String(b.url||''),brand:String(b.manual.brand||''),title:String(b.manual.title||'').slice(0,80),
+      address:String(b.manual.address||'').trim().slice(0,60),price:revNum(b.manual.price),
+      buildPing:revNum(b.manual.buildPing),landPing:revNum(b.manual.landPing),perPing:0,
+      age:String(b.manual.age||''),layout:String(b.manual.layout||'').replace(/\s/g,''),type:String(b.manual.type||''),
+      rivalAgent:String(b.manual.rivalAgent||''),rivalStore:String(b.manual.rivalStore||'')};
+    comp.perPing=comp.price&&(comp.buildPing||comp.landPing)?Math.round(comp.price/(comp.buildPing||comp.landPing)*100)/100:0;
+  }else{
+    if(!String(b.url||'').trim())return send(res,400,{error:'請貼上同業物件連結'});
+    comp=await revFetchListing(b.url);
+  }
+  if(!comp.address&&!comp.price&&!comp.buildPing)return send(res,422,{error:'抓不到地址／價格／坪數，可能同業網站擋抓取或已下架，請在下方手填後再比對',comp});
+  const r=revCompare(comp);
+  audit(req,'反開發比對',(comp.brand||'')+' '+(comp.address||comp.title||'')+' '+comp.price+'萬 → '+r.verdict);
+  return send(res,200,{ok:true,comp,...r});
+}catch(e){return send(res,502,{error:e.message})}}
 
 // ===== 成交明細 API（年月日/店別/業務/產品/金額，月底銷售分析資料來源）=====
 if(p==='/api/sales-records'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
