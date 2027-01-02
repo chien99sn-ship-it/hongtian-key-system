@@ -432,3 +432,37 @@ main,.page,.card{width:100%;max-width:100%;min-width:0}
 .record-times dd{margin:0;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .record-empty{color:var(--sub);font-weight:800}
 @media(min-width:900px){.record-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* 物件異常清單：每筆收合摘要，點開才看完整地址 */
+.anomaly-list-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 8px}
+.anomaly-list-head b{font-size:20px;color:var(--navy)}
+.anomaly-list-head span{color:var(--sub);font-size:14px;font-weight:800}
+.anomaly-distribution{margin:0 0 10px;border:1px solid var(--line);border-radius:14px;background:#f8fafc;overflow:hidden}
+.anomaly-distribution summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;color:var(--navy);font-weight:900;cursor:pointer;list-style:none}
+.anomaly-distribution summary::-webkit-details-marker{display:none}
+.anomaly-distribution summary span{font-size:22px;line-height:1;transition:transform .18s ease}
+.anomaly-distribution[open] summary span{transform:rotate(90deg)}
+.anomaly-distribution>div{display:flex;flex-wrap:wrap;gap:7px;padding:0 12px 12px}
+.anomaly-distribution>div span{padding:5px 9px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:800}
+.anomaly-list{display:grid;gap:8px;margin-top:8px}
+.anomaly-item{border:1px solid #fecaca;border-radius:14px;background:#fff;overflow:hidden}
+.anomaly-item summary{display:flex;align-items:center;gap:10px;min-width:0;padding:12px 13px;cursor:pointer;list-style:none}
+.anomaly-item summary::-webkit-details-marker{display:none}
+.anomaly-code{flex:0 0 auto;color:var(--navy);font-size:17px;font-weight:950;letter-spacing:.2px}
+.anomaly-meta{min-width:0;flex:1;color:var(--sub);font-size:15px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anomaly-badge{flex:0 0 auto;padding:3px 8px;border-radius:999px;background:#fff1f2;color:#be123c;font-size:13px;font-weight:900}
+.anomaly-chevron{flex:0 0 auto;color:#94a3b8;font-size:24px;line-height:1;transition:transform .18s ease}
+.anomaly-item[open]{border-color:#fda4af;box-shadow:0 5px 16px rgba(190,18,60,.08)}
+.anomaly-item[open] .anomaly-chevron{transform:rotate(90deg)}
+.anomaly-detail{padding:0 13px 13px;border-top:1px solid #fee2e2}
+.anomaly-address{margin:11px 0 5px!important;color:var(--ink);font-size:16px!important;line-height:1.55!important;font-weight:850;overflow-wrap:anywhere;word-break:break-word}
+.anomaly-sub{margin:0 0 10px!important;color:var(--sub);font-size:14px!important;line-height:1.45!important;font-weight:800;overflow-wrap:anywhere}
+.anomaly-detail .warn-actions{justify-content:flex-start}
+.anomaly-more{margin:10px 0 0!important;color:var(--sub);font-weight:850}
+@media(max-width:420px){.anomaly-item summary{gap:8px;padding:11px 12px}.anomaly-code{font-size:16px}.anomaly-meta{font-size:14px}}
+
+/* 返回首頁：所有子頁一致的明顯深藍大按鈕 */
+button.page-back{display:flex!important;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:56px;margin:12px 0 10px;padding:14px 20px;background:linear-gradient(180deg,#0b3557,#08263f)!important;color:#fff!important;border:2px solid #08263f!important;border-radius:16px;font-size:19px;font-weight:950;letter-spacing:1px;line-height:1.2;box-shadow:0 8px 20px rgba(8,38,63,.28);transform:none}
+button.page-back:active{background:#061c30!important;transform:none}
+button.page-back:focus-visible{outline:4px solid rgba(212,175,55,.65);outline-offset:2px}
+@media(max-width:640px){button.page-back{min-height:56px;padding:14px 16px;font-size:19px}}
