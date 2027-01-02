@@ -1026,13 +1026,13 @@ return v==='custom'?document.getElementById(prefix+'StoreCustom').value.trim():v
 function renderDeal(){const el=document.getElementById('tab-deal');if(!el)return;
 let saved={};try{saved=JSON.parse(localStorage.getItem('dealFields')||'{}')}catch(e){}
 el.innerHTML='<div class="card food-open"><div class="food-head"><div class="food-title">賀成交圖</div></div><div class="food-body">'
-+'<p style="margin:0 0 6px;font-weight:700;color:#55555e;line-height:1.7">上傳成交照片，填好欄位按一鍵生成：AI 整張生成紅金賀成交圖，站著的人和正中間坐著的代書保持原樣；現場有客人就把左右客人漫畫化，現場沒客人可隨機補卡通客人，每次生成都不一樣。左上角永慶 logo，開發店／行銷店欄位可變動，底部彩帶寫標的物。</p>'
++'<p style="margin:0 0 6px;font-weight:700;color:#55555e;line-height:1.7">上傳成交照片，填好欄位按一鍵生成：AI 整張生成紅金賀成交圖，生成後系統會把原圖中央（站著的人＋正中間代書）合成回去，臉是原圖、不靠 AI 重畫；職稱直接寫在姓名後面（例：葉蕙菱經理），會小字同行顯示；現場有客人就把左右客人漫畫化，現場沒客人可隨機補卡通客人，每次生成都不一樣。左上角永慶 logo，開發店／行銷店欄位可變動，底部彩帶寫標的物。</p>'
 +'<input id="dealPhoto" type="file" accept="image/*" onchange="dealPhotoPick()" style="display:none">'
 +'<button class="food-drop" onclick="document.getElementById(\'dealPhoto\').click()"><span class="food-drop-icon">📷</span><b>上傳成交照片</b><small>站著＋中間代書保持原樣・客人可漫畫化或隨機補上</small></button>'
 +'<div id="dealPreview" class="food-preview"></div>'
 +'<label class="food-label">標的物 <small>底部彩帶大字</small></label><input id="dealTarget" placeholder="例：鳳林店住" value="'+esc(saved.target||'')+'">'
 +dealStoreField('dealDev','開發店',saved.devStore||'吉安和平',saved.devStoreCustom)
-+'<label class="food-label">開發業務 <small>一位一行，可多人</small></label><textarea id="dealDevNames" rows="2" placeholder="例：林煥鈞&#10;温珞廷">'+esc(saved.devNames||'')+'</textarea>'
++'<label class="food-label">開發業務 <small>一位一行，可多人</small></label><textarea id="dealDevNames" rows="2" placeholder="例：葉蕙菱經理&#10;邱慧玲">'+esc(saved.devNames||'')+'</textarea>'
 +dealStoreField('dealSale','行銷店',saved.saleStore||'吉安和平',saved.saleStoreCustom)
 +'<label class="food-label">行銷業務 <small>一位一行，可多人</small></label><textarea id="dealSaleNames" rows="2" placeholder="例：羅傑&#10;彭穎蓁">'+esc(saved.saleNames||'')+'</textarea>'
 +'<label class="food-label">顯示欄位</label><select id="dealMode">'
@@ -1068,7 +1068,7 @@ document.getElementById('dealResult').innerHTML='<img id="dealResultImg" src="'+
 +'<p style="font-weight:900;color:#b91c1c;background:#fef2f2;border:2px solid #fecaca;border-radius:14px;padding:12px 14px;line-height:1.7;margin:12px 0 0">📱 iPhone 存圖：直接「長按上面這張圖」→ 選「加入照片／儲存影像」，就會存進相簿。</p>'
 +'<button class="food-create" onclick="saveDealToPhotos()">📱 存到相簿／分享成交圖</button>'
 +'<button class="food-export" onclick="downloadDeal()">⬇️ 下載成交圖（電腦用）</button>'
-+'<p style="font-weight:700;color:#55555e;line-height:1.7;margin:12px 0 0">'+(d.cartoonized?'AI 整張生成好了，確認站著的人和代書沒變、名字和標的物逐字正確，就可以下載發出。字有錯改欄位再生成一次就好。':'這是預覽版面，只查欄位；確認沒問題後，按「一鍵生成成交圖」AI 整張生成。')+'</p>';
++'<p style="font-weight:700;color:#55555e;line-height:1.7;margin:12px 0 0">'+(d.cartoonized?'AI 生成好了，站著的人和代書已用原圖合成回來；確認名字、職稱小字同行和標的物逐字正確，就可以下載發出。字有錯改欄位再生成一次就好。':'這是預覽版面，只查欄位；確認沒問題後，按「一鍵生成成交圖」AI 整張生成。')+'</p>';
 msg.textContent=d.cartoonized?'生成好了！':'預覽好了。';
 document.getElementById('dealResult').scrollIntoView({behavior:'smooth'})}
 catch(e){msg.innerHTML='<span style="color:#c00">⚠️ '+esc(e.message)+'</span>'}
