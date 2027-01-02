@@ -473,9 +473,9 @@ body.sub-view .bg,body.counter-view .bg,body.borrow-view .bg{background:linear-g
 @media(min-width:900px){.bg{background:linear-gradient(180deg,#08263f 0,#08263f 240px,var(--gold) 240px,var(--gold) 243px,#eef2f6 243px)!important}body.sub-view .bg,body.counter-view .bg,body.borrow-view .bg{background:linear-gradient(180deg,#08263f 0,#08263f 154px,var(--gold) 154px,var(--gold) 157px,#eef2f6 157px)!important}}
 .app-head p{color:#d7e6f5}
 .head-role{background:#0d3a5f;border-color:#7fa6c9}
-/* 返回首頁：右下小金色圓形懸浮按鈕，不佔版面 */
-button.page-back{position:fixed!important;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:flex!important;align-items:center;justify-content:center;width:48px!important;min-width:48px;max-width:48px;height:48px;min-height:48px;margin:0!important;padding:0!important;background:linear-gradient(145deg,#e3bd45,#c9a227)!important;color:#08263f!important;border:2px solid rgba(255,255,255,.92)!important;border-radius:50%!important;font-size:21px;font-weight:950;line-height:1;box-shadow:0 6px 18px rgba(8,38,63,.28);transform:none}
+/* 返回首頁：右下小金色膠囊懸浮按鈕，房子＋首頁文字，不佔版面 */
+button.page-back{position:fixed!important;left:auto!important;right:calc(14px + env(safe-area-inset-right))!important;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;display:inline-flex!important;align-items:center;justify-content:center;gap:4px;width:auto!important;min-width:82px;max-width:104px;height:42px;min-height:42px;margin:0!important;padding:0 13px!important;background:linear-gradient(145deg,#e3bd45,#c9a227)!important;color:#08263f!important;border:2px solid rgba(255,255,255,.94)!important;border-radius:999px!important;font-size:16px;font-weight:950;letter-spacing:0;line-height:1;white-space:nowrap;box-shadow:0 6px 18px rgba(8,38,63,.28);transform:none}
 button.page-back:active{background:#b9921f!important;transform:none}
-body.sub-view main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-body.borrow-view main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
-@media(max-width:640px){button.page-back{width:48px!important;height:48px;min-height:48px;padding:0!important;font-size:21px}}
+body.sub-view main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body.borrow-view main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+@media(max-width:640px){button.page-back{left:auto!important;right:calc(12px + env(safe-area-inset-right))!important;bottom:calc(14px + env(safe-area-inset-bottom));min-width:80px;height:42px;min-height:42px;padding:0 12px!important;font-size:16px}}
