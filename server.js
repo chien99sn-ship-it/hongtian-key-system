@@ -3162,12 +3162,11 @@ const rows=salesRecords().filter(r=>String(r.date||'').slice(0,7)===month).sort(
 const months=[...new Set(salesRecords().map(r=>String(r.date||'').slice(0,7)).filter(x=>/^\d{4}-\d{2}$/.test(x)))].sort().reverse();
 return send(res,200,{ok:true,month,records:rows,stats:salesStats(month),months,imageUrl:intakeImgUrl('sales:'+month),autoPush:'每月最後一天 22:30 自動發到弘天👄聊天室👄'})}
 if(p==='/api/sales-records/save'&&req.method==='POST'){const _s=requireRole(req,res,['admin','staff']);if(!_s)return;const b=await body(req);
-try{const old=b.id?salesRecords().find(r=>r.id===b.id):null;if(b.id&&!old)return send(res,404,{error:'找不到這筆成交明細'});
+try{if(!b.id)return send(res,400,{error:'單筆新增已移除，請用批次帶入'});const old=salesRecords().find(r=>r.id===b.id);if(!old)return send(res,404,{error:'找不到這筆成交明細'});
 const rec=salesCleanRecord({...b,by:_s.name||''},old);
-if(!old&&salesRecords().some(r=>r.date===rec.date&&r.store===rec.store&&r.amountWan===rec.amountWan&&((rec.code&&r.code===rec.code)||(rec.target&&r.target===rec.target))))return send(res,409,{error:'這筆成交明細看起來已存在（同日期/店別/金額/標的），沒有重複新增；若真的是另一筆，請在標的物或備註加區別後再存'});
 const match=salesMatchDelist(rec);
-if(old)Object.assign(old,rec);else salesRecords().push(rec);
-audit(req,old?'修改成交明細':'新增成交明細',rec.date+' '+rec.store+' '+(rec.devAgent||'')+(rec.saleAgent?'/'+rec.saleAgent:'')+' '+rec.product+' '+rec.amountWan+'萬 '+(rec.target||''));save();
+Object.assign(old,rec);
+audit(req,'修改成交明細',rec.date+' '+rec.store+' '+(rec.devAgent||'')+(rec.saleAgent?'/'+rec.saleAgent:'')+' '+rec.product+' '+rec.amountWan+'萬 '+(rec.target||''));save();
 return send(res,200,{ok:true,record:rec,match,stats:salesStats(rec.date.slice(0,7))})}catch(e){return send(res,400,{error:e.message})}}
 if(p==='/api/sales-records/delete'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const i=salesRecords().findIndex(r=>r.id===b.id);if(i<0)return send(res,404,{error:'找不到這筆成交明細'});
@@ -3316,13 +3315,6 @@ const fn=crypto.randomBytes(16).toString('hex')+'.'+(m[1]==='jpeg'?'jpg':'png');
 prop.photos=prop.photos||(prop.photo?[prop.photo]:[]);prop.photos.push('https://hongtian-key-system.fly.dev/photos/'+fn);prop.photo=prop.photos[0];save();return send(res,200,{ok:true,photo:prop.photo,count:prop.photos.length})}
 if(req.method==='GET'&&p.startsWith('/photos/')){const fn=path.basename(p);const fp=path.join(path.dirname(DB),'photos',fn);
 if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
-if(p==='/api/duty-paste'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);let n=0,miss=[];db.duty=db.duty||{};
-for(const line of String(b.text||'').split(/\n/)){const m=line.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})|(\d{1,2})[\/月](\d{1,2})/);if(!m)continue;
-const y=m[1]?+m[1]:new Date().getFullYear(),mo=+(m[2]||m[4]),da=+(m[3]||m[5]);const ds=y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0');
-const store=line.includes('重劃')?'重劃和平':'吉安和平';
-const names=line.split(/\s+/).slice(2).filter(Boolean).filter(nm=>!isRemovedPerson(nm));const cs=names.map(nm=>{const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(nm));return c?c.id:'name:'+nm});
-db.duty[store]=db.duty[store]||{};db.duty[store][ds]=cs;n++}
-audit(req,'貼上值班表',n+' 天');save();return send(res,200,{ok:true,n,miss:miss.slice(0,10)});}
 if(p==='/api/duty-auto-month'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 const DUTY_ROSTER=DUTY_AUTO_ROSTER;const DUTY_EXCLUDE=DUTY_AUTO_EXCLUDE;const poolOf=store=>DUTY_ROSTER[store].filter(n=>!DUTY_EXCLUDE[store].includes(n));
 const nowT=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
@@ -3347,8 +3339,11 @@ const ids=(Array.isArray(b.ids)?b.ids:[]).filter(x=>typeof x==='string'&&x&&x.le
 db.duty=db.duty||{};db.duty[b.store]=db.duty[b.store]||{};for(let i=0;i<30;i++){const d=new Date(Date.now()+i*86400e3).toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});db.duty[b.store][d]=ids[i%ids.length]}save();return send(res,200,{ok:true})}
 if(p==='/api/duty'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
 if(!['吉安和平','重劃和平'].includes(b.store)||!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date||''))||!intakeDate(b.date))return send(res,400,{error:'店別或日期不正確'});
+if(b.names!==undefined&&(!Array.isArray(b.names)||b.names.length>2||b.names.some(n=>typeof n!=='string'||!n.trim()||n.length>30)))return send(res,400,{error:'值班人員不正確'});
 if(b.contactId&&typeof b.contactId!=='string')return send(res,400,{error:'值班人員不正確'});
-db.duty=db.duty||{};db.duty[b.store]=db.duty[b.store]||{};if(b.contactId)db.duty[b.store][b.date]=b.contactId.slice(0,80);else delete db.duty[b.store][b.date];save();return send(res,200,{ok:true})}
+db.duty=db.duty||{};db.duty[b.store]=db.duty[b.store]||{};
+if(Array.isArray(b.names)){const names=b.names.map(n=>n.trim()).filter(n=>!isRemovedPerson(n));if(names.length)db.duty[b.store][b.date]=names.map(nm=>{const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(nm));return c?c.id:'name:'+nm});else delete db.duty[b.store][b.date];audit(req,'手動修改班表',b.store+' '+b.date+' '+(names.join(' ')||'清空'))}
+else if(b.contactId)db.duty[b.store][b.date]=b.contactId.slice(0,80);else delete db.duty[b.store][b.date];save();return send(res,200,{ok:true})}
 if(p==='/api/guest-need-done'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const n=(db.guestNeeds||[]).find(x=>x.id===b.id);if(n)n.done=true;save();return send(res,200,{ok:true})}
 if(p==='/api/contact-card'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);
