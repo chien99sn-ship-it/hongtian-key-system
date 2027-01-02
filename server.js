@@ -989,19 +989,32 @@ function parseMenuLine(line){let t=String(line||'').replace(/[０-９]/g,c=>Stri
 // 流程：上傳照片＋填欄位 -> AI 整張生成紅金賀成交圖（站著的人＋正中間代書保持原樣、左右漫畫化、左上 logo、開發/行銷欄位、底部彩帶標的物）；預覽模式才用系統套版查欄位
 function dealStoreLabel(v){const t=svgClean(String(v||'')).trim().slice(0,14);if(t==='吉安和平'||t==='永慶吉安和平店')return'永慶吉安和平店';if(t==='重劃和平'||t==='永慶重劃和平店')return'永慶重劃和平店';return t||'永慶吉安和平店'}
 function dealNames(v){const arr=Array.isArray(v)?v:String(v||'').split(/[\n,，、\/／;；]+/);return arr.map(x=>svgClean(String(x||'')).trim().slice(0,10)).filter(Boolean).slice(0,4)}
+function dealRandomGuestScene(){
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const people=['約30多歲短髮男士，穿深藍襯衫','約40多歲綁馬尾女士，穿米白針織上衣','約50多歲戴眼鏡男士，穿灰色外套','約30多歲長捲髮女士，穿酒紅上衣','約60多歲短白髮女士，穿淺紫外套','約40多歲平頭男士，穿墨綠POLO衫','約20多歲齊肩髮女士，穿鵝黃上衣','約50多歲微捲短髮男士，穿卡其襯衫','約40多歲盤髮女士，穿湖水藍洋裝式上衣','約30多歲戴圓框眼鏡男士，穿黑白條紋上衣'].sort(()=>Math.random()-.5);
+const poses=['雙手輕放在桌邊，開心看向代書','一手拿筆、一手扶著文件，微笑簽約','雙手比讚，笑得很開心','輕輕拍手慶祝','一手拿著鑰匙模型、一手比讚','雙手交握放在桌上，滿意點頭'].sort(()=>Math.random()-.5);
+const leftCount=pick([1,1,2]),rightCount=pick([1,1,2]);
+let guestIndex=0;
+const side=(label,count)=>label+'坐'+count+'位虛構卡通客人：'+Array.from({length:count},()=>{const i=guestIndex++;return people[i]+'，'+poses[i]}).join('；');
+const seed=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+return '本次隨機組合編號 '+seed+'（只用來確保每次不同，不要把編號寫進圖片）：'+side('桌子左側',leftCount)+'。'+side('桌子右側',rightCount)+'。所有補上的客人彼此長相、髮型、衣服顏色都不可相同，也不可像站著的人或代書。'}
 async function dealAiGenerate(mime,data,f){
 const openaiKey=db.settings.openaiKey||process.env.OPENAI_API_KEY||'';if(!openaiKey&&!db.settings.geminiKey)throw new Error('尚未設定 OpenAI 金鑰（賀成交圖優先）或 Gemini 金鑰，無法 AI 生成。請先到後台 LINE 設定填入 OpenAI 金鑰，或按「預覽版面」先看欄位');
 const devStore=dealStoreLabel(f.devStore),saleStore=dealStoreLabel(f.saleStore);
 const devNames=dealNames(f.devNames),saleNames=dealNames(f.saleNames);
 const mode=['both','dev','sale'].includes(f.mode)?f.mode:'both';
+const guestMode=f.guestMode==='absent'?'absent':'present';
+const guestInstruction=guestMode==='absent'
+?'【客人模式：現場沒客人，隨機補客人】原圖左右兩側沒有客人或只有空椅子。請在桌子左右兩側自然補上虛構的可愛漫畫卡通客人，營造正在簽約成交的熱鬧畫面。'+dealRandomGuestScene()+'補上的客人必須坐在原有椅子／桌邊位置，身體比例、透視、光線與陰影要融入原照片；不可站著、不可擋住站著的人與正中間代書的臉、不可遮住重要文字。客人全部是漫畫卡通風、看不出任何真人樣貌；不要複製、克隆或重用站著的人與代書的臉。即使使用同一張原圖再次生成，也要依本次隨機組合換不同人物、服裝與姿勢。背景牆上招牌保持可辨識。'
+:'【客人模式：現場有客人】左右兩側坐著的人全部改成可愛漫畫卡通風人物，看不出原來的樣貌，姿勢位置大致不變；但此漫畫化絕對不可套用到站著的人與正中間代書。背景牆上招牌保持可辨識。';
 const target=svgClean(String(f.target||'')).trim().slice(0,14)||'標的物';
 const brandLine=devStore===saleStore?(devStore==='永慶吉安和平店'?'花蓮吉安和平加盟店':devStore==='永慶重劃和平店'?'花蓮重劃和平加盟店':devStore):'弘天團隊';
 let panels='';
 if(mode!=='sale')panels+='左側紅金欄位：金牌頭寫「開發」，下面寫「'+devStore+'」，再下面小膠囊寫「業務」，業務名字逐行大金字：'+(devNames.join('、')||'（未填）')+'。';
 if(mode!=='dev')panels+='右側紅金欄位：金牌頭寫「行銷」，下面寫「'+saleStore+'」，再下面小膠囊寫「業務」，業務名字逐行大金字：'+(saleNames.join('、')||'（未填）')+'。';
 const prompt='【最高優先級：鎖臉，違反即失敗】這是照片編輯，不是重新畫一張相似照片。所有站著的人，以及正中間坐著的代書，必須當成從原圖直接剪下貼上的真人照片像素，逐像素保留原臉：同一人、同一張臉、五官形狀與間距、眼睛鼻子嘴巴、眉毛、臉型輪廓、膚色、皺紋痣斑、表情、髮型髮色、眼鏡口罩、衣服與姿勢全部原封不動。嚴禁換臉、重繪臉、美顏、磨皮、瘦臉、年輕化、化妝、改變年齡性別、卡通化、AI修圖感；不可生成長得很像的新臉。若裝飾、欄位或版面會影響這些人的臉，寧可縮小或拿掉裝飾，也不可改臉。'
-+'用這張真實成交照片，整張生成一張高質感紅金賀成交海報，橫式，照片滿版佔畫面主要部分，不要縮成中間一小塊。只允許在照片外圍加紅金框、標題、左右欄位、底部彩帶，並只改左右兩側坐著的人。'
-+'左右兩側坐著的人全部改成可愛漫畫卡通風人物，看不出原來的樣貌，姿勢位置大致不變；但此漫畫化絕對不可套用到站著的人與正中間代書。背景牆上招牌保持可辨識。'
++'用這張真實成交照片，整張生成一張高質感紅金賀成交海報，橫式，照片滿版佔畫面主要部分，不要縮成中間一小塊。只允許在照片外圍加紅金框、標題、左右欄位、底部彩帶，並依客人模式處理左右兩側。'
++guestInstruction
 +'版面照台灣房仲紅金賀成交圖質感：深紅漸層背景、金色流動緞帶、星芒、月桂葉、金色雙線外框，精緻立體，不要平面色塊、不要廉價感。'
 +'左上角：永慶不動產 logo（紅色圓形標誌）＋白字「永慶不動產」，下面紅色膠囊寫「'+brandLine+'」。'
 +'頂部中央：超大金色立體字「賀成交」，左右金色月桂葉。'
@@ -3100,15 +3113,15 @@ if(!m)return send(res,400,{error:'請先上傳成交照片（JPG／PNG）'});
 if(m[2].length>9000000)return send(res,400,{error:'照片太大，請換一張或截圖後再傳'});
 const target=svgClean(String(b.target||'')).trim().slice(0,14);
 if(!target)return send(res,400,{error:'請填標的物（底部彩帶大字，例：鳳林店住）'});
-const fields={devStore:b.devStore,saleStore:b.saleStore,devNames:b.devNames,saleNames:b.saleNames,mode:b.mode,target};
+const fields={devStore:b.devStore,saleStore:b.saleStore,devNames:b.devNames,saleNames:b.saleNames,mode:b.mode,guestMode:b.guestMode==='absent'?'absent':'present',target};
 const cartoonize=b.cartoonize!==false;
 try{let png;let didCartoon=false;
 if(cartoonize){const aiBuf=await dealAiGenerate('image/'+m[1],m[2],fields);didCartoon=true;try{png=await require('sharp')(aiBuf).rotate().png().toBuffer()}catch(e){png=aiBuf}}
 else png=await dealComposePng(Buffer.from(m[2],'base64'),fields);
-db.dealImages=db.dealImages||[];db.dealImages.unshift({at:new Date().toISOString(),by:_s.name||'',target,devStore:dealStoreLabel(b.devStore),devNames:dealNames(b.devNames),saleStore:dealStoreLabel(b.saleStore),saleNames:dealNames(b.saleNames),mode:fields.mode||'both',cartoonized:didCartoon});
+db.dealImages=db.dealImages||[];db.dealImages.unshift({at:new Date().toISOString(),by:_s.name||'',target,devStore:dealStoreLabel(b.devStore),devNames:dealNames(b.devNames),saleStore:dealStoreLabel(b.saleStore),saleNames:dealNames(b.saleNames),mode:fields.mode||'both',guestMode:fields.guestMode,cartoonized:didCartoon});
 db.dealImages=db.dealImages.slice(0,100);
-audit(req,'生成賀成交圖',target+' 開發:'+dealStoreLabel(b.devStore)+' '+dealNames(b.devNames).join(',')+' 行銷:'+dealStoreLabel(b.saleStore)+' '+dealNames(b.saleNames).join(',')+(didCartoon?'（AI整張生成）':'（預覽版面）'));save();
-return send(res,200,{ok:true,cartoonized:didCartoon,image:'data:image/png;base64,'+png.toString('base64')})}
+audit(req,'生成賀成交圖',target+' 開發:'+dealStoreLabel(b.devStore)+' '+dealNames(b.devNames).join(',')+' 行銷:'+dealStoreLabel(b.saleStore)+' '+dealNames(b.saleNames).join(',')+' 客人模式:'+(fields.guestMode==='absent'?'沒客人隨機補卡通客人':'有客人漫畫化')+(didCartoon?'（AI整張生成）':'（預覽版面）'));save();
+return send(res,200,{ok:true,cartoonized:didCartoon,guestMode:fields.guestMode,image:'data:image/png;base64,'+png.toString('base64')})}
 catch(e){return send(res,502,{error:e.message})}}
 
 // ===== 團隊連結點餐 API =====
