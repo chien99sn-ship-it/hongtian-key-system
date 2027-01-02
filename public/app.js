@@ -1483,7 +1483,7 @@ el.innerHTML='<div class="card" style="background:#fff;border-radius:20px;paddin
 +'<label style="'+lab+'">區域</label><input id="salesRegion" list="salesRegions" placeholder="例：吉安鄉" value="'+esc(f.region||'')+'" style="'+inp+'">'
 +'<datalist id="salesRegions">'+['花蓮市','吉安鄉','新城鄉','壽豐鄉','鳳林鎮','玉里鎮','秀林鄉','光復鄉','瑞穗鄉','富里鄉','其他'].map(x=>'<option value="'+x+'">').join('')+'</datalist>'
 +'<label style="'+lab+'">標的物／地址</label><input id="salesTarget" placeholder="例：鳳林店住、吉安透天" value="'+esc(f.target||'')+'" style="'+inp+'">'
-+'<label style="'+lab+'">物件編號（選填）</label><input id="salesCode" placeholder="例：AA1234567" value="'+esc(f.code||'')+'" style="'+inp+'">'
++'<label style="'+lab+'">物件編號（選填，填了成交自動下架）</label><input id="salesCode" placeholder="例：AA1234567" value="'+esc(f.code||'')+'" style="'+inp+'">'
 +'<label style="'+lab+'">成交金額（萬元）</label><input id="salesAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="例：1280" value="'+esc(f.amountWan)+'" style="'+inp+'">'
 +'<label style="'+lab+'">備註（選填）</label><input id="salesNote" placeholder="選填" value="'+esc(f.note||'')+'" style="'+inp+'">'
 +'<button onclick="salesSave()" style="width:100%;background:#2563eb;color:#fff;border:0;border-radius:999px;padding:16px;font-size:21px;font-weight:900">'+(edit?'💾 儲存修改':'➕ 新增成交明細')+'</button>'
@@ -1510,7 +1510,7 @@ code:document.getElementById('salesCode').value.trim(),
 amountWan:document.getElementById('salesAmount').value,
 note:document.getElementById('salesNote').value.trim()};
 try{const d=await post('/api/sales-records/save',rec);window._salesEdit=null;
-await loadSales(rec.date.slice(0,7));alert('已儲存成交明細：'+d.record.date+' '+d.record.store+' '+d.record.amountWan+'萬')}
+await loadSales(rec.date.slice(0,7));alert('已儲存成交明細：'+d.record.date+' '+d.record.store+' '+d.record.amountWan+'萬'+(d.match?'\n'+d.match.message:''))}
 catch(e){alert(e.message)}}
 function salesEdit(id){const r=(window._sales.records||[]).find(x=>x.id===id);if(!r)return;
 window._salesEdit={...r};renderSales();window.scrollTo(0,0)}
@@ -1522,9 +1522,9 @@ if(!text.trim()){alert('先貼上成交明細，一行一筆');return}
 try{const d=await post('/api/sales-records/import',{text});
 await loadSales(window._sales.month);
 const msg=document.getElementById('salesMsg');
-if(msg)msg.innerHTML='帶入完成：新增 '+d.added+' 筆，重複略過 '+d.skipped+' 筆'
+if(msg)msg.innerHTML='帶入完成：新增 '+d.added+' 筆，自動下架 '+(d.delisted||0)+' 筆，重複略過 '+d.skipped+' 筆'+((d.matches&&d.matches.length)?'<br>'+d.matches.map(esc).join('<br>'):'')
 +(d.errors.length?'<br><span style="color:#c00">'+d.errors.map(esc).join('<br>')+'</span>':'');
-alert('帶入完成：新增 '+d.added+' 筆，重複略過 '+d.skipped+' 筆'+(d.errors.length?'，錯誤 '+d.errors.length+' 行（看畫面下方）':''))}
+alert('帶入完成：新增 '+d.added+' 筆，自動下架 '+(d.delisted||0)+' 筆，重複略過 '+d.skipped+' 筆'+(d.errors.length?'，錯誤 '+d.errors.length+' 行（看畫面下方）':''))}
 catch(e){alert(e.message)}}
 async function salesExport(){try{const r=await fetch('/api/sales-records/export?month='+encodeURIComponent(window._sales.month),
 {headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('匯出失敗，請重新登入');
