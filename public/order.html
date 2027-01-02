@@ -4,11 +4,11 @@
 <title>弘天團隊點餐</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#7dd3fc,#c4b5fd 55%,#fda4af);min-height:100vh;color:#1e293b}
+html,body{overflow-x:clip}body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#7dd3fc,#c4b5fd 55%,#fda4af);min-height:100vh;color:#1e293b}
 .wrap{max-width:560px;margin:0 auto;padding:18px 14px 120px}
 .head{background:#fff;border:4px solid #111827;border-radius:28px;padding:18px;text-align:center;box-shadow:8px 8px 0 rgba(30,27,75,.25);transform:rotate(-.6deg)}
 .head h1{margin:0;font-size:40px;font-weight:900;letter-spacing:4px}
-.shop{display:inline-block;margin-top:10px;background:#111827;color:#fff;font-size:22px;font-weight:900;border-radius:999px;padding:6px 22px}
+.shop{display:inline-block;max-width:100%;overflow-wrap:anywhere;margin-top:10px;background:#111827;color:#fff;font-size:22px;font-weight:900;border-radius:999px;padding:6px 22px}
 .meta{margin-top:10px;font-size:17px;font-weight:800;color:#be185d}
 .card{background:#fff;border-radius:24px;padding:18px;margin-top:16px;box-shadow:0 10px 24px rgba(30,27,75,.18)}
 .card h2{margin:0 0 12px;font-size:24px;font-weight:900}
@@ -83,7 +83,7 @@ select,input,textarea{border:1.5px solid #cbd5e1;background:#f8fafc;border-radiu
 const esc=s=>String(s??'').replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 const id=location.pathname.split('/').filter(Boolean).pop();
 let order=null;const qtys={};let cups=[];const setSel={};let setDrinkSweet='半糖',setDrinkIce='少冰';let cur=null;let selSweet='半糖',selIce='少冰',selTops=new Set();
-let mode='self';let operator='';let targetName='';let savedName='';
+let mode='self';let _preloadSeq=0;let operator='';let targetName='';let savedName='';
 function myEntries(){try{return JSON.parse(localStorage.getItem('hongtianOrderEntries:'+id)||'[]')}catch(_){return[]}}
 function saveMyEntry(name,token,op){try{const list=myEntries().filter(x=>x.name!==name);list.push({name,token,operator:op});localStorage.setItem('hongtianOrderEntries:'+id,JSON.stringify(list))}catch(_){}}
 function entryMeta(name){return (order.orderedEntries||[]).find(x=>x.name===name)}
@@ -100,7 +100,7 @@ async function load(){
 }
 function renderGate(mine,alreadyMine){
   document.getElementById('shop').textContent=order.shop;
-  document.getElementById('meta').textContent=(order.deadline?'⏰ 截止：'+order.deadline+'　':'')+'點餐中・已點 '+order.peopleCount+' 人';
+  document.getElementById('meta').textContent=(order.deadline?'⏰ 截止：'+order.deadline+'　':'')+'點餐中・已點 '+(order.peopleCount||0)+' 人';
   document.getElementById('bar').style.display='none';
   const myMeta=alreadyMine?entryMeta(savedName):null;
   const proxied=mine.filter(x=>x.name!==savedName);
@@ -112,7 +112,7 @@ function renderGate(mine,alreadyMine){
     +proxied.map(x=>'<button class="gatebtn edit" onclick="startModify(this.dataset.name)" data-name="'+esc(x.name)+'">✏️ 修改代點品項：'+esc(x.name)+'<small>你幫 '+esc(x.name)+' 代點的那筆</small></button>').join('')
     +'<button class="gatebtn proxy" onclick="startProxy()">👥 替同事代點<small>幫還沒點的同事點，後台會記錄代點人</small></button>'
     +'<button class="smallbtn" style="width:100%;margin-top:14px;padding:12px;font-size:18px" onclick="startSelf()">先看看已點名單／菜單</button></div>'
-    +'<div class="card"><h2>✅ 已點名單（'+order.peopleCount+' 人）</h2><div class="names">'+orderedNamesHtml()+'</div></div>';
+    +'<div class="card"><h2>✅ 已點名單（'+(order.peopleCount||0)+' 人）</h2><div class="names">'+orderedNamesHtml()+'</div></div>';
   if(alreadyMine){const rec=mine.find(x=>x.name===savedName);
     if(rec&&rec.token)fetch('/api/food-order/'+encodeURIComponent(id)+'/entry?name='+encodeURIComponent(savedName)+'&token='+encodeURIComponent(rec.token))
       .then(r=>r.json()).then(d=>{const el=document.getElementById('gateSummary');if(el&&d.ok)el.textContent='目前：'+d.items.map(x=>(x.label||x.name)+(x.qty>1?' x'+x.qty:'')).join('、')+'・共 $'+d.total}).catch(()=>{})}
@@ -124,11 +124,13 @@ function startSelf(){mode='self';operator='';targetName='';resetPicks();render()
 function startProxy(){mode='proxy';operator=savedName||operator||'';targetName='';resetPicks();render()}
 async function startModify(name){targetName=name;operator=savedName||name;mode=name===operator?'modify':'proxy';resetPicks();render();await preloadEntry(name)}
 async function preloadEntry(name){
+  const _seq=++_preloadSeq;
   const banner=document.getElementById('modeBanner');
   const rec=myEntries().find(x=>x.name===name);
   try{
     const r=await fetch('/api/food-order/'+encodeURIComponent(id)+'/entry?name='+encodeURIComponent(name)+'&token='+encodeURIComponent(rec?rec.token:''));
     const d=await r.json().catch(()=>({}));
+    if(_seq!==_preloadSeq)return;
     if(r.ok&&d.ok){applyPicks(d.picks||[],d.note||'');
       if(banner)banner.innerHTML='✏️ 修改 <b>'+esc(name)+'</b> 的品項：原品項已自動帶入，改好按下面「修改送出」就會覆蓋原訂單。後台會記錄這次修改。'}
     else if(banner){banner.className='modebar warn';banner.innerHTML='⚠️ <b>'+esc(name)+'</b> 已有訂單'+(d.by&&d.by!==name?'（'+esc(d.by)+' 代點）':'')+'，但不是這支手機送的，原品項不會帶入。重新選好送出會<b>覆蓋</b>原訂單，請先跟本人確認。'}
@@ -136,7 +138,7 @@ async function preloadEntry(name){
 }
 function applyPicks(picks,note){
   resetPicks();
-  if(order.kind==='drink'){cups=picks.filter(pk=>order.items[pk.i]).map(pk=>({i:pk.i,qty:1,sweet:pk.sweet||'半糖',ice:pk.ice||'少冰',toppings:[...(pk.toppings||[])]}));drawCart()}
+  if(order.kind==='drink'){cups=[];picks.filter(pk=>order.items[pk.i]).forEach(pk=>{const q=Math.max(1,Math.min(20,+pk.qty||1));for(let k=0;k<q;k++)cups.push({i:pk.i,qty:1,sweet:pk.sweet||'半糖',ice:pk.ice||'少冰',toppings:[...(pk.toppings||[])]})});drawCart()}
   else if(order.kind==='set'){picks.forEach(pk=>{if(!order.items[pk.i])return;const sec=order.items[pk.i].section||'其他';setSel[sec]=pk.i;if(sec==='飲料'){setDrinkSweet=pk.sweet||'半糖';setDrinkIce=pk.ice||'少冰'}});refreshSetButtons()}
   else{picks.forEach(pk=>{qtys[pk.i]=pk.qty;const el=document.getElementById('q'+pk.i);if(el)el.textContent=pk.qty})}
   const n=document.getElementById('note');if(n)n.value=note||'';
@@ -172,9 +174,9 @@ function setSelectValue(sel,val){if(!sel||!val)return false;
   sel.value='__other';return false}
 function render(){
   document.getElementById('shop').textContent=order.shop;
-  document.getElementById('meta').textContent=(order.deadline?'⏰ 截止：'+order.deadline+'　':'')+(order.status==='closed'?'已結單':'點餐中・已點 '+order.peopleCount+' 人');
+  document.getElementById('meta').textContent=(order.deadline?'⏰ 截止：'+order.deadline+'　':'')+(order.status==='closed'?'已結單':'點餐中・已點 '+(order.peopleCount||0)+' 人');
   const isDrink=order.kind==='drink';const isSet=order.kind==='set';
-  const itemRow=(it,i)=>'<div class="item" data-name="'+esc(it.name.toLowerCase())+'"><div class="nm">'+esc(it.name)+'</div><div class="pr">'+(it.price?'$'+it.price:'附餐')+'</div>'+(isDrink?'<button class="addbtn" onclick="openCup('+i+')">＋加一杯</button>':isSet?'<button class="addbtn setbtn" id="setbtn'+i+'" onclick="pickSet('+i+')">選這個</button>':'<div class="qty"><button class="minus" onclick="chg('+i+',-1)">−</button><b id="q'+i+'">0</b><button onclick="chg('+i+',1)">＋</button></div>')+'</div>';
+  const itemRow=(it,i)=>'<div class="item" data-name="'+esc(String(it.name||'').toLowerCase())+'"><div class="nm">'+esc(it.name||'')+'</div><div class="pr">'+(it.price?'$'+esc(it.price):'附餐')+'</div>'+(isDrink?'<button class="addbtn" onclick="openCup('+i+')">＋加一杯</button>':isSet?'<button class="addbtn setbtn" id="setbtn'+i+'" onclick="pickSet('+i+')">選這個</button>':'<div class="qty"><button class="minus" onclick="chg('+i+',-1)">−</button><b id="q'+i+'">0</b><button onclick="chg('+i+',1)">＋</button></div>')+'</div>';
   let items='';
   if(isSet){const secs=order.sections&&order.sections.length?order.sections:[...new Set(order.items.map(x=>x.section||'其他'))];
     items=secs.map(sec=>'<h3 style="font-size:24px;margin:20px 0 4px;background:#111827;color:#fde047;border-radius:14px;padding:10px 16px">'+esc(sec)+(sec==='主菜'?'（必選）':'（選一項，可不選）')+'</h3>'
@@ -190,7 +192,7 @@ function render(){
     +'<div class="card"><h2>'+(isDrink?'🧋 選飲料':isSet?'🥩 牛排套餐（每段選一項）':'🍽️ 選餐點')+'</h2>'+(isSet?'<p style="font-weight:800;color:#64748b">沙拉／前菜／湯品／主菜／飲料／甜點每段選一項，主菜必選，飲料再選甜度冰塊。</p>':'')+'<div id="items">'+items+'</div><div class="err" id="noItem" style="display:none">找不到這個品項，換個關鍵字試試</div>'
     +'<label>備註'+(isDrink?'（其他需求，甜冰加料不用寫這裡）':'（不要辣…）')+'</label><textarea id="note" rows="2" placeholder="沒有就不用填"></textarea>'
     +'<div class="err" id="err"></div></div>'
-    +'<div class="card"><h2>✅ 已點名單（'+order.peopleCount+' 人）</h2><div class="names">'+orderedNamesHtml()+'</div>'
+    +'<div class="card"><h2>✅ 已點名單（'+(order.peopleCount||0)+' 人）</h2><div class="names">'+orderedNamesHtml()+'</div>'
     +'<p style="font-weight:800;color:#64748b">點錯了？重新整理進來，先選「修改品項」就會帶入原品項；幫同事點選「替同事代點」。</p></div>';
   const nameSel=document.getElementById('name');
   if(mode==='self'){
@@ -233,17 +235,17 @@ function refreshAllPicks(){
   updTotal();
 }
 function filterItems(){const q=document.getElementById('q').value.trim().toLowerCase();let n=0;document.querySelectorAll('#items .item').forEach(el=>{const show=!q||el.dataset.name.includes(q);el.style.display=show?'flex':'none';if(show)n++});document.getElementById('qhint').textContent=q?('找到 '+n+' 項（共 '+order.items.length+' 項）'):('共 '+order.items.length+' 項，打字就只顯示符合的');document.getElementById('noItem').style.display=n?'none':'block'}
-function chipRow(title,vals,sel,fn){return '<label>'+esc(title)+'</label><div class="chips">'+vals.map(v=>'<button type="button" class="chip'+(v===sel?' on':'')+'" onclick="'+fn+'(\''+esc(v)+'\')">'+esc(v)+'</button>').join('')+'</div>'}
+function chipRow(title,vals,sel,fn){return '<label>'+esc(title)+'</label><div class="chips">'+vals.map(v=>'<button type="button" class="chip'+(v===sel?' on':'')+'" data-v="'+esc(v)+'" onclick="'+fn+'(this.dataset.v)">'+esc(v)+'</button>').join('')+'</div>'}
 function openCup(i){cur=i;selSweet='半糖';selIce='少冰';selTops=new Set();drawCustom();document.getElementById('custom').scrollIntoView({behavior:'smooth',block:'center'})}
 function setSweet(v){selSweet=v;drawCustom()} function setIce(v){selIce=v;drawCustom()}
 function toggleTop(n){selTops.has(n)?selTops.delete(n):selTops.add(n);drawCustom()}
 function cupPrice(i,tops){return (Number(order.items[i].price)||0)+(tops||[]).reduce((s,n)=>{const t=(order.toppings||[]).find(x=>x.name===n);return s+(t?t.price:0)},0)}
 function drawCustom(){const el=document.getElementById('custom');if(cur===null){el.style.display='none';return}const it=order.items[cur];
 el.style.display='block';
-el.innerHTML='<h2>🧋 '+esc(it.name)+' $'+it.price+'</h2><p style="font-weight:800;color:#64748b;margin:0">這一杯的甜度、冰塊、加料自己選；要不同口味就再加一杯。</p>'
+el.innerHTML='<h2>🧋 '+esc(it.name||'')+' $'+esc(it.price||0)+'</h2><p style="font-weight:800;color:#64748b;margin:0">這一杯的甜度、冰塊、加料自己選；要不同口味就再加一杯。</p>'
 +chipRow('甜度',order.sweets||['全糖','少糖','半糖','微糖','1分糖','無糖'],selSweet,'setSweet')
 +chipRow('冰塊',order.ices||['正常冰','少冰','微冰','去冰','溫','熱'],selIce,'setIce')
-+'<label>加料（可複選）</label><div class="chips">'+(order.toppings||[]).map(t=>'<button type="button" class="chip'+(selTops.has(t.name)?' on':'')+'" onclick="toggleTop(\''+esc(t.name)+'\')">'+esc(t.name)+' +$'+t.price+'</button>').join('')+'</div>'
++'<label>加料（可複選）</label><div class="chips">'+(order.toppings||[]).map(t=>'<button type="button" class="chip'+(selTops.has(t.name)?' on':'')+'" data-name="'+esc(t.name)+'" onclick="toggleTop(this.dataset.name)">'+esc(t.name)+' +$'+t.price+'</button>').join('')+'</div>'
 +'<button class="addbtn" style="width:100%;font-size:24px;padding:16px" onclick="addCup()">加入這一杯・$'+cupPrice(cur,[...selTops])+'</button>'
 +'<button class="smallbtn" style="width:100%;margin-top:10px;padding:12px" onclick="cur=null;drawCustom()">取消</button>'}
 function addCup(){cups.push({i:cur,qty:1,sweet:selSweet,ice:selIce,toppings:[...selTops]});cur=null;drawCustom();drawCart();updTotal();document.getElementById('cart').scrollIntoView({behavior:'smooth',block:'center'})}
