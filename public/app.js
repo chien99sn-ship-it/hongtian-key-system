@@ -11,7 +11,7 @@ function needCard(n){const _old=!n.done&&(Date.now()-new Date(n.lastAt||n.at).ge
 const app=document.getElementById('app');
 window._storeSite=localStorage.getItem('storeSite')||'';
 function setStoreSite(v){window._storeSite=v;localStorage.setItem('storeSite',v);home();}
-function storeSwitchHtml(){const cur=window._storeSite||'';const btn=(v,label)=>'<button class="'+(cur===v?'':'ghost')+'" style="flex:1 1 0;min-width:0;font-size:17px;font-weight:900;padding:12px 4px;white-space:nowrap" onclick="setStoreSite(\''+v+'\')">'+label+'</button>';return '<div class="card" style="display:flex;gap:6px;align-items:center;overflow:hidden">'+btn('','兩店全部')+btn('吉安和平','吉安和平')+btn('重劃和平','重劃和平')+'</div>'}
+function storeSwitchHtml(){const cur=window._storeSite||'';const btn=(v,label)=>'<button class="'+(cur===v?'on':'')+'" onclick="setStoreSite(\''+v+'\')">'+label+'</button>';return '<div class="store-switch">'+btn('','全部物件')+btn('吉安和平','吉安和平')+btn('重劃和平','重劃和平')+'</div>'}
 const esc=s=>String(s??'').replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'',sharedPin=localStorage.getItem('sharedPin')==='1',superAdminSet=localStorage.getItem('superAdminSet')==='1';
 const isSuper=()=>role==='superadmin';const isAdmin=()=>role==='admin'||role==='superadmin';
@@ -98,16 +98,16 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   const expiring=s.properties.filter(p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-now<7*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>now);
   const unbound=s.properties.filter(p=>p.agent&&!/^\d{4}[\/\-]\d{1,2}/.test(p.agent)&&['委託中','已延期'].includes(p.status)&&!p.agentLineId&&!(s.contacts||[]).some(c=>c.name&&c.name===p.agent));
   const expired=s.properties.filter(p=>p.status==='已過期'||(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<now&&['委託中','已延期'].includes(p.status)));
-  window._contacts=s.contacts||[];window._duty=s.duty||{};window._secretaryId=s.settings.secretaryId||'';
+  {const _hr=document.getElementById('headRole');if(_hr)_hr.textContent=roleLabel(role)}window._contacts=s.contacts||[];window._duty=s.duty||{};window._secretaryId=s.settings.secretaryId||'';
   app.innerHTML=`
-  <div class="page" data-page="home">${storeSwitchHtml()}<div class="stats">
-    <div class="card stat" style="cursor:pointer" onclick="statGo('all')"><b>${s.properties.filter(p=>['委託中','已延期'].includes(p.status)).length}</b>有效物件</div>
-    <div class="card stat" style="cursor:pointer" onclick="statGo('out')"><b>${out.length}</b>借出中</div>
-    <div class="card stat" style="cursor:pointer" onclick="goPage('pending')"><b>${pending.length}</b>待確認歸還</div>
-    <div class="card stat" style="cursor:pointer" onclick="statGo('overdue')"><b>${overdue.length}</b>逾時未還</div>
-    <div class="card stat" style="cursor:pointer" onclick="goPage('reviews')"><b>${(s.reviews||[]).length}</b>待審核</div><div class="card stat" style="cursor:pointer" onclick="goPage('needs')"><b>${(s.guestNeeds||[]).filter(n=>!n.done).length}</b>🆕客人需求</div>
-  </div>
-  <div class="card app-apps"><h3>常用功能</h3><div class="app-grid">
+  <div class="page" data-page="home"><div class="card stats-card">${storeSwitchHtml()}<div class="stats">
+    <div class="card stat" style="cursor:pointer" onclick="statGo('all')"><span class="stat-label"><i class="dot navy"></i>有效物件</span><b>${s.properties.filter(p=>['委託中','已延期'].includes(p.status)).length}</b></div>
+    <div class="card stat" style="cursor:pointer" onclick="statGo('out')"><span class="stat-label"><i class="dot orange"></i>借出中</span><b>${out.length}</b></div>
+    <div class="card stat" style="cursor:pointer" onclick="goPage('pending')"><span class="stat-label"><i class="dot blue"></i>待確認歸還</span><b>${pending.length}</b></div>
+    <div class="card stat" style="cursor:pointer" onclick="statGo('overdue')"><span class="stat-label"><i class="dot red"></i>逾時未還</span><b>${overdue.length}</b></div>
+    <div class="card stat" style="cursor:pointer" onclick="goPage('reviews')"><span class="stat-label"><i class="dot teal"></i>待審核</span><b>${(s.reviews||[]).length}</b></div><div class="card stat" style="cursor:pointer" onclick="goPage('needs')"><span class="stat-label"><i class="dot purple"></i>客人需求</span><b>${(s.guestNeeds||[]).filter(n=>!n.done).length}</b></div>
+  </div></div>
+  <div class="card app-apps"><h3 class="section-title">常用功能</h3><div class="app-grid">
     <button class="app-icon" onclick="goPage('cabinet')"><span class="ai ai-blue">🔑</span>鑰匙櫃</button>
     <button class="app-icon" onclick="goPage('org')"><span class="ai ai-teal">🏠</span>物件</button>
     <button class="app-icon" onclick="goPage('outlist')"><span class="ai ai-orange">👤</span>在誰身上</button>
@@ -117,7 +117,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button class="app-icon" onclick="goPage('sales');loadSales()"><span class="ai ai-red">📊</span>成交明細</button>
     <button class="app-icon" onclick="goPage('more')"><span class="ai ai-gray">•••</span>更多</button>
   </div></div>
-  ${(overdue.length||pending.length||(isAdmin()&&(expiring.length||expired.length||unbound.length)))?`<div class="card"><h3>提醒</h3>
+  ${(overdue.length||pending.length||(isAdmin()&&(expiring.length||expired.length||unbound.length)))?`<div class="card"><h3 class="section-title">今日待辦</h3>
   ${overdue.map(r=>`<p><span class="badge over">逾時未還</span> ${esc(r.code)} ${esc(r.name)} ${esc(r.phone)}</p>`).join('')}
   ${pending.map(r=>`<p style="cursor:pointer" onclick="goPage('pending')"><span class="badge out">待確認歸還</span> ${esc(r.code)} ${esc(r.name)}</p>`).join('')}
   ${isAdmin()&&expiring.length?`<button style="background:#f0b429;color:#333" onclick="document.getElementById('expSoon').style.display=document.getElementById('expSoon').style.display==='none'?'block':'none'">⚠️ 快過期 ${expiring.length} 件（點開看清單）</button><div id="expSoon" style="display:none"><label>選業務查詢</label><select onchange="document.querySelectorAll('#expSoon p[data-agent]').forEach(el=>el.style.display=(!this.value||el.dataset.agent===this.value)?'block':'none')"><option value="">全部業務（${expiring.length} 件）</option>${[...new Set(expiring.map(p=>p.agent||'未填'))].sort().map(n=>'<option value="'+esc(n)+'">'+esc(n)+'（'+expiring.filter(p=>(p.agent||'未填')===n).length+' 件）</option>').join('')}</select>${expiring.map(p=>`<p data-agent="${esc(p.agent||'未填')}" style="background:#fff3b0;border:2px solid #f0b429;border-radius:12px;padding:10px 14px">${esc(p.code)} ${esc(p.address)}（${esc(p.commissionEnd)}）承辦人 ${esc(p.agent)}</p>`).join('')}</div>`:''}
@@ -151,7 +151,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   <div class="card more-card"><div class="more-row static"><span class="ai ai-gray">👤</span><span class="more-label">目前身分</span><span class="more-value">${roleLabel(role)}</span></div>
   <button class="more-row danger-row" onclick="logout()"><span class="ai ai-red">⎋</span><span class="more-label">登出</span><span class="more-chev">›</span></button></div>
   </div>
-  <nav class="tabbar no-print">
+  <nav class="tabbar no-print${window._tabbarHidden?' tabbar-hidden':''}" aria-hidden="${window._tabbarHidden?'true':'false'}">
     <button data-page="home" onclick="goPage('home')"><span class="tb-icon">🏠</span>首頁</button>
     <button data-page="cabinet" onclick="goPage('cabinet')"><span class="tb-icon">🔑</span>鑰匙</button>
     <button data-page="org" onclick="goPage('org')"><span class="tb-icon">🏠</span>物件</button>
@@ -511,9 +511,17 @@ function setFilter(f){_filter=f;filterCabinet()}
 function goSub(sub,keep){window._sub=sub;document.querySelectorAll('.subpage').forEach(el=>el.style.display=(el.dataset.sub===sub||(sub==='push'&&el.dataset.sub==='push2'))?'block':'none');
 document.querySelectorAll('button[data-sub]').forEach(b=>{b.style.background=b.dataset.sub===sub?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.sub===sub?'#fff':''});
 if(!keep)window.scrollTo(0,0)}
+let _tabbarLastY=Math.max(0,window.scrollY||0),_tabbarTicking=false;
+function setTabbarHidden(hidden){window._tabbarHidden=!!hidden;const bar=document.querySelector('.tabbar');if(bar){bar.classList.toggle('tabbar-hidden',window._tabbarHidden);bar.setAttribute('aria-hidden',window._tabbarHidden?'true':'false')}}
+function updateTabbarOnScroll(){_tabbarTicking=false;const y=Math.max(0,window.scrollY||0),delta=y-_tabbarLastY;
+if(y<80){setTabbarHidden(false);_tabbarLastY=y;return}
+if(delta>10){setTabbarHidden(true);_tabbarLastY=y}
+else if(delta<-8){setTabbarHidden(false);_tabbarLastY=y}}
+window.addEventListener('scroll',()=>{if(!_tabbarTicking){_tabbarTicking=true;requestAnimationFrame(updateTabbarOnScroll)}},{passive:true});
+document.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('.tabbar'))setTabbarHidden(false)});
 function goPage(pg,keep){if(pg==='deal'&&!isSuper())pg='home';if((pg==='nego'||pg==='peer')&&!sharedPin)pg='home';if((pg==='manage'||pg==='settings')&&!isAdmin())pg='home';window._page=pg;document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
 const _main=['home','cabinet','org','intake','more'].includes(pg)?pg:'more';document.querySelectorAll('.tabbar button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===_main));
-if(!keep)window.scrollTo(0,0);const _cs=document.getElementById('cabinetSearch');if(_cs)_cs.style.top='8px'}
+if(!keep){setTabbarHidden(false);_tabbarLastY=0;window.scrollTo(0,0)}else setTabbarHidden(!!window._tabbarHidden);const _cs=document.getElementById('cabinetSearch');if(_cs)_cs.style.top='8px'}
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const q=document.getElementById('q').value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
@@ -728,7 +736,7 @@ async function uploadPhoto(code,input){const f=input.files[0];if(!f)return;const
 async function dutyAuto(store){const ids=[...document.querySelectorAll('.dutyPick[data-store="'+store+'"]:checked')].map(x=>x.value);try{await post('/api/duty-auto',{store,ids});alert(store+'店已自動排未來30天');home(true)}catch(e){alert(e.message)}}
 async function uploadCard(id,input){const f=input.files[0];if(!f)return;const _y=window.scrollY;const r=new FileReader();r.onload=async()=>{try{await post('/api/contact-card',{id,image:r.result});const lb=input.closest('label');if(lb&&!lb.parentElement.textContent.includes('已有名片')){const b=document.createElement('span');b.className='badge ok';b.textContent='已有名片';lb.after(b)}alert('名片已上傳，客人打姓名＋名片就會自動發送');window.scrollTo(0,_y)}catch(e){alert(e.message)}};r.readAsDataURL(f)}
 async function saveContactName(id,i){try{await post('/api/line-contact-name',{id,name:document.getElementById('contactName'+i).value})}catch(e){alert(e.message)}}
-async function refreshTab(t){const y=window.scrollY;try{const s=await api('/api/state'+(window._storeSite?'?store='+encodeURIComponent(window._storeSite):''));window._state=s;window._contacts=s.contacts||[];window._duty=s.duty||{};window._secretaryId=s.settings.secretaryId||'';showTab(t);window.scrollTo(0,y)}catch(e){}}
+async function refreshTab(t){const y=window.scrollY;try{const s=await api('/api/state'+(window._storeSite?'?store='+encodeURIComponent(window._storeSite):''));window._state=s;{const _hr=document.getElementById('headRole');if(_hr)_hr.textContent=roleLabel(role)}window._contacts=s.contacts||[];window._duty=s.duty||{};window._secretaryId=s.settings.secretaryId||'';showTab(t);window.scrollTo(0,y)}catch(e){}}
 async function unbindSecretary(){if(!confirm('確定解綁秘書？解綁後秘書不會再收到 LINE 通知。'))return;
 try{await post('/api/line-unbind-secretary',{});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function deleteContact(id){if(!confirm('確定解綁此 ID？'))return;

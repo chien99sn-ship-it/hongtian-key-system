@@ -51,13 +51,24 @@ select,input,textarea{width:100%;font-size:22px;font-weight:800;padding:14px;bor
 .modebar.warn{background:#fee2e2;border-color:#dc2626;color:#991b1b}
 .closed{background:#fee2e2;border:3px solid #dc2626;color:#991b1b;border-radius:18px;padding:16px;font-size:22px;font-weight:900;text-align:center;margin-top:16px}
 
-/* iOS 毛玻璃（2027-01-02） */
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro TC","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(560px 420px at 6% -4%,rgba(96,190,255,.9),transparent 62%),radial-gradient(560px 440px at 98% 8%,rgba(190,160,255,.85),transparent 62%),radial-gradient(620px 480px at 50% 112%,rgba(110,231,183,.8),transparent 62%),linear-gradient(165deg,#e8f3ff,#f1ecff 52%,#e9fbf2);background-attachment:fixed;color:#0b1220}
-.head,.card{background:rgba(255,255,255,.62);backdrop-filter:blur(28px) saturate(190%);-webkit-backdrop-filter:blur(28px) saturate(190%);border:1px solid rgba(255,255,255,.9);box-shadow:0 18px 44px rgba(31,64,110,.16),inset 0 1px 0 #fff;transform:none}
+/* 企業金融 Material 版（2027-01-02） */
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro TC","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#061c30 0,#0a2f4d 210px,#c9a227 210px,#c9a227 213px,#eef2f6 213px);background-attachment:fixed;color:#0a1f33}
+.head{background:transparent;border:0;box-shadow:none;transform:none;color:#fff;padding:22px 18px 26px}
 .head h1{font-size:32px;letter-spacing:2px}
-select,input,textarea{border:1.5px solid rgba(255,255,255,.95);background:rgba(255,255,255,.82);border-radius:16px}
-.bar{background:rgba(255,255,255,.68);backdrop-filter:blur(30px) saturate(200%);-webkit-backdrop-filter:blur(30px) saturate(200%);border-top:1px solid rgba(255,255,255,.95)}
-.search{background:rgba(255,255,255,.62);backdrop-filter:blur(24px) saturate(190%);-webkit-backdrop-filter:blur(24px) saturate(190%);border:1px solid rgba(255,255,255,.9)}
+.shop{background:#c8102e;color:#fff}
+.meta{color:#b9cbdd}
+.card{background:#fff;border:1px solid rgba(8,38,63,.05);border-radius:22px;box-shadow:0 10px 30px rgba(8,38,63,.10),0 2px 6px rgba(8,38,63,.06)}
+select,input,textarea{border:1.5px solid #cbd5e1;background:#f8fafc;border-radius:14px}
+.bar{background:#fff;border-top:1px solid #e2e8f0;box-shadow:0 -8px 24px rgba(8,38,63,.10)}
+.search{background:#fff;border:1px solid rgba(8,38,63,.06);box-shadow:0 10px 30px rgba(8,38,63,.10)}
+#submit{background:#08263f;border-radius:14px}
+.chip{border:1.5px solid #cbd5e1}
+.chip.on{background:#08263f;color:#fff;border-color:#08263f}
+.addbtn{background:#08263f}
+.qty button{border:2px solid #08263f;background:#fdf3d7}
+.gatebtn{border:2px solid #08263f}
+.gatebtn.edit{background:#fdf3d7}
+.gatebtn.proxy{background:#08263f;color:#fff}
 @media(min-width:900px){.wrap{max-width:760px}.bar .in{max-width:760px}}
 </style></head><body>
 <div class="wrap">
