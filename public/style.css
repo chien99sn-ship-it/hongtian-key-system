@@ -277,3 +277,16 @@ body.sub-view main{padding-top:0}
 .out-holder{font-size:18px}
 @media (min-width:900px){body.sub-view .bg{background:radial-gradient(560px 560px at 104% -300px,transparent 58%,rgba(255,255,255,.13) 58.5%,transparent 59.5%),linear-gradient(180deg,#061c30 0,#0a2f4d 154px,var(--gold) 154px,var(--gold) 157px,#eef2f6 157px)}body.sub-view .app-head{padding-left:28px;padding-right:28px}.page:not([data-page="home"]) .card{padding:18px}}
 @media (max-width:640px){body.sub-view .app-head h1{font-size:23px}.page:not([data-page="home"]) .card{padding:15px}}
+
+/* 2027-01-02 優化批次：待辦直接處理／異常整理／分批清單 */
+.todo-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}
+.todo-row:last-child{border-bottom:0}
+.todo-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.todo-actions button{margin:0}
+button.small{padding:8px 12px;font-size:15px;border-radius:999px}
+.batch-more{display:block;width:100%;margin:10px 0 4px;font-weight:900}
+.warn-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #fecaca}
+.warn-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.warn-actions button{margin:0}
+#intakeHomeCard{border-top:4px solid #0ea5e9}
+@media(max-width:640px){.todo-row,.warn-row{align-items:flex-start}.todo-actions,.warn-actions{justify-content:flex-start}}
