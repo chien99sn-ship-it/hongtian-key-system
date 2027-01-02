@@ -126,6 +126,8 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button data-page="duty" onclick="goPage('duty')">🗓️ 值班班表</button>
     <button data-page="food" onclick="goPage('food');loadFood()">🍱 團隊點餐</button>
     <button data-page="deal" onclick="goPage('deal');renderDeal()">🎉 賀成交圖</button>
+    <button data-page="nego" onclick="goPage('nego');renderNegotiation()">🤝 議價分析</button>
+    <button data-page="peer" onclick="goPage('peer');renderPeer()">🏘️ 同業比對</button>
 <div class="page" data-page="needs" style="display:none"><div class="card"><h3>🆕 客人需求（訂閱新物件：${s.subscribers||0} 人）</h3><p style="font-size:20px;font-weight:900;background:#fff3e0;border-radius:12px;padding:10px">🗓️ ${esc(todayDutyText())}</p><h4>🔴 未處理</h4>${(s.guestNeeds||[]).filter(n=>!n.done).map(needCard).join('')||'<p>尚無未處理需求。</p>'}<h4>🟢 已處理</h4>${(s.guestNeeds||[]).filter(n=>n.done).map(needCard).join('')||'<p>尚無已處理。</p>'}</div></div>
     ${role==='admin'?'<button data-page=\"manage\" onclick="goPage(\'manage\')">物件管理</button><button data-page=\"settings\" onclick="goPage(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" style="flex:0 0 auto;padding:10px 16px;font-size:15px" onclick="logout()">登出</button>
@@ -152,6 +154,8 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   <div class="page" data-page="intake" style="display:none"><div id="tab-intake"><div class="card"><p>載入進案統計中…</p></div></div></div>
   <div class="page" data-page="food" style="display:none"><div id="tab-food"><div class="card"><p>載入點餐中…</p></div></div></div>
   <div class="page" data-page="deal" style="display:none"><div id="tab-deal"></div></div>
+  <div class="page" data-page="nego" style="display:none"><div id="tab-nego"></div></div>
+  <div class="page" data-page="peer" style="display:none"><div id="tab-peer"></div></div>
   <div class="page" data-page="records" style="display:none"><h2 style="margin:16px 4px 8px">借還紀錄</h2><div id="tab-records"></div></div>
   ${role==='admin'?'<div class="page" data-page="manage" style="display:none"><h2 style="margin:16px 4px 8px">物件管理／匯入</h2><div id="tab-manage"></div></div><div class="page" data-page="settings" style="display:none"><h2 style="margin:16px 4px 8px">LINE 設定</h2><div id="tab-settings"></div></div>':''}
   <div class="page" data-page="duty" style="display:none">${role==='admin'?'<div class="card"><h3>🎲 自動排班</h3><p style="font-weight:800">每天每店2人（早班1人＋晚班1人、同日不重複），隨機分配、次數盡量平均、盡量不連續值班。</p><p>不排班：吉安和平 古家銘、唐嘉萍；重劃和平 羅建櫻、林佳樺、唐嘉萍。</p><label style="font-weight:900;font-size:18px">月份 <input type="month" id="dutyAutoMonth" style="font-size:20px;padding:8px"></label><button onclick="dutyAutoPreview()" style="width:100%;font-size:20px;margin-top:10px">🎲 自動排班（先預覽）</button><div id="dutyAutoBox"></div></div>':''}<div class="card"><h3>📋 貼上每月值班清單</h3><p>一行一天：2026-12-20 吉安和平 王小明 李小華（重劃店寫重劃和平）</p><textarea id="dutyPaste" rows="6" placeholder="貼上清單"></textarea><button onclick="dutyPaste()" style="width:100%;font-size:20px">⚡ 自動填入班表</button><p style="font-weight:800">手動修改：點月曆任一天，輸入早班、晚班姓名（空格分開），清空按確定可刪除當天班表。</p><div class="tabs"><button class="ghost" onclick="window._dutyOff=(window._dutyOff||0)-1;home(true);goPage('duty')">⬅️ 上個月</button><button class="ghost" onclick="window._dutyOff=0;home(true);goPage('duty')">本月</button><button class="ghost" onclick="window._dutyOff=(window._dutyOff||0)+1;home(true);goPage('duty')">下個月 ➡️</button></div></div>${['吉安和平','重劃和平'].map(store=>{const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));now.setMonth(now.getMonth()+(window._dutyOff||0));const y=now.getFullYear(),mo=now.getMonth();const first=new Date(y,mo,1).getDay();const days=new Date(y,mo+1,0).getDate();const nameOf=v=>{const ids=Array.isArray(v)?v:(v?[v]:[]);return ids.map(id=>String(id).startsWith('name:')?String(id).slice(5):((s.contacts||[]).find(c=>c.id===id)||{}).name||'').filter(Boolean)};let cells='';const todayDs=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});for(let i=0;i<first;i++)cells+='<div style="min-width:0;min-height:58px"></div>';for(let d=1;d<=days;d++){const ds=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');const names=nameOf(((s.duty||{})[store]||{})[ds]);const dow=new Date(y,mo,d).getDay();const weekend=dow===0||dow===6;const isToday=ds===todayDs;const labels=[0,1].map(i=>names[i]?'<div style="background:'+(i===0?'#e3f0ff':'#ffeedd')+';color:'+(i===0?'#0a3d91':'#9a4a00')+';border-radius:5px;padding:2px 1px;margin-top:3px;font-size:11px;line-height:1.25;font-weight:800;white-space:nowrap;overflow:hidden;text-align:center;letter-spacing:-.5px">'+(i===0?'早 ':'晚 ')+esc(names[i])+'</div>':'<div style="margin-top:3px;font-size:11px;line-height:1.25;padding:2px 1px;color:#c3ccd8;text-align:center">—</div>').join('');cells+='<div onclick="editDuty(\''+store+'\',\''+ds+'\')" style="cursor:pointer;min-width:0;min-height:58px;box-sizing:border-box;border:1px solid '+(isToday?'#0a2a5e':'#e2e8f2')+';border-radius:8px;padding:3px 2px;background:#fff;overflow:hidden"><div style="text-align:left;line-height:1"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:50%;font-size:13px;font-weight:900;'+(isToday?'background:#0a2a5e;color:#fff':'color:'+(weekend?'#d92d20':'#10233f'))+'">'+d+'</span></div>'+labels+'</div>'}return '<div class="card" style="background:#fff;border-radius:16px;padding:12px 8px;box-sizing:border-box;max-width:100%;overflow:hidden"><h3 style="color:#0a2a5e;margin:2px 4px 10px">🗓️ '+store+'店 '+y+'年'+(mo+1)+'月值班表</h3><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;font-weight:900;font-size:13px;color:#fff;background:#0a2a5e;border-radius:8px;padding:6px 0;margin-bottom:4px"><div style="color:#ffb3ab">日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div style="color:#ffb3ab">六</div></div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;width:100%;box-sizing:border-box">'+cells+'</div><p style="margin:8px 4px 0;font-size:13px;font-weight:700;color:#5b6b82"><span style="background:#e3f0ff;color:#0a3d91;border-radius:4px;padding:1px 6px">早</span> 早班　<span style="background:#ffeedd;color:#9a4a00;border-radius:4px;padding:1px 6px">晚</span> 晚班　點日期可手動修改</p></div>'}).join('')}${(()=>{const rows=s.dutySwaps||[];const fmt=iso=>{const d=new Date(iso);return isNaN(d)?esc(iso||''):d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})};return '<div class="card"><button class="ghost" style="width:100%;font-size:20px;font-weight:900;text-align:left" onclick="const b=document.getElementById(\'dutySwapBox\');b.style.display=b.style.display===\'none\'?\'block\':\'none\'">🔄 換班紀錄（'+rows.length+' 筆）▼</button><div id="dutySwapBox" style="display:none"><p style="font-weight:800;color:#5b6b82">申請紀錄不可刪除；業務只看得到與自己相關的紀錄。</p>'+(rows.length?rows.map(r=>'<div style="border:1px solid #dbe4f0;border-radius:12px;padding:10px 12px;margin:8px 0;background:#f8fbff"><b>'+fmt(r.at)+' 申請</b>　'+esc(r.applicantName||r.from||'')+'（'+esc(r.applicantRole||'業務')+'・'+esc(r.source||'私訊')+'）<br><b>'+esc(r.store||'')+' '+esc(r.date||'')+' '+esc(r.shift||'')+'</b>：'+esc(r.from||'')+' → '+esc(r.to||'')+'</div>').join(''):'<p>尚無換班紀錄。</p>')+'</div></div>'})()}</div>
@@ -331,7 +335,8 @@ function showTab(t,elOverride){
     <p style="font-size:20px;font-weight:800">目前秘書：${s.settings.secretaryId?esc(((s.contacts||[]).find(c=>c.id===s.settings.secretaryId)||{}).name||'已綁定（未標姓名）'):'未設定'}</p>
     <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
     ${s.settings.secretaryId?'<button class="danger" onclick="unbindSecretary()">解綁秘書</button>':'<p>目前未綁定秘書。</p>'}
-    <label>Gemini AI 金鑰（LINE 智能回覆用，填入後儲存不會顯示）</label><input id="geminiKey" type="password" placeholder="貼上 Gemini API key">
+    <label>OpenAI 金鑰（賀成交圖優先用，較便宜，填入後儲存不會顯示）</label><input id="openaiKey" type="password" placeholder="貼上 OpenAI API key（sk-...）">
+    <label>Gemini AI 金鑰（LINE 智能回覆／成交圖備援，填入後儲存不會顯示）</label><input id="geminiKey" type="password" placeholder="貼上 Gemini API key">
     <h3>🔐 安全設定</h3>
     <label>目前管理員 PIN</label><input id="curPin" type="password">
     <label>新管理員 PIN（至少 6 碼，可不填）</label><input id="newAdminPin" type="password">
@@ -702,7 +707,7 @@ async function loadUsers(){try{const d=await api('/api/users');const el=document
 el.innerHTML=d.users.length?d.users.map(u=>`<p><b>${esc(u.name)}</b>（${u.role==='admin'?'管理員':'店內人員'}）<button class="danger small" onclick="deleteUser('${esc(u.name)}')">刪除</button></p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
 async function saveUser(){try{await post('/api/user-save',{name:document.getElementById('u_name').value.trim(),pin:document.getElementById('u_pin').value,role:document.getElementById('u_role').value});alert('帳號已儲存');loadUsers()}catch(e){alert(e.message)}}
 async function deleteUser(name){if(!confirm('確定刪除帳號 '+name+'？'))return;try{await post('/api/user-delete',{name});loadUsers()}catch(e){alert(e.message)}}
-async function saveSettings(){try{const _ck=id=>{const e=document.getElementById(id);return e?e.checked:undefined};await post('/api/settings',{lineToken:document.getElementById('lineToken')?lineToken.value:'',lineSecret:document.getElementById('lineSecret')?lineSecret.value:'',secretaryId:document.getElementById('secretaryId')?secretaryId.value:undefined,overdueHours:document.getElementById('overdueHours')?overdueHours.value:undefined,geminiKey:document.getElementById('geminiKey')?document.getElementById('geminiKey').value:'',morningDutyPush:_ck('morningDutyPush'),intakeMorningPush:_ck('intakeMorningPush'),birthdayPush:_ck('birthdayPush')});await refreshTab('settings')}catch(e){alert(e.message)}}
+async function saveSettings(){try{const _ck=id=>{const e=document.getElementById(id);return e?e.checked:undefined};await post('/api/settings',{lineToken:document.getElementById('lineToken')?lineToken.value:'',lineSecret:document.getElementById('lineSecret')?lineSecret.value:'',secretaryId:document.getElementById('secretaryId')?secretaryId.value:undefined,overdueHours:document.getElementById('overdueHours')?overdueHours.value:undefined,geminiKey:document.getElementById('geminiKey')?document.getElementById('geminiKey').value:'',openaiKey:document.getElementById('openaiKey')?document.getElementById('openaiKey').value:'',morningDutyPush:_ck('morningDutyPush'),intakeMorningPush:_ck('intakeMorningPush'),birthdayPush:_ck('birthdayPush')});await refreshTab('settings')}catch(e){alert(e.message)}}
 async function birthdayImport(){const box=document.getElementById('birthdayImportBox');try{const d=await post('/api/birthday-import',{text:document.getElementById('birthdayPaste').value});box.innerHTML='<p style="font-weight:900;font-size:19px">匯入完成：新增 '+d.added+' 人、更新 '+d.updated+' 人，目前共 '+d.total+' 人有生日資料。</p>'+(d.errors&&d.errors.length?'<p style="color:#c00;font-weight:800">以下沒匯入，請修正後再貼一次：<br>'+d.errors.map(e=>'第'+e.line+'行「'+esc(e.text)+'」'+esc(e.reason)).join('<br>')+'</p>':'');setTimeout(()=>refreshTab('settings'),600)}catch(e){alert(e.message)}}
 async function birthdaySave(btn){const row=btn.closest('.birthday-row');const v=row.querySelector('.birthday-input').value.trim();try{const d=await post('/api/birthday-set',{name:btn.dataset.name,birthday:v});btn.textContent=d.birthday?'已存 ✓':'已清除 ✓';setTimeout(()=>btn.textContent='儲存',1500)}catch(e){alert(e.message)}}
 function birthdayFilter(){const q=(document.getElementById('birthdaySearch')?.value||'').trim();document.querySelectorAll('.birthday-row').forEach(r=>r.style.display=(!q||r.dataset.name.includes(q))?'flex':'none')}
@@ -1064,3 +1069,232 @@ btn.disabled=false;btn.textContent='🎉 一鍵生成成交圖'}
 function downloadDeal(){if(!window._dealImage)return;
 const a=document.createElement('a');a.href=window._dealImage;
 a.download='賀成交_'+(window._dealTarget||'成交圖')+'.png';a.click()}
+
+// ---------- 議價分析 ----------
+function analyzeNegotiation(input){
+  const roundTo=(v,step)=>Math.round(v/step)*step, pct=v=>Math.round(v*10)/10;
+  const ask=Number(input.ask),offer=Number(input.offer),ping=Number(input.ping),marketPerPing=Number(input.marketPerPing);
+  const days=Number(input.days||0),priceCuts=Number(input.priceCuts||0);
+  if(!(ask>0&&offer>0&&ping>0&&marketPerPing>0))throw new Error('開價、出價、坪數、實價均坪都要大於 0');
+  const marketTotal=marketPerPing*ping,askPerPing=ask/ping,offerPerPing=offer/ping;
+  const gap=ask-offer,gapPct=gap/ask*100,offerVsMarketPct=(offer/marketTotal-1)*100,askVsMarketPct=(ask/marketTotal-1)*100,midpoint=(ask+offer)/2;
+  let targetLow,targetHigh;
+  if(ask>marketTotal*1.03){targetLow=marketTotal*0.98;targetHigh=Math.min(ask*0.94,marketTotal*1.03)}
+  else{targetLow=ask*0.95;targetHigh=ask*0.99}
+  targetLow=roundTo(targetLow,10);targetHigh=Math.max(targetLow,roundTo(targetHigh,10));
+  const targetMid=(targetLow+targetHigh)/2;
+  let steps=[];
+  if(offer<targetLow){steps=[0.35,0.7,1].map(f=>roundTo(offer+(targetMid-offer)*f,5));steps=[...new Set(steps)].filter(v=>v>offer)}
+  const sellerCounter=offer<ask?roundTo(ask-gap*0.3,5):ask;
+  let flexScore=0;if(days>=90)flexScore+=2;else if(days>=60)flexScore+=1;if(priceCuts>=1)flexScore+=1;if(askVsMarketPct>=10)flexScore+=1;
+  const flexibility=flexScore>=3?'高':flexScore>=2?'中高':flexScore>=1?'中':'低';
+  let lamp,verdict;
+  if(offerVsMarketPct<=-12||gapPct>=25){lamp='red';verdict='出價太低・容易被直接拒絕'}
+  else if(offerVsMarketPct<=-5){lamp='orange';verdict='偏低・有機會談'}
+  else if(offerVsMarketPct<=3){lamp='green';verdict='接近行情・成交機會高'}
+  else{lamp='blue';verdict='高於行情・小心買貴'}
+  const r=0.022/12,n=360,monthlyPerWan=10000*r/(1-Math.pow(1+r,-n));
+  const monthlyDiffToTarget=Math.round((targetMid-offer)*0.8*monthlyPerWan);
+  const reasons=[
+    '出價每坪 '+offerPerPing.toFixed(1)+' 萬，'+(offerVsMarketPct<0?'低於':'高於')+'實價均坪 '+marketPerPing+' 萬約 '+Math.abs(pct(offerVsMarketPct))+'%',
+    '開價每坪 '+askPerPing.toFixed(1)+' 萬，'+(askVsMarketPct<0?'低於':'高於')+'行情約 '+Math.abs(pct(askVsMarketPct))+'%',
+    days?'委託 '+days+' 天'+(priceCuts?'、已降價 '+priceCuts+' 次':'')+'，屋主讓步空間'+flexibility:'屋主讓步空間'+flexibility];
+  if(midpoint>targetHigh)reasons.push('直接對半是 '+roundTo(midpoint,5)+' 萬，高於建議上限，不要被對半帶著走');
+  const scripts={
+    toSeller:'客人出 '+offer+' 萬，離行情估 '+roundTo(marketTotal,1)+' 萬還有距離；我先幫您守住 '+sellerCounter+' 萬這一口，看客人能不能往 '+targetLow+' 萬以上靠。',
+    toBuyer:steps.length?'屋主開 '+ask+' 萬，我們先守 '+offer+' 萬；要加就分段加 '+steps.join(' → ')+' 萬，不要一次跳到最高，最高先抓 '+targetHigh+' 萬。':'這個出價已接近行情，先守住 '+offer+' 萬，不要主動再加。'};
+  return{ask,offer,ping,marketPerPing,days,priceCuts,marketTotal:roundTo(marketTotal,1),askPerPing:pct(askPerPing),offerPerPing:pct(offerPerPing),gap,gapPct:pct(gapPct),offerVsMarketPct:pct(offerVsMarketPct),askVsMarketPct:pct(askVsMarketPct),midpoint:roundTo(midpoint,5),targetLow,targetMid,targetHigh,steps,sellerCounter,flexibility,lamp,verdict,monthlyDiffToTarget,reasons,scripts};
+}
+function negoNum(v){const n=parseFloat(String(v??'').replace(/[^0-9.]/g,''));return isNaN(n)?'':n}
+function renderNegotiation(){const el=document.getElementById('tab-nego');if(!el)return;
+let saved={};try{saved=JSON.parse(localStorage.getItem('negoFields')||'{}')}catch(e){}
+const f=(id,label,ph,val)=>'<label class="food-label">'+label+'</label><input id="'+id+'" type="number" inputmode="decimal" placeholder="'+ph+'" value="'+esc(val??'')+'">';
+el.innerHTML='<div class="card food-open"><div class="food-head"><div class="food-title">🤝 議價分析</div></div><div class="food-body">'
++'<p style="margin:0 0 6px;font-weight:700;color:#55555e;line-height:1.7">選物件自動帶開價、建坪、委託天數，再填客人出價和同區實價均坪，算建議成交區間和加價步伐。示意估算，成交前請再核同區實價與屋況。</p>'
++'<label class="food-label">找物件 <small>打編號／地址／承辦人，點了自動帶入</small></label>'
++'<input id="negoSearch" placeholder="例：AA1234567 或 路名" value="'+esc(saved.title||'')+'" oninput="negoSearchList()">'
++'<div id="negoList"></div>'
++f('negoAsk','開價（萬）','例：1280',saved.ask)
++f('negoOffer','客人出價（萬）','例：1050',saved.offer)
++f('negoPing','建坪（坪）','例：38',saved.ping)
++f('negoMarket','同區實價均坪（萬／坪）','例：29.5',saved.marketPerPing)
++f('negoDays','委託天數 <small>業務版判斷讓步空間</small>','例：96',saved.days)
++f('negoCuts','已降價次數','例：1',saved.priceCuts)
++'<label class="food-label">顯示版本</label><select id="negoMode">'
++'<option value="agent"'+(saved.mode!=='customer'?' selected':'')+'>業務版（看得到讓步空間與屋主話術）</option>'
++'<option value="customer"'+(saved.mode==='customer'?' selected':'')+'>客人版（隱藏委託天數、讓步空間、屋主話術）</option></select>'
++'<button class="food-create" onclick="runNegotiation()">🤝 開始分析</button>'
++'<div id="negoResult"></div>'
++'</div></div>';
+if(saved.ask&&saved.offer&&saved.ping&&saved.marketPerPing)runNegotiation();}
+function negoSearchList(){const q=document.getElementById('negoSearch').value.trim().toLowerCase();const box=document.getElementById('negoList');if(!box)return;
+if(!q){box.innerHTML='';return}
+const list=((window._state||{}).properties||[]).filter(p=>['委託中','已延期'].includes(p.status)&&((p.code||'')+' '+(p.address||'')+' '+(p.agent||'')).toLowerCase().includes(q)).slice(0,20);
+box.innerHTML=list.length?list.map(p=>'<button class="ghost" style="display:block;width:100%;text-align:left;margin:6px 0" onclick="negoPick(\''+esc(p.code)+'\')"><b>'+esc(p.code)+'</b> '+esc(p.address||'')+'<br><small>承辦 '+esc(p.agent||'')+(p.price?'・開價 '+esc(p.price)+' 萬':'')+(p.buildPing?'・建坪 '+esc(p.buildPing):'')+'</small></button>').join(''):'<p style="font-weight:700;color:#55555e">找不到有效物件，可以直接手填下面欄位。</p>'}
+function negoPick(code){const p=((window._state||{}).properties||[]).find(x=>x.code===code);if(!p)return;
+document.getElementById('negoSearch').value=p.code+' '+p.address;
+const ask=negoNum(p.price);if(ask!=='')document.getElementById('negoAsk').value=ask;
+const ping=negoNum(p.buildPing);if(ping!=='')document.getElementById('negoPing').value=ping;
+if(p.commissionStart){const d=Math.max(0,Math.floor((Date.now()-new Date(p.commissionStart).getTime())/86400e3));if(!isNaN(d))document.getElementById('negoDays').value=d}
+document.getElementById('negoList').innerHTML='<p style="font-weight:800;color:#0a7d33">已帶入 '+esc(p.code)+' '+esc(p.address)+'，再填客人出價和實價均坪就可以分析。</p>'}
+function runNegotiation(){const g=id=>document.getElementById(id).value;
+const input={ask:g('negoAsk'),offer:g('negoOffer'),ping:g('negoPing'),marketPerPing:g('negoMarket'),days:g('negoDays'),priceCuts:g('negoCuts')};
+const mode=g('negoMode'),title=g('negoSearch');
+try{localStorage.setItem('negoFields',JSON.stringify({...input,mode,title}))}catch(e){}
+const box=document.getElementById('negoResult');let a;
+try{a=analyzeNegotiation(input)}catch(e){box.innerHTML='<p style="color:#c00;font-weight:900">⚠️ '+esc(e.message)+'</p>';return}
+window._nego=a;window._negoMode=mode;
+const lampIcon={red:'🔴',orange:'🟠',green:'🟢',blue:'🔵'}[a.lamp];
+const lampColor={red:'#c00',orange:'#e8590c',green:'#0a7d33',blue:'#1d4ed8'}[a.lamp];
+const reasons=mode==='customer'?a.reasons.filter((_,i)=>i<2):a.reasons;
+const lo=Math.min(a.offer,a.targetLow)*0.97,hi=Math.max(a.ask,a.targetHigh)*1.02,pos=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
+const bar='<div style="position:relative;height:18px;background:#e9edf3;border-radius:999px;margin:34px 6px 30px">'
++'<div style="position:absolute;left:'+pos(a.targetLow)+'%;width:'+Math.max(2,pos(a.targetHigh)-pos(a.targetLow))+'%;top:0;height:18px;background:#51cf66;border-radius:999px"></div>'
++[['出價',a.offer,'#1d4ed8'],['行情',a.marketTotal,'#e8590c'],['開價',a.ask,'#c00']].map(m=>'<div style="position:absolute;left:'+pos(m[1])+'%;top:-6px;width:4px;height:30px;background:'+m[2]+';border-radius:2px;transform:translateX(-2px)"></div><div style="position:absolute;left:'+pos(m[1])+'%;top:-30px;transform:translateX(-50%);font-size:13px;font-weight:900;color:'+m[2]+';white-space:nowrap">'+m[0]+' '+m[1]+'</div>').join('')
++'<div style="position:absolute;left:50%;top:22px;transform:translateX(-50%);font-size:13px;font-weight:800;color:#0a7d33;white-space:nowrap">建議區間 '+a.targetLow+'–'+a.targetHigh+' 萬</div></div>';
+box.innerHTML='<div style="border:3px solid '+lampColor+';border-radius:18px;padding:16px;margin-top:16px;background:#fff">'
++'<div style="font-size:26px;font-weight:900;color:'+lampColor+'">'+lampIcon+' '+esc(a.verdict)+'</div>'
++bar
++'<p style="font-size:20px;font-weight:900;line-height:1.8;margin:8px 0">差距 '+a.gap+' 萬（'+a.gapPct+'%）・行情估 '+a.marketTotal+' 萬<br>建議成交區間 <span style="color:#0a7d33">'+a.targetLow+'–'+a.targetHigh+' 萬</span></p>'
++(a.steps.length?'<p style="font-size:19px;font-weight:800;line-height:1.8">買方三步加價：'+a.steps.join(' → ')+' 萬<br>最高先抓 '+a.targetHigh+' 萬，不要一次到位</p>':'<p style="font-size:19px;font-weight:800">出價已進建議區間，先守住，不要主動再加。</p>')
++(mode==='agent'?'<p style="font-size:19px;font-weight:800;line-height:1.8">屋主第一口回價建議：'+a.sellerCounter+' 萬<br>屋主讓步空間：'+a.flexibility+'</p>':'')
++'<p style="font-size:18px;font-weight:700;line-height:1.8">'+reasons.map(esc).join('<br>')+'</p>'
++(a.monthlyDiffToTarget>0?'<p style="font-weight:700;color:#55555e;line-height:1.7">加到目標中間，房貸月付約多 NT$'+a.monthlyDiffToTarget.toLocaleString()+'／月（貸款8成、30年、利率2.2%試算，僅供溝通）</p>':'')
++'<button class="food-create" onclick="copyNegoScript(\'toBuyer\')">📋 複製對買方話術</button>'
++(mode==='agent'?'<button class="food-export" onclick="copyNegoScript(\'toSeller\')">📋 複製對屋主話術</button>':'')
++'<p style="font-weight:700;color:#888;line-height:1.7;margin:12px 0 0">示意估算，成交前請再核同區實價與屋況，不保證成交價。</p></div>';
+box.scrollIntoView({behavior:'smooth'})}
+async function copyNegoScript(kind){if(!window._nego)return;const ok=await copyTextFallback(window._nego.scripts[kind]);if(ok)alert('已複製話術。')}
+
+
+/* ===== 同業物件自動比對 =====
+   系統內競品：同鄉鎮＋同類型自動抓，依坪價/坪數/屋齡/格局相似度排序。
+   同業物件：系統沒有同業資料庫，可貼上同業物件（一行一間）一起比，不假裝自動抓同業網站。 */
+function peerNum(v){const n=parseFloat(String(v??'').replace(/,/g,''));return isFinite(n)?n:0}
+function peerIsLand(p){return /農地|建地|土地/.test(String(p.type||'')+String(p.category||''))}
+function peerPing(p){const b=peerNum(p.buildPing),l=peerNum(p.landPing);return peerIsLand(p)?(l||b):(b||l)}
+function peerPrice(p){return peerNum(p.price)}
+function peerPerPing(p){const pg=peerPing(p);return pg>0&&peerPrice(p)>0?peerPrice(p)/pg:0}
+function peerTypeGroup(t){t=String(t||'');if(/透天|別墅/.test(t))return '透天別墅';if(/華廈|大樓|公寓/.test(t))return '華廈大樓';if(/店面|店住/.test(t))return '店面店住';if(/農地/.test(t))return '農地';if(/建地|土地/.test(t))return '土地';return t||'其他'}
+function peerTown(p){if(p.landTown)return String(p.landTown).trim();const a=String(p.address||'').replace(/^[^縣市]{2,3}[縣市]/,'');const m=a.match(/^(.{2,3}?(?:鄉|鎮|市|區))/);return m?m[1]:''}
+function peerDays(p){if(!p.commissionStart)return null;const d=new Date(String(p.commissionStart).slice(0,10)+'T00:00:00+08:00');if(isNaN(d))return null;return Math.max(0,Math.floor((Date.now()-d.getTime())/86400e3))}
+function peerRooms(p){const m=String(p.layout||'').match(/(\d+)\s*房/);return m?+m[1]:null}
+function peerMedian(arr){const a=arr.filter(x=>x>0).sort((x,y)=>x-y);if(!a.length)return 0;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
+function peerScore(me,p){
+  let sc=0;const why=[];
+  if(peerTown(me)&&peerTown(me)===peerTown(p)){sc+=40;why.push('同'+peerTown(me))}
+  if(peerTypeGroup(me.type)===peerTypeGroup(p.type)){sc+=30;why.push('同類型')}
+  if(me.type&&me.type===p.type)sc+=10;
+  const ratio=(a,b)=>a>0&&b>0?Math.abs(a-b)/Math.max(a,b):1;
+  sc+=Math.max(0,15*(1-ratio(peerPing(me),peerPing(p))*2));
+  sc+=Math.max(0,15*(1-ratio(peerPerPing(me),peerPerPing(p))*2));
+  const aa=peerNum(me.age),ab=peerNum(p.age);
+  if(aa&&ab)sc+=Math.max(0,5-Math.abs(aa-ab)/4);
+  const ra=peerRooms(me),rb=peerRooms(p);
+  if(ra!=null&&rb!=null)sc+=Math.max(0,5-Math.abs(ra-rb)*2);
+  return {sc:Math.round(sc),why:why.join('・')};
+}
+function peerParseCompetitors(text){
+  const out=[];
+  for(const raw of String(text||'').split(/\n+/)){
+    const line=raw.trim();if(!line)continue;
+    const priceM=line.match(/(\d+(?:\.\d+)?)\s*萬/);
+    const pingM=line.match(/(\d+(?:\.\d+)?)\s*坪/);
+    if(!priceM||!pingM)continue;
+    const ageM=line.match(/(?:屋齡\s*)?(\d+(?:\.\d+)?)\s*年/);
+    const dayM=line.match(/(?:上架\s*)?(\d+)\s*天/);
+    const roomM=line.match(/(\d+)\s*房(?:\d+\s*廳)?(?:\d+\s*衛)?/);
+    let name=line.replace(/(\d+(?:\.\d+)?)\s*(萬|坪|年|天)/g,'').replace(/\d+\s*房(\d+\s*廳)?(\d+\s*衛)?/g,'').replace(/[，,、|/]+/g,' ').replace(/\s+/g,' ').trim();
+    if(!name)name='同業物件';
+    out.push({code:'同業',address:name.slice(0,30),agent:'同業',store:'同業',type:'',price:+priceM[1],buildPing:+pingM[1],landPing:0,age:ageM?+ageM[1]:'',layout:roomM?roomM[0]:'',commissionStart:'',_days:dayM?+dayM[1]:null,_competitor:true});
+  }
+  return out;
+}
+function peerCompare(me,all,competitorText){
+  const valid=(all||[]).filter(p=>p.code!==me.code&&['委託中','已延期'].includes(p.status)&&peerPrice(p)>0&&peerPing(p)>0);
+  let pool=valid.filter(p=>peerTown(p)===peerTown(me)&&peerTown(me)&&peerTypeGroup(p.type)===peerTypeGroup(me.type));
+  let scope='同鄉鎮＋同類型';
+  if(pool.length<3){pool=valid.filter(p=>peerTypeGroup(p.type)===peerTypeGroup(me.type));scope='同類型（同鄉鎮競品不足，放寬）'}
+  if(pool.length<3){pool=valid;scope='全部有效物件（同類型不足，放寬）'}
+  const comps=pool.map(p=>({p,...peerScore(me,p)})).sort((a,b)=>b.sc-a.sc).slice(0,8).map(x=>({...x.p,_score:x.sc,_why:x.why}));
+  const rivals=peerParseCompetitors(competitorText);
+  const others=[...comps,...rivals];
+  const med=peerMedian(others.map(peerPerPing));
+  const myPP=peerPerPing(me);
+  const cheaper=others.filter(p=>peerPerPing(p)<myPP).length;
+  const diffPct=med>0?Math.round((myPP/med-1)*1000)/10:0;
+  const suggest=med>0?Math.round(med*peerPing(me)):0;
+  let verdict='資料不足';
+  if(med>0){
+    if(diffPct<=-5)verdict='🟢 坪價低於競品中位數，有競爭力';
+    else if(diffPct<=5)verdict='🟡 坪價與競品接近，靠屋況與行銷分勝負';
+    else if(diffPct<=15)verdict='🟠 坪價高於競品，建議降價或加強賣點';
+    else verdict='🔴 坪價明顯高於競品，價格是最大阻力';
+  }
+  return {scope,comps,rivals,others,median:Math.round(med*10)/10,myPerPing:Math.round(myPP*10)/10,cheaper,total:others.length,diffPct,suggest,suggestLow:Math.round(suggest*0.97),suggestHigh:Math.round(suggest*1.03),verdict};
+}
+function renderPeer(){
+  const el=document.getElementById('tab-peer');if(!el)return;
+  const s=window._state||{properties:[]};
+  const valid=s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&peerPrice(p)>0&&peerPing(p)>0);
+  const me=valid.find(p=>p.code===window._peerCode)||null;
+  el.innerHTML='<div class="card" style="background:#fff;border-radius:20px;padding:20px">'
+  +'<h3 style="font-size:26px;margin:0 0 6px">🏘️ 同業物件自動比對</h3>'
+  +'<p style="font-weight:700;color:#5b6b82;line-height:1.7;margin:0 0 14px">選一間我們的物件，系統自動抓同鄉鎮、同類型競品比價格／每坪／坪數／屋齡／格局／上架天數。同業物件貼在下面一起比（一行一間）。</p>'
+  +'<label style="font-weight:900">搜尋我們的物件（編號／地址／承辦人）</label>'
+  +'<input id="peerQ" placeholder="例：吉安、AA1234567、陳姸邑" value="'+esc(window._peerQ||'')+'" oninput="peerSearch(this.value)" style="width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:14px;background:#f2f2f7;font-size:19px;margin:6px 0">'
+  +'<div id="peerResults"></div>'
+  +(me?'<div style="background:#eef4ff;border:2px solid #2563eb;border-radius:14px;padding:12px 14px;margin:10px 0"><b style="font-size:20px">已選：'+esc(me.code)+' '+esc(me.address||'')+'</b><br><span style="font-weight:800">'+esc(me.type||'')+'・'+peerPrice(me)+'萬・'+peerPing(me)+'坪・每坪 '+(Math.round(peerPerPing(me)*10)/10)+'萬・承辦 '+esc(me.agent||'')+'</span></div>':'<p style="font-weight:800;color:#888">先搜尋並點選一間物件。</p>')
+  +'<label style="font-weight:900">同業物件（選填，一行一間）</label>'
+  +'<textarea id="peerPaste" rows="4" placeholder="例：信義吉安透天 1250萬 38坪 屋齡12年 4房2廳 上架45天" style="width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:14px;background:#f2f2f7;font-size:18px;margin:6px 0">'+esc(window._peerPaste||'')+'</textarea>'
+  +'<button onclick="peerRun()" style="width:100%;background:#2563eb;color:#fff;border:0;border-radius:999px;padding:16px;font-size:21px;font-weight:900">🏘️ 自動比對</button>'
+  +'<div id="peerResult"></div></div>';
+  if(window._peerQ)peerSearch(window._peerQ);
+}
+function peerSearch(q){
+  window._peerQ=q;
+  const box=document.getElementById('peerResults');if(!box)return;
+  const s=window._state||{properties:[]};
+  const key=String(q||'').trim();
+  if(!key){box.innerHTML='';return}
+  const list=s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&peerPrice(p)>0&&peerPing(p)>0&&(String(p.code||'').includes(key)||String(p.address||'').includes(key)||String(p.agent||'').includes(key))).slice(0,20);
+  box.innerHTML=list.length?list.map(p=>'<button class="ghost" style="display:block;width:100%;text-align:left;margin:6px 0;font-size:18px;font-weight:800" onclick="peerPick(\''+esc(p.code)+'\')">'+esc(p.code)+' '+esc(p.address||'')+'｜'+esc(p.type||'')+' '+peerPrice(p)+'萬/'+peerPing(p)+'坪｜'+esc(p.agent||'')+'</button>').join('')
+    :'<p style="font-weight:800;color:#c00">找不到有效物件，換編號或地址關鍵字。</p>';
+}
+function peerPick(code){window._peerCode=code;const t=document.getElementById('peerPaste');if(t)window._peerPaste=t.value;renderPeer();peerRun()}
+function peerRun(){
+  const box=document.getElementById('peerResult');if(!box)return;
+  const s=window._state||{properties:[]};
+  const me=s.properties.find(p=>p.code===window._peerCode);
+  if(!me){box.innerHTML='<p style="font-weight:900;color:#c00">先選一間我們的物件。</p>';return}
+  const paste=document.getElementById('peerPaste')?document.getElementById('peerPaste').value:'';
+  window._peerPaste=paste;
+  const r=peerCompare(me,s.properties,paste);
+  window._peerResult={me,r};
+  const rows=[{...me,_mine:true},...r.others].sort((a,b)=>peerPerPing(a)-peerPerPing(b));
+  const rowHtml=rows.map(p=>{
+    const days=p._competitor?p._days:peerDays(p);
+    const badge=p._mine?'<span style="background:#2563eb;color:#fff;border-radius:999px;padding:2px 10px">我們</span>':p._competitor?'<span style="background:#be185d;color:#fff;border-radius:999px;padding:2px 10px">同業</span>':'<span style="background:#e2e8f0;border-radius:999px;padding:2px 10px">競品</span>';
+    return '<div style="border:2px solid '+(p._mine?'#2563eb':'#e2e8f0')+';border-radius:14px;padding:12px 14px;margin:8px 0;background:'+(p._mine?'#eef4ff':'#fff')+'">'
+    +badge+' <b style="font-size:19px">'+esc(p._competitor?p.address:(p.code+' '+(p.address||'')))+'</b>'
+    +(p._score?' <span style="color:#888;font-weight:800">相似度 '+p._score+(p._why?'・'+esc(p._why):'')+'</span>':'')
+    +'<br><span style="font-weight:800;line-height:1.8">'+peerPrice(p)+'萬・每坪 '+(Math.round(peerPerPing(p)*10)/10)+'萬・'+peerPing(p)+'坪'
+    +(p.age?'・屋齡 '+esc(p.age)+'年':'')+(p.layout?'・'+esc(p.layout):'')+(days!=null?'・上架 '+days+' 天':'')
+    +(p._mine||p._competitor?'':'・承辦 '+esc(p.agent||''))+'</span></div>';
+  }).join('');
+  box.innerHTML='<div style="border:3px solid #2563eb;border-radius:18px;padding:16px;margin-top:16px;background:#fff">'
+  +'<div style="font-size:25px;font-weight:900">'+esc(r.verdict)+'</div>'
+  +'<p style="font-size:20px;font-weight:900;line-height:1.8">比對範圍：'+esc(r.scope)+'，共 '+r.total+' 間（系統競品 '+r.comps.length+' 間'+(r.rivals.length?'＋同業 '+r.rivals.length+' 間':'')+'）<br>'
+  +'我們每坪 '+r.myPerPing+' 萬・競品中位數每坪 '+r.median+' 萬・差距 '+(r.diffPct>0?'+':'')+r.diffPct+'%<br>'
+  +'有 '+r.cheaper+'／'+r.total+' 間坪價比我們低・有競爭力價格約 '+r.suggestLow+'–'+r.suggestHigh+' 萬</p>'
+  +rowHtml
+  +'<button onclick="copyPeerSummary()" style="width:100%;background:#0a7d33;color:#fff;border:0;border-radius:999px;padding:15px;font-size:20px;font-weight:900;margin-top:10px">📋 複製比對結論</button>'
+  +'<p style="font-weight:700;color:#888;line-height:1.7">競品為系統內同區同類型物件；同業物件需貼上才會一起比。價格僅供議價與行銷參考，請再核屋況與實價。</p></div>';
+  box.scrollIntoView({behavior:'smooth'});
+}
+async function copyPeerSummary(){
+  const x=window._peerResult;if(!x)return;
+  const {me,r}=x;
+  const text='🏘️ 同業物件比對\n我們：'+me.code+' '+(me.address||'')+' '+(me.type||'')+' '+peerPrice(me)+'萬／'+peerPing(me)+'坪，每坪 '+r.myPerPing+'萬\n比對：'+r.scope+'共 '+r.total+' 間，競品中位數每坪 '+r.median+'萬，差距 '+(r.diffPct>0?'+':'')+r.diffPct+'%\n結論：'+r.verdict+'\n有競爭力價格約 '+r.suggestLow+'–'+r.suggestHigh+' 萬';
+  if(await copyTextFallback(text))alert('已複製比對結論。');
+}
