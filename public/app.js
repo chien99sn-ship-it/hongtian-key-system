@@ -13,7 +13,7 @@ window._storeSite=localStorage.getItem('storeSite')||'';
 function setStoreSite(v){window._storeSite=v;localStorage.setItem('storeSite',v);home();}
 function storeSwitchHtml(){const cur=window._storeSite||'';const btn=(v,label)=>'<button class="'+(cur===v?'':'ghost')+'" style="flex:1 1 0;min-width:0;font-size:17px;font-weight:900;padding:12px 4px;white-space:nowrap" onclick="setStoreSite(\''+v+'\')">'+label+'</button>';return '<div class="card" style="display:flex;gap:6px;align-items:center;overflow:hidden">'+btn('','兩店全部')+btn('吉安和平','吉安和平')+btn('重劃和平','重劃和平')+'</div>'}
 const esc=s=>String(s??'').replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
-let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'';
+let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'',sharedPin=localStorage.getItem('sharedPin')==='1';
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'發生錯誤');return d}
 const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
@@ -85,8 +85,8 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   if(!token){app.innerHTML=`<div class="card"><h2>店內登入</h2><input id="loginName" type="hidden" value=""><label>PIN</label><input id="pin" type="password">
     <button id="loginBtn">登入</button><p>借鑰匙的人不用登入，掃櫃檯 QR 進櫃檯版。</p></div>`;
     document.getElementById('loginBtn').onclick=async()=>{try{const d=await post('/api/login',{name:document.getElementById('loginName').value.trim(),pin:pin.value});localStorage.setItem('loginName',d.name||'');localStorage.setItem('confirmer',d.name||'');
-      token=d.token;role=d.role;localStorage.setItem('token',token);localStorage.setItem('role',role);home()}catch(e){alert(e.message)}};return}
-  const s=await api('/api/state'+(window._storeSite?'?store='+encodeURIComponent(window._storeSite):''));window._guestNeeds=s.guestNeeds||[];
+      token=d.token;role=d.role;sharedPin=!!d.sharedPin;localStorage.setItem('token',token);localStorage.setItem('role',role);localStorage.setItem('sharedPin',sharedPin?'1':'0');home()}catch(e){alert(e.message)}};return}
+  const s=await api('/api/state'+(window._storeSite?'?store='+encodeURIComponent(window._storeSite):''));if(s.auth){role=s.auth.role||role;sharedPin=!!s.auth.sharedPin;localStorage.setItem('role',role);localStorage.setItem('sharedPin',sharedPin?'1':'0')}window._guestNeeds=s.guestNeeds||[];
   const now=Date.now();
   const _codes=new Set(s.properties.map(p=>p.code));const _recs=s.records.filter(r=>_codes.has(r.code));
   const overdue=_recs.filter(r=>r.status==='借出中'&&now-new Date(r.borrowedAt)>10*3600e3);
@@ -126,8 +126,9 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button data-page="duty" onclick="goPage('duty')">🗓️ 值班班表</button>
     <button data-page="food" onclick="goPage('food');loadFood()">🍱 團隊點餐</button>
     <button data-page="deal" onclick="goPage('deal');renderDeal()">🎉 賀成交圖</button>
-    <button data-page="nego" onclick="goPage('nego');renderNegotiation()">🤝 議價分析</button>
-    <button data-page="peer" onclick="goPage('peer');renderPeer()">🏘️ 同業比對</button>
+    ${sharedPin?'<button data-page="nego" onclick="goPage(\'nego\');renderNegotiation()">🤝 議價分析</button>':''}
+    ${sharedPin?'<button data-page="peer" onclick="goPage(\'peer\');renderPeer()">🏘️ 同業比對</button>':''}
+    <button data-page="sales" onclick="goPage('sales');loadSales()">📊 成交明細</button>
 <div class="page" data-page="needs" style="display:none"><div class="card"><h3>🆕 客人需求（訂閱新物件：${s.subscribers||0} 人）</h3><p style="font-size:20px;font-weight:900;background:#fff3e0;border-radius:12px;padding:10px">🗓️ ${esc(todayDutyText())}</p><h4>🔴 未處理</h4>${(s.guestNeeds||[]).filter(n=>!n.done).map(needCard).join('')||'<p>尚無未處理需求。</p>'}<h4>🟢 已處理</h4>${(s.guestNeeds||[]).filter(n=>n.done).map(needCard).join('')||'<p>尚無已處理。</p>'}</div></div>
     ${role==='admin'?'<button data-page=\"manage\" onclick="goPage(\'manage\')">物件管理</button><button data-page=\"settings\" onclick="goPage(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" style="flex:0 0 auto;padding:10px 16px;font-size:15px" onclick="logout()">登出</button>
@@ -154,8 +155,9 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   <div class="page" data-page="intake" style="display:none"><div id="tab-intake"><div class="card"><p>載入進案統計中…</p></div></div></div>
   <div class="page" data-page="food" style="display:none"><div id="tab-food"><div class="card"><p>載入點餐中…</p></div></div></div>
   <div class="page" data-page="deal" style="display:none"><div id="tab-deal"></div></div>
-  <div class="page" data-page="nego" style="display:none"><div id="tab-nego"></div></div>
-  <div class="page" data-page="peer" style="display:none"><div id="tab-peer"></div></div>
+  ${sharedPin?'<div class="page" data-page="nego" style="display:none"><div id="tab-nego"></div></div>':''}
+  ${sharedPin?'<div class="page" data-page="peer" style="display:none"><div id="tab-peer"></div></div>':''}
+  <div class="page" data-page="sales" style="display:none"><div id="tab-sales"></div></div>
   <div class="page" data-page="records" style="display:none"><h2 style="margin:16px 4px 8px">借還紀錄</h2><div id="tab-records"></div></div>
   ${role==='admin'?'<div class="page" data-page="manage" style="display:none"><h2 style="margin:16px 4px 8px">物件管理／匯入</h2><div id="tab-manage"></div></div><div class="page" data-page="settings" style="display:none"><h2 style="margin:16px 4px 8px">LINE 設定</h2><div id="tab-settings"></div></div>':''}
   <div class="page" data-page="duty" style="display:none">${role==='admin'?'<div class="card"><h3>🎲 自動排班</h3><p style="font-weight:800">每天每店2人（早班1人＋晚班1人、同日不重複），隨機分配、次數盡量平均、盡量不連續值班。</p><p>不排班：吉安和平 古家銘、唐嘉萍；重劃和平 羅建櫻、林佳樺、唐嘉萍。</p><label style="font-weight:900;font-size:18px">月份 <input type="month" id="dutyAutoMonth" style="font-size:20px;padding:8px"></label><button onclick="dutyAutoPreview()" style="width:100%;font-size:20px;margin-top:10px">🎲 自動排班（先預覽）</button><div id="dutyAutoBox"></div></div>':''}<div class="card"><h3>📋 貼上每月值班清單</h3><p>一行一天：2026-12-20 吉安和平 王小明 李小華（重劃店寫重劃和平）</p><textarea id="dutyPaste" rows="6" placeholder="貼上清單"></textarea><button onclick="dutyPaste()" style="width:100%;font-size:20px">⚡ 自動填入班表</button><p style="font-weight:800">手動修改：點月曆任一天，輸入早班、晚班姓名（空格分開），清空按確定可刪除當天班表。</p><div class="tabs"><button class="ghost" onclick="window._dutyOff=(window._dutyOff||0)-1;home(true);goPage('duty')">⬅️ 上個月</button><button class="ghost" onclick="window._dutyOff=0;home(true);goPage('duty')">本月</button><button class="ghost" onclick="window._dutyOff=(window._dutyOff||0)+1;home(true);goPage('duty')">下個月 ➡️</button></div></div>${['吉安和平','重劃和平'].map(store=>{const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));now.setMonth(now.getMonth()+(window._dutyOff||0));const y=now.getFullYear(),mo=now.getMonth();const first=new Date(y,mo,1).getDay();const days=new Date(y,mo+1,0).getDate();const nameOf=v=>{const ids=Array.isArray(v)?v:(v?[v]:[]);return ids.map(id=>String(id).startsWith('name:')?String(id).slice(5):((s.contacts||[]).find(c=>c.id===id)||{}).name||'').filter(Boolean)};let cells='';const todayDs=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});for(let i=0;i<first;i++)cells+='<div style="min-width:0;min-height:58px"></div>';for(let d=1;d<=days;d++){const ds=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');const names=nameOf(((s.duty||{})[store]||{})[ds]);const dow=new Date(y,mo,d).getDay();const weekend=dow===0||dow===6;const isToday=ds===todayDs;const labels=[0,1].map(i=>names[i]?'<div style="background:'+(i===0?'#e3f0ff':'#ffeedd')+';color:'+(i===0?'#0a3d91':'#9a4a00')+';border-radius:5px;padding:2px 1px;margin-top:3px;font-size:11px;line-height:1.25;font-weight:800;white-space:nowrap;overflow:hidden;text-align:center;letter-spacing:-.5px">'+(i===0?'早 ':'晚 ')+esc(names[i])+'</div>':'<div style="margin-top:3px;font-size:11px;line-height:1.25;padding:2px 1px;color:#c3ccd8;text-align:center">—</div>').join('');cells+='<div onclick="editDuty(\''+store+'\',\''+ds+'\')" style="cursor:pointer;min-width:0;min-height:58px;box-sizing:border-box;border:1px solid '+(isToday?'#0a2a5e':'#e2e8f2')+';border-radius:8px;padding:3px 2px;background:#fff;overflow:hidden"><div style="text-align:left;line-height:1"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:50%;font-size:13px;font-weight:900;'+(isToday?'background:#0a2a5e;color:#fff':'color:'+(weekend?'#d92d20':'#10233f'))+'">'+d+'</span></div>'+labels+'</div>'}return '<div class="card" style="background:#fff;border-radius:16px;padding:12px 8px;box-sizing:border-box;max-width:100%;overflow:hidden"><h3 style="color:#0a2a5e;margin:2px 4px 10px">🗓️ '+store+'店 '+y+'年'+(mo+1)+'月值班表</h3><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;font-weight:900;font-size:13px;color:#fff;background:#0a2a5e;border-radius:8px;padding:6px 0;margin-bottom:4px"><div style="color:#ffb3ab">日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div style="color:#ffb3ab">六</div></div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;width:100%;box-sizing:border-box">'+cells+'</div><p style="margin:8px 4px 0;font-size:13px;font-weight:700;color:#5b6b82"><span style="background:#e3f0ff;color:#0a3d91;border-radius:4px;padding:1px 6px">早</span> 早班　<span style="background:#ffeedd;color:#9a4a00;border-radius:4px;padding:1px 6px">晚</span> 晚班　點日期可手動修改</p></div>'}).join('')}${(()=>{const rows=s.dutySwaps||[];const fmt=iso=>{const d=new Date(iso);return isNaN(d)?esc(iso||''):d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})};return '<div class="card"><button class="ghost" style="width:100%;font-size:20px;font-weight:900;text-align:left" onclick="const b=document.getElementById(\'dutySwapBox\');b.style.display=b.style.display===\'none\'?\'block\':\'none\'">🔄 換班紀錄（'+rows.length+' 筆）▼</button><div id="dutySwapBox" style="display:none"><p style="font-weight:800;color:#5b6b82">申請紀錄不可刪除；業務只看得到與自己相關的紀錄。</p>'+(rows.length?rows.map(r=>'<div style="border:1px solid #dbe4f0;border-radius:12px;padding:10px 12px;margin:8px 0;background:#f8fbff"><b>'+fmt(r.at)+' 申請</b>　'+esc(r.applicantName||r.from||'')+'（'+esc(r.applicantRole||'業務')+'・'+esc(r.source||'私訊')+'）<br><b>'+esc(r.store||'')+' '+esc(r.date||'')+' '+esc(r.shift||'')+'</b>：'+esc(r.from||'')+' → '+esc(r.to||'')+'</div>').join(''):'<p>尚無換班紀錄。</p>')+'</div></div>'})()}</div>
@@ -179,7 +181,7 @@ if(role==='admin'){showTab('manage',document.getElementById('tab-manage'));showT
 showTab('reviews',document.getElementById('tab-reviews'));
 const _pg=window._page||'home';goPage(document.querySelector('.page[data-page="'+_pg+'"]')?_pg:'home',keep);if(role==='admin'&&!window._autoMatchChecked){window._autoMatchChecked=1;api('/api/auto-match-urls').then(s=>{if(s&&(s.error||s.running||s.finishedAt)){window._autoMatchMsg=s.msg||'';const el=document.getElementById('rematchResult');if(el)el.innerHTML='<p style="font-weight:900'+(s.error?';color:#c00':'')+'">'+(s.error?'⚠️ ':'🔗 ')+esc(s.msg||'')+'</p>'}}).catch(()=>{})}if(keep){const _q=document.getElementById('q');if(_q)_q.value=_keepQ;const _af=document.getElementById('agentFilter');if(_af)_af.value=_keepAgent;const _sf=document.getElementById('storeFilter');if(_sf)_sf.value=_keepStore;if(_q)filterCabinet();requestAnimationFrame(()=>window.scrollTo(0,_keepY));setTimeout(()=>window.scrollTo(0,_keepY),80);setTimeout(()=>window.scrollTo(0,_keepY),350)}
 }
-function logout(){token='';role='';window._page='home';localStorage.clear();home()}
+function logout(){token='';role='';sharedPin=false;window._page='home';localStorage.clear();home()}
 function recBadge(r){if(!r)return '<span class="badge ok">在店內</span>';
   const hrs=(Date.now()-new Date(r.borrowedAt))/3600e3,over=hrs>10,near=hrs>8;
   const dur=hrs<1?Math.max(1,Math.round(hrs*60))+' 分鐘':hrs.toFixed(1).replace(/\.0$/,'')+' 小時';
@@ -477,7 +479,7 @@ function setFilter(f){_filter=f;filterCabinet()}
 function goSub(sub,keep){window._sub=sub;document.querySelectorAll('.subpage').forEach(el=>el.style.display=(el.dataset.sub===sub||(sub==='push'&&el.dataset.sub==='push2'))?'block':'none');
 document.querySelectorAll('button[data-sub]').forEach(b=>{b.style.background=b.dataset.sub===sub?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.sub===sub?'#fff':''});
 if(!keep)window.scrollTo(0,0)}
-function goPage(pg,keep){window._page=pg;document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
+function goPage(pg,keep){if((pg==='nego'||pg==='peer')&&!sharedPin)pg='home';window._page=pg;document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
 document.querySelectorAll('.tabs button[data-page]').forEach(b=>{b.style.background=b.dataset.page===pg?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.page===pg?'#fff':''});
 if(!keep)window.scrollTo(0,0);const _tb=document.querySelector('#app>.tabs'),_cs=document.getElementById('cabinetSearch');if(_tb&&_cs)_cs.style.top=_tb.offsetHeight+'px'}
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
@@ -1106,7 +1108,7 @@ function analyzeNegotiation(input){
   return{ask,offer,ping,marketPerPing,days,priceCuts,marketTotal:roundTo(marketTotal,1),askPerPing:pct(askPerPing),offerPerPing:pct(offerPerPing),gap,gapPct:pct(gapPct),offerVsMarketPct:pct(offerVsMarketPct),askVsMarketPct:pct(askVsMarketPct),midpoint:roundTo(midpoint,5),targetLow,targetMid,targetHigh,steps,sellerCounter,flexibility,lamp,verdict,monthlyDiffToTarget,reasons,scripts};
 }
 function negoNum(v){const n=parseFloat(String(v??'').replace(/[^0-9.]/g,''));return isNaN(n)?'':n}
-function renderNegotiation(){const el=document.getElementById('tab-nego');if(!el)return;
+function renderNegotiation(){const el=document.getElementById('tab-nego');if(!el)return;if(!sharedPin){el.innerHTML='';return}
 let saved={};try{saved=JSON.parse(localStorage.getItem('negoFields')||'{}')}catch(e){}
 const f=(id,label,ph,val)=>'<label class="food-label">'+label+'</label><input id="'+id+'" type="number" inputmode="decimal" placeholder="'+ph+'" value="'+esc(val??'')+'">';
 el.innerHTML='<div class="card food-open"><div class="food-head"><div class="food-title">🤝 議價分析</div></div><div class="food-body">'
@@ -1235,10 +1237,11 @@ function peerCompare(me,all,competitorText){
 }
 function renderPeer(){
   const el=document.getElementById('tab-peer');if(!el)return;
+  if(!sharedPin){el.innerHTML='';return}
   const s=window._state||{properties:[]};
   const valid=s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&peerPrice(p)>0&&peerPing(p)>0);
   const me=valid.find(p=>p.code===window._peerCode)||null;
-  el.innerHTML='<div class="card" style="background:#fff;border-radius:20px;padding:20px">'
+  el.innerHTML=revCardHtml()+'<div class="card" style="background:#fff;border-radius:20px;padding:20px">'
   +'<h3 style="font-size:26px;margin:0 0 6px">🏘️ 同業物件自動比對</h3>'
   +'<p style="font-weight:700;color:#5b6b82;line-height:1.7;margin:0 0 14px">選一間我們的物件，系統自動抓同鄉鎮、同類型競品比價格／每坪／坪數／屋齡／格局／上架天數。同業物件貼在下面一起比（一行一間）。</p>'
   +'<label style="font-weight:900">搜尋我們的物件（編號／地址／承辦人）</label>'
@@ -1298,3 +1301,172 @@ async function copyPeerSummary(){
   const text='🏘️ 同業物件比對\n我們：'+me.code+' '+(me.address||'')+' '+(me.type||'')+' '+peerPrice(me)+'萬／'+peerPing(me)+'坪，每坪 '+r.myPerPing+'萬\n比對：'+r.scope+'共 '+r.total+' 間，競品中位數每坪 '+r.median+'萬，差距 '+(r.diffPct>0?'+':'')+r.diffPct+'%\n結論：'+r.verdict+'\n有競爭力價格約 '+r.suggestLow+'–'+r.suggestHigh+' 萬';
   if(await copyTextFallback(text))alert('已複製比對結論。');
 }
+
+// ---------- 反開發比對（貼同業連結）----------
+function revCardHtml(){
+  const inp='width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:14px;background:#f2f2f7;font-size:19px;margin:6px 0';
+  return '<div class="card" style="background:#fff;border-radius:20px;padding:20px;border:3px solid #c2410c">'
+  +'<h3 style="font-size:26px;margin:0 0 6px">🎯 反開發比對</h3>'
+  +'<p style="font-weight:700;color:#5b6b82;line-height:1.7;margin:0 0 10px">貼同業物件連結，系統自動抓地址／價格／坪數，比我們有沒有這間，直接給結論和開發建議。支援台灣房屋／信義／住商／中信／有巢氏／台慶／東森／21世紀／591／樂屋／好房／永慶。</p>'
+  +'<input id="revUrl" placeholder="貼同業連結，例 https://www.twhg.com.tw/buy/TU02562782" value="'+esc(window._revUrl||'')+'" style="'+inp+'">'
+  +'<button id="revBtn" onclick="revRun()" style="width:100%;background:#c2410c;color:#fff;border:0;border-radius:999px;padding:16px;font-size:21px;font-weight:900">🎯 一鍵比對我們有沒有</button>'
+  +'<div id="revResult">'+(window._revHtml||'')+'</div>'
+  +'<details style="margin-top:14px"><summary style="font-weight:900;font-size:18px;cursor:pointer">抓不到時手填比對（地址／價格／坪數）</summary>'
+  +'<input id="revMAddr" placeholder="地址，例 花蓮縣吉安鄉慶南一街" style="'+inp+'">'
+  +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">'
+  +'<input id="revMPrice" type="number" placeholder="價格（萬）" style="'+inp+'">'
+  +'<input id="revMPing" type="number" placeholder="建坪" style="'+inp+'">'
+  +'<input id="revMType" placeholder="類型（透天）" style="'+inp+'"></div>'
+  +'<button onclick="revRunManual()" style="width:100%;background:#2563eb;color:#fff;border:0;border-radius:999px;padding:14px;font-size:20px;font-weight:900">手填比對</button></details>'
+  +'</div>';
+}
+async function revPost(payload){
+  const r=await fetch('/api/reverse-dev',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(payload)});
+  const d=await r.json().catch(()=>({}));return {ok:r.ok,d};
+}
+function revShow(d){
+  const c=d.comp||{};window._revData=d;
+  const color=d.level==='new'?'#0a7d33':d.level==='old'?'#b45309':'#2563eb';
+  const icon=d.level==='new'?'✅':d.level==='old'?'🔥':'🏠';
+  const matchHtml=(d.matches||[]).length?d.matches.map(m=>'<div style="border:2px solid '+(m.valid?'#2563eb':'#f59e0b')+';border-radius:14px;padding:12px 14px;margin:8px 0;background:#fff">'
+    +'<b style="font-size:19px">'+esc(m.code)+' '+esc(m.address||'')+'</b> <span style="background:'+(m.valid?'#2563eb':'#b45309')+';color:#fff;border-radius:999px;padding:2px 10px;font-weight:900">'+esc(m.status||'')+'</span>'
+    +'<br><span style="font-weight:800;line-height:1.8">'+esc(m.type||'')+'・'+m.price+'萬・'+(m.buildPing||m.landPing)+'坪'+(m.layout?'・'+esc(m.layout):'')+'・'+esc(m.store||'')+' 承辦 '+esc(m.agent||'未填')+(m.commissionEnd?'・委託到 '+esc(m.commissionEnd):'')+'<br>相似度 '+m.score+'（'+esc(m.why||'')+'）</span>'
+    +(m.url?'<br><a href="'+esc(m.url)+'" target="_blank" rel="noopener" style="font-weight:900">看我們這間的永慶頁面</a>':'')+'</div>').join('')
+    :'<p style="font-weight:800;color:#888">系統裡找不到同路段／相似坪數的物件。</p>';
+  const html='<div style="border:3px solid '+color+';border-radius:18px;padding:16px;margin-top:16px;background:#fff">'
+  +'<div style="font-size:27px;font-weight:900;color:'+color+'">'+icon+' '+esc(d.verdict||'')+'</div>'
+  +'<p style="font-size:20px;font-weight:900;line-height:1.8;margin:10px 0">'
+  +(c.brand?esc(c.brand)+' ':'')+(c.rivalStore?esc(c.rivalStore)+(c.rivalAgent?'（'+esc(c.rivalAgent)+'）':'')+'<br>':'')
+  +(c.title?esc(c.title)+'<br>':'')
+  +'📍 '+esc(c.address||'地址未抓到')+'<br>💰 '+(c.price||'?')+'萬・'+(c.buildPing||c.landPing||'?')+'坪'+(c.perPing?'・每坪 '+c.perPing+'萬':'')+(c.type?'・'+esc(c.type):'')+(c.layout?'・'+esc(c.layout):'')+(c.age?'・屋齡 '+esc(c.age)+'年':'')
+  +(d.medianPerPing?'<br>📊 我們同區同類型中位數每坪 '+d.medianPerPing+'萬（'+d.peerCount+'間）':'')+'</p>'
+  +'<div style="background:#fff7ed;border-radius:14px;padding:12px 16px"><b style="font-size:20px">👉 開發建議</b><ol style="font-size:19px;font-weight:800;line-height:1.9;margin:6px 0;padding-left:24px">'
+  +(d.advice||[]).map(a=>'<li>'+esc(a)+'</li>').join('')+'</ol></div>'
+  +'<h4 style="font-size:20px;margin:14px 0 4px">我們相似物件（'+(d.matches||[]).length+'間）</h4>'+matchHtml
+  +'<button onclick="copyRevSummary()" style="width:100%;background:#0a7d33;color:#fff;border:0;border-radius:999px;padding:15px;font-size:20px;font-weight:900;margin-top:10px">📋 複製結論＋建議</button>'
+  +'<p style="font-weight:700;color:#888;line-height:1.7">比對依地址路段＋坪數＋價格＋格局，相似度 70 以上才判定同一間；地址只有路段時請人工核對下方清單，不要只看結論就去找屋主。</p></div>';
+  window._revHtml=html;
+  const box=document.getElementById('revResult');if(box){box.innerHTML=html;box.scrollIntoView({behavior:'smooth'})}
+}
+async function revRun(){
+  const input=document.getElementById('revUrl');const url=input?input.value.trim():'';
+  window._revUrl=url;
+  if(!url){alert('先貼同業物件連結');return}
+  const btn=document.getElementById('revBtn');if(btn){btn.disabled=true;btn.textContent='抓取比對中…'}
+  try{const {ok,d}=await revPost({url});
+    if(!ok){alert(d.error||'比對失敗');if(d.comp)revShow({comp:d.comp,verdict:'抓到的資料不完整，請手填補齊再比',level:'old',advice:['在下方「抓不到時手填比對」補地址／價格／坪數，按手填比對。'],matches:[]});return}
+    revShow(d);
+  }catch(e){alert('比對失敗：'+e.message)}
+  finally{if(btn){btn.disabled=false;btn.textContent='🎯 一鍵比對我們有沒有'}}
+}
+async function revRunManual(){
+  const g=id=>document.getElementById(id)?document.getElementById(id).value.trim():'';
+  const manual={address:g('revMAddr'),price:g('revMPrice'),buildPing:g('revMPing'),type:g('revMType')};
+  if(!manual.address&&!manual.price){alert('至少填地址或價格');return}
+  try{const {ok,d}=await revPost({url:window._revUrl||'',manual});
+    if(!ok){alert(d.error||'比對失敗');return}revShow(d);
+  }catch(e){alert('比對失敗：'+e.message)}
+}
+async function copyRevSummary(){
+  const d=window._revData;if(!d)return;const c=d.comp||{};
+  const text='🎯 反開發比對\n'+(c.brand?c.brand+' ':'')+(c.address||c.title||'')+' '+(c.price||'?')+'萬／'+(c.buildPing||c.landPing||'?')+'坪'+(c.layout?' '+c.layout:'')+'\n結論：'+d.verdict+'\n建議：\n'+(d.advice||[]).map((a,i)=>(i+1)+'. '+a).join('\n')+((d.matches||[]).length?'\n我們相似：'+d.matches.map(m=>m.code+' '+m.address+' '+m.price+'萬 承辦'+(m.agent||'')).join('；'):'')+(c.url?'\n同業連結：'+c.url:'');
+  if(await copyTextFallback(text))alert('已複製結論＋建議。');
+}
+
+// ---------- 成交明細＋月底銷售分析 ----------
+function salesToday(){return new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})}
+async function loadSales(month){const el=document.getElementById('tab-sales');if(!el)return;
+el.innerHTML='<div class="card"><p>載入成交明細中…</p></div>';
+try{const d=await api('/api/sales-records'+(month?'?month='+encodeURIComponent(month):''));
+window._sales=d;renderSales()}catch(e){el.innerHTML='<div class="card"><p style="color:#c00;font-weight:900">'+esc(e.message)+'</p></div>'}}
+function salesAgentOptions(){const s=window._state||{properties:[]};
+const names=[...new Set((s.properties||[]).map(p=>p.agent).filter(Boolean))].sort();
+return names.map(n=>'<option value="'+esc(n)+'">').join('')}
+function renderSales(){const el=document.getElementById('tab-sales');if(!el)return;
+const d=window._sales||{month:salesToday().slice(0,7),records:[],stats:null};
+const st=d.stats||{count:0,totalWan:0,avgWan:0,stores:[],conclusion:''};
+const edit=window._salesEdit||null;
+const f=edit||{date:salesToday(),store:'吉安和平',devAgent:'',saleAgent:'',product:'透天',region:'吉安鄉',target:'',code:'',amountWan:'',note:''};
+const inp='width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:14px;background:#f2f2f7;font-size:19px;margin:6px 0 12px';
+const lab='font-weight:900;font-size:18px';
+const storeSel=['吉安和平','重劃和平'].includes(f.store)?f.store:'custom';
+const rows=(d.records||[]).map(r=>'<div style="border:2px solid #e2e8f0;border-radius:14px;padding:12px 14px;margin:8px 0;background:#fff">'
++'<b style="font-size:20px">'+esc(r.date)+'｜'+esc(r.store)+'店</b> '
++'<span style="color:#dc2626;font-size:22px;font-weight:900">'+Number(r.amountWan).toLocaleString('en-US')+'萬</span><br>'
++'<span style="font-weight:800;line-height:1.8">'+esc(r.product)+'・'+esc(r.region)
++(r.target?'・'+esc(r.target):'')+(r.code?'（'+esc(r.code)+'）':'')+'<br>'
++'開發：'+esc(r.devAgent||'—')+'　行銷：'+esc(r.saleAgent||'—')+(r.note?'　備註：'+esc(r.note):'')+'</span><br>'
++'<button class="ghost" onclick="salesEdit(\''+esc(r.id)+'\')">✏️ 修改</button> '
++'<button class="ghost" style="color:#c00" onclick="salesDelete(\''+esc(r.id)+'\')">🗑️ 刪除</button></div>').join('');
+el.innerHTML='<div class="card" style="background:#fff;border-radius:20px;padding:20px">'
++'<h3 style="font-size:28px;margin:0 0 6px">📊 成交明細</h3>'
++'<p style="font-weight:700;color:#5b6b82;line-height:1.7;margin:0 0 14px">成交一筆填一筆（年月日／店別／業務／產品／金額）。系統每月最後一天晚上 <b>22:30</b> 自動產生「本月銷售產品分析」圖，發到弘天👄聊天室👄。</p>'
++'<label style="'+lab+'">查看月份</label><input type="month" id="salesMonth" value="'+esc(d.month)+'" onchange="loadSales(this.value)" style="'+inp+'">'
++'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'
++'<div style="flex:1;min-width:140px;background:#eef4ff;border-radius:16px;padding:14px"><div style="font-weight:800;color:#475569">成交件數</div><div style="font-size:34px;font-weight:900;color:#1d4ed8">'+st.count+' 件</div></div>'
++'<div style="flex:1;min-width:140px;background:#fff3e8;border-radius:16px;padding:14px"><div style="font-weight:800;color:#475569">成交總額</div><div style="font-size:34px;font-weight:900;color:#ea580c">'+(st.totalWan>=10000?(Math.round(st.totalWan/100)/100)+' 億':Math.round(st.totalWan).toLocaleString('en-US')+'萬')+'</div></div>'
++'<div style="flex:1;min-width:140px;background:#e8f7f4;border-radius:16px;padding:14px"><div style="font-weight:800;color:#475569">平均成交價</div><div style="font-size:34px;font-weight:900;color:#0d9488">'+(st.count?Math.round(st.avgWan).toLocaleString('en-US')+' 萬':'—')+'</div></div></div>'
++(d.imageUrl?'<img src="'+esc(d.imageUrl)+'" alt="本月銷售產品分析" style="width:100%;border-radius:18px;border:1px solid #ececf0;margin-bottom:16px">':'')
++'<h3 style="font-size:24px;margin:10px 0">'+(edit?'✏️ 修改成交明細':'➕ 新增成交明細')+'</h3>'
++'<datalist id="salesAgents">'+salesAgentOptions()+'</datalist>'
++'<label style="'+lab+'">成交日期（年月日）</label><input type="date" id="salesDate" value="'+esc(f.date)+'" style="'+inp+'">'
++'<label style="'+lab+'">店別</label><select id="salesStore" onchange="document.getElementById(\'salesStoreCustom\').style.display=this.value===\'custom\'?\'block\':\'none\'" style="'+inp+'">'
++'<option value="吉安和平"'+(storeSel==='吉安和平'?' selected':'')+'>吉安和平店</option>'
++'<option value="重劃和平"'+(storeSel==='重劃和平'?' selected':'')+'>重劃和平店</option>'
++'<option value="custom"'+(storeSel==='custom'?' selected':'')+'>其他店（自訂）</option></select>'
++'<input id="salesStoreCustom" placeholder="自訂店名，例：永慶鳳林店" value="'+esc(storeSel==='custom'?f.store:'')+'" style="'+inp+';display:'+(storeSel==='custom'?'block':'none')+'">'
++'<label style="'+lab+'">開發業務</label><input id="salesDevAgent" list="salesAgents" placeholder="例：陳姸邑" value="'+esc(f.devAgent||'')+'" style="'+inp+'">'
++'<label style="'+lab+'">行銷業務</label><input id="salesSaleAgent" list="salesAgents" placeholder="例：林瑋倢" value="'+esc(f.saleAgent||'')+'" style="'+inp+'">'
++'<label style="'+lab+'">產品</label><select id="salesProduct" style="'+inp+'">'
++['透天','華廈','大樓','公寓','套房','別墅','平房','店面','店住','土地','農地','建地','車位','其他'].map(x=>'<option'+(f.product===x?' selected':'')+'>'+x+'</option>').join('')+'</select>'
++'<label style="'+lab+'">區域</label><input id="salesRegion" list="salesRegions" placeholder="例：吉安鄉" value="'+esc(f.region||'')+'" style="'+inp+'">'
++'<datalist id="salesRegions">'+['花蓮市','吉安鄉','新城鄉','壽豐鄉','鳳林鎮','玉里鎮','秀林鄉','光復鄉','瑞穗鄉','富里鄉','其他'].map(x=>'<option value="'+x+'">').join('')+'</datalist>'
++'<label style="'+lab+'">標的物／地址</label><input id="salesTarget" placeholder="例：鳳林店住、吉安透天" value="'+esc(f.target||'')+'" style="'+inp+'">'
++'<label style="'+lab+'">物件編號（選填）</label><input id="salesCode" placeholder="例：AA1234567" value="'+esc(f.code||'')+'" style="'+inp+'">'
++'<label style="'+lab+'">成交金額（萬元）</label><input id="salesAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="例：1280" value="'+esc(f.amountWan)+'" style="'+inp+'">'
++'<label style="'+lab+'">備註（選填）</label><input id="salesNote" placeholder="選填" value="'+esc(f.note||'')+'" style="'+inp+'">'
++'<button onclick="salesSave()" style="width:100%;background:#2563eb;color:#fff;border:0;border-radius:999px;padding:16px;font-size:21px;font-weight:900">'+(edit?'💾 儲存修改':'➕ 新增成交明細')+'</button>'
++(edit?'<button class="ghost" onclick="window._salesEdit=null;renderSales()" style="width:100%;margin-top:8px">取消修改</button>':'')
++'<h3 style="font-size:24px;margin:22px 0 6px">📥 批次帶入</h3>'
++'<p style="font-weight:700;color:#5b6b82;line-height:1.7;margin:0 0 8px">從 Excel 複製貼上，一行一筆，欄位順序：<br>日期　店別　開發業務　行銷業務　產品　區域　金額(萬)　標的物<br>例：2027-01-05　吉安和平　陳姸邑　林瑋倢　透天　吉安鄉　1280　吉安透天<br>重複的會自動略過。</p>'
++'<textarea id="salesImport" rows="5" placeholder="貼上成交明細，一行一筆" style="'+inp+'"></textarea>'
++'<button onclick="salesImport()" style="width:100%;background:#0a7d33;color:#fff;border:0;border-radius:999px;padding:15px;font-size:20px;font-weight:900">📥 批次帶入成交明細</button>'
++'<div id="salesMsg" style="font-weight:900;margin:12px 0;line-height:1.7"></div>'
++'<h3 style="font-size:24px;margin:18px 0 6px">本月明細（'+(d.records||[]).length+' 筆）</h3>'
++(rows||'<p style="font-weight:800;color:#888">本月還沒有成交明細，上面新增或批次帶入。</p>')
++'<button class="ghost" onclick="salesExport()" style="width:100%;margin-top:10px">⬇️ 匯出本月成交明細 CSV</button>'
++'</div>'}
+async function salesSave(){const storeV=document.getElementById('salesStore').value;
+const rec={id:window._salesEdit?window._salesEdit.id:'',
+date:document.getElementById('salesDate').value,
+store:storeV==='custom'?document.getElementById('salesStoreCustom').value.trim():storeV,
+devAgent:document.getElementById('salesDevAgent').value.trim(),
+saleAgent:document.getElementById('salesSaleAgent').value.trim(),
+product:document.getElementById('salesProduct').value,
+region:document.getElementById('salesRegion').value.trim(),
+target:document.getElementById('salesTarget').value.trim(),
+code:document.getElementById('salesCode').value.trim(),
+amountWan:document.getElementById('salesAmount').value,
+note:document.getElementById('salesNote').value.trim()};
+try{const d=await post('/api/sales-records/save',rec);window._salesEdit=null;
+await loadSales(rec.date.slice(0,7));alert('已儲存成交明細：'+d.record.date+' '+d.record.store+' '+d.record.amountWan+'萬')}
+catch(e){alert(e.message)}}
+function salesEdit(id){const r=(window._sales.records||[]).find(x=>x.id===id);if(!r)return;
+window._salesEdit={...r};renderSales();window.scrollTo(0,0)}
+async function salesDelete(id){const r=(window._sales.records||[]).find(x=>x.id===id);
+if(!confirm('確定刪除這筆成交明細？\n'+(r?r.date+' '+r.store+' '+r.product+' '+r.amountWan+'萬':'')))return;
+try{await post('/api/sales-records/delete',{id});window._salesEdit=null;await loadSales(window._sales.month)}catch(e){alert(e.message)}}
+async function salesImport(){const text=document.getElementById('salesImport').value;
+if(!text.trim()){alert('先貼上成交明細，一行一筆');return}
+try{const d=await post('/api/sales-records/import',{text});
+await loadSales(window._sales.month);
+const msg=document.getElementById('salesMsg');
+if(msg)msg.innerHTML='帶入完成：新增 '+d.added+' 筆，重複略過 '+d.skipped+' 筆'
++(d.errors.length?'<br><span style="color:#c00">'+d.errors.map(esc).join('<br>')+'</span>':'');
+alert('帶入完成：新增 '+d.added+' 筆，重複略過 '+d.skipped+' 筆'+(d.errors.length?'，錯誤 '+d.errors.length+' 行（看畫面下方）':''))}
+catch(e){alert(e.message)}}
+async function salesExport(){try{const r=await fetch('/api/sales-records/export?month='+encodeURIComponent(window._sales.month),
+{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('匯出失敗，請重新登入');
+const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+a.download='成交明細_'+window._sales.month+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+catch(e){alert(e.message)}}
