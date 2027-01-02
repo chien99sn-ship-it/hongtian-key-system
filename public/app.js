@@ -1061,16 +1061,41 @@ msg.textContent=cartoonize?'AI 整張生成紅金成交圖中，站著的人和�
 try{const image=await foodImgDataUrl(window._dealFile);
 const d=await post('/api/deal-image/generate',{...fields,image});
 window._dealImage=d.image;window._dealTarget=target;
-document.getElementById('dealResult').innerHTML='<img src="'+d.image+'" alt="賀成交圖" style="width:100%;border-radius:16px;border:1px solid #ececf0;margin-top:14px">'
-+'<button class="food-create" onclick="downloadDeal()">⬇️ 下載成交圖</button>'
+document.getElementById('dealResult').innerHTML='<img id="dealResultImg" src="'+d.image+'" alt="賀成交圖" style="width:100%;border-radius:16px;border:1px solid #ececf0;margin-top:14px;-webkit-touch-callout:default;touch-action:auto">'
++'<p style="font-weight:900;color:#b91c1c;background:#fef2f2;border:2px solid #fecaca;border-radius:14px;padding:12px 14px;line-height:1.7;margin:12px 0 0">📱 iPhone 存圖：直接「長按上面這張圖」→ 選「加入照片／儲存影像」，就會存進相簿。</p>'
++'<button class="food-create" onclick="saveDealToPhotos()">📱 存到相簿／分享成交圖</button>'
++'<button class="food-export" onclick="downloadDeal()">⬇️ 下載成交圖（電腦用）</button>'
 +'<p style="font-weight:700;color:#55555e;line-height:1.7;margin:12px 0 0">'+(d.cartoonized?'AI 整張生成好了，確認站著的人和代書沒變、名字和標的物逐字正確，就可以下載發出。字有錯改欄位再生成一次就好。':'這是預覽版面，只查欄位；確認沒問題後，按「一鍵生成成交圖」AI 整張生成。')+'</p>';
 msg.textContent=d.cartoonized?'生成好了！':'預覽好了。';
 document.getElementById('dealResult').scrollIntoView({behavior:'smooth'})}
 catch(e){msg.innerHTML='<span style="color:#c00">⚠️ '+esc(e.message)+'</span>'}
 btn.disabled=false;btn.textContent='🎉 一鍵生成成交圖'}
+function dealImageBlob(){const s=window._dealImage||'';const m=s.match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
+if(!m)return null;const type=m[1]||'image/png';
+if(m[2]){const bin=atob(m[3]);const bytes=new Uint8Array(bin.length);
+for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type})}
+return new Blob([decodeURIComponent(m[3])],{type})}
+function dealFileName(){return '賀成交_'+String(window._dealTarget||'成交圖').replace(/[\\/:*?"<>|]/g,'')+'.png'}
+async function saveDealToPhotos(){if(!window._dealImage)return;
+const blob=dealImageBlob();if(!blob){alert('圖片還沒生成好，請重新生成一次。');return}
+const file=new File([blob],dealFileName(),{type:blob.type||'image/png'});
+// iOS Safari 不支援 data: 下載，優先用系統分享面板存到相簿
+if(navigator.canShare&&navigator.canShare({files:[file]})){
+try{await navigator.share({files:[file],title:dealFileName()});return}
+catch(e){if(e&&e.name==='AbortError')return}}
+// 分享不可用：開 blob 圖頁，讓使用者長按存圖
+const url=URL.createObjectURL(blob);const w=window.open(url,'_blank');
+if(!w){const img=document.getElementById('dealResultImg');
+if(img)img.scrollIntoView({behavior:'smooth',block:'center'});
+alert('請直接長按上面的成交圖，選「加入照片／儲存影像」存進相簿。')}
+setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function downloadDeal(){if(!window._dealImage)return;
-const a=document.createElement('a');a.href=window._dealImage;
-a.download='賀成交_'+(window._dealTarget||'成交圖')+'.png';a.click()}
+const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(isIOS){saveDealToPhotos();return}
+const blob=dealImageBlob();const a=document.createElement('a');
+a.href=blob?URL.createObjectURL(blob):window._dealImage;
+a.download=dealFileName();document.body.appendChild(a);a.click();a.remove();
+if(blob)setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 
 // ---------- 議價分析 ----------
 function analyzeNegotiation(input){
