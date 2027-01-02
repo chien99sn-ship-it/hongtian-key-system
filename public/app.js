@@ -920,25 +920,42 @@ async function saveIntakeEdit(code){try{await post('/api/intake-edit',{code,deve
 async function loadFood(){const el=document.getElementById('tab-food');if(!el)return;el.innerHTML='<div class="card"><p>載入點餐中…</p></div>';
 try{const d=await api('/api/food-orders');window._foodOrders=d.orders||[];renderFood()}
 catch(e){el.innerHTML='<div class="card"><p style="font-weight:900;color:#c00">'+esc(e.message)+'</p></div>'}}
-function foodOrderCard(o){const isDrink=o.kind==='drink';const isSet=o.kind==='set';const statRows=(isDrink||isSet)?(o.groupTotals||[]):o.itemTotals.filter(x=>x.qty>0);const rows=statRows.map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;font-size:20px;font-weight:900;padding:8px 2px;border-bottom:2px dashed #e2e8f0"><span style="flex:1">'+esc(x.label||x.name)+'</span><span style="color:#2563eb">x'+x.qty+'</span><span style="color:#be185d">$'+x.amount+'</span></div>').join('');
-const people=(o.entries||[]).map(e=>'<div style="border:1px solid #dbe4f0;border-radius:12px;padding:10px 12px;margin:8px 0;background:#f8fbff;font-size:18px"><b>'+esc(e.name)+'</b>'+(e.store?'（'+esc(e.store)+'）':'')+'：'+e.lines.map(l=>esc(l.label||l.name)+(l.qty>1?' x'+l.qty:'')).join('、')+'　<b style="color:#be185d">$'+e.total+'</b>'+(e.note?'<br>📝 '+esc(e.note):'')+'</div>').join('');
+function foodModeLabel(m){return{self:'自己點',modify:'修改自己品項',proxy:'替同事代點','proxy-modify':'代點修改'}[m]||'自己點'}
+function foodOrderCard(o){const isDrink=o.kind==='drink';const isSet=o.kind==='set';const statRows=o.groupTotals||[];const rows=statRows.map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;font-size:20px;font-weight:900;padding:8px 2px;border-bottom:2px dashed #e2e8f0"><span style="flex:1">'+esc(x.label||x.name)+'</span><span style="color:#2563eb">x'+x.qty+'</span><span style="color:#be185d">$'+x.amount+'</span></div>').join('');
+const people=(o.entries||[]).map(e=>'<div style="border:1px solid #dbe4f0;border-radius:12px;padding:10px 12px;margin:8px 0;background:#f8fbff;font-size:18px"><b>'+esc(e.name)+'</b>'+(e.store?'（'+esc(e.store)+'）':'')+(e.by&&e.by!==e.name?' <span class="badge">👥 '+esc(e.by)+' 代點</span>':'')+' <span class="badge ok">'+foodModeLabel(e.mode)+'</span>：'+e.lines.map(l=>esc(l.label||l.name)+(l.qty>1?' x'+l.qty:'')).join('、')+'　<b style="color:#be185d">$'+e.total+'</b>'+(e.note?'<br>📝 '+esc(e.note):'')+'<br><small style="color:#64748b">送單 '+new Date(e.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+(e.updatedAt&&e.updatedAt!==e.at?'・最後修改 '+new Date(e.updatedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'')+'</small></div>').join('');
+const logRows=(o.log||[]).slice().reverse().slice(0,80).map(l=>'<div style="padding:8px 2px;border-bottom:1px dashed #e2e8f0;font-size:17px;line-height:1.5"><b>'+new Date(l.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'</b>　<b>'+esc(l.operator||'')+'</b>　<span class="badge ok">'+esc(l.action)+'</span>'+(l.target?' 對象：<b>'+esc(l.target)+'</b>':'')+'<br><span style="color:#475569">'+esc(l.detail||'')+'</span></div>').join('');
 return '<div class="card"><h3 style="font-size:26px;margin:0 0 6px">'+(isDrink?'🧋':isSet?'🥩':'🍱')+' '+esc(o.shop)+' <span class="badge ok">'+(isDrink?'飲料':isSet?'牛排套餐':'便當')+'・'+o.items.length+'項'+(o.sections&&o.sections.length?'・'+o.sections.join('/'):'')+'</span> '+'<span class="badge '+(o.status==='closed'?'over':'ok')+'">'+(o.status==='closed'?'已結單':'點餐中')+'</span></h3>'
 +'<p style="font-weight:800;margin:4px 0">'+(o.deadline?'⏰ 截止：'+esc(o.deadline)+'　':'')+'已點 '+o.peopleCount+' 人・'+o.totalQty+' '+(isDrink?'杯':'份')+'・總計 <b style="color:#be185d;font-size:22px">$'+o.grandTotal+'</b></p>'
 +(o.status==='open'?'<label>點餐連結（複製貼到 LINE 群組）</label><input readonly value="'+esc(o.url)+'" onclick="this.select()" style="font-size:17px"><div style="display:flex;gap:8px;margin-top:8px"><button style="flex:1;font-size:20px" onclick="copyFoodLink(\''+o.id+'\')">📋 複製連結</button><button class="ghost" style="flex:1;font-size:20px" onclick="loadFood()">🔄 重新整理統計</button><button class="danger" style="flex:1;font-size:20px" onclick="closeFood(\''+o.id+'\')">🔒 結單</button></div>':'')
 +'<h4 style="font-size:20px;margin:14px 0 4px">'+(isDrink?'品項＋甜度冰塊加料統計（同口味合併）':isSet?'套餐分段統計（沙拉/前菜/主菜/飲料甜冰/甜點）':'品項統計')+'</h4>'+(rows||'<p>還沒有人點餐。</p>')
-+'<h4 style="font-size:20px;margin:14px 0 4px">誰點什麼</h4>'+(people||'<p>尚無。</p>')+'</div>'}
++'<h4 style="font-size:20px;margin:14px 0 4px">誰點什麼</h4>'+(people||'<p>尚無。</p>')
++'<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="ghost" style="flex:1;min-width:200px;font-size:19px" onclick="downloadFoodCsv(\'/api/food-order/'+o.id+'/log.csv\',\'點餐操作紀錄_'+esc(o.shop)+'.csv\')">⬇️ 匯出操作紀錄 CSV</button><button class="ghost" style="flex:1;min-width:200px;font-size:19px" onclick="downloadFoodCsv(\'/api/food-order/'+o.id+'/detail.csv\',\'點餐明細_'+esc(o.shop)+'.csv\')">⬇️ 匯出明細 CSV（含合併統計）</button></div>'
++'<details style="margin-top:14px"><summary style="font-size:20px;font-weight:900;cursor:pointer">📜 操作紀錄（'+((o.log||[]).length)+' 筆，點開看）</summary><p style="font-weight:800;color:#64748b">開單、自己點、修改品項、替同事代點、代點修改、結單，每一項都有紀錄；修改會記原品項 → 新品項。</p>'+(logRows||'<p>尚無操作紀錄（舊單在新版上線前的操作沒有紀錄）。</p>')+'</details></div>'}
 function renderFood(){const el=document.getElementById('tab-food');if(!el)return;const orders=window._foodOrders||[];
 el.innerHTML='<div class="card"><h3 style="font-size:26px;margin:0 0 8px">🍱 團隊點餐開單</h3>'
-+'<p style="font-weight:800">秘書把整份菜單貼上來，系統自動分析：牛排套餐自動分沙拉／前菜／湯品／主菜／飲料／甜點（每段選一項、飲料選甜冰），飲料店自動甜度冰塊加料（60項可搜尋），一般便當照數量選。先按「自動分析菜單」看分段對不對，再開單產生連結貼 LINE 群組。打「點餐統計」回統計圖，「點餐結單」關閉。</p>'
++'<p style="font-weight:800">秘書傳菜單圖片（最多3張）或貼菜單文字，系統自動辨識匯入選項並分析：牛排套餐自動分沙拉／前菜／湯品／主菜／飲料／甜點（每段選一項、飲料選甜冰），飲料店自動甜度冰塊加料（60項可搜尋），一般便當照數量選。先按「自動分析菜單」看分段對不對，再開單產生連結貼 LINE 群組。打「點餐統計」回統計圖，「點餐結單」關閉。</p>'
++'<button class="ghost" style="width:100%;font-size:20px;margin:6px 0" onclick="downloadFoodCsv(\'/api/food-orders/log.csv\',\'點餐操作紀錄_全部.csv\')">⬇️ 匯出全部點餐操作紀錄 CSV</button>'
 +'<label>類型（不確定就選自動分析）</label><select id="foodKind" onchange="foodKindChange()" style="font-size:22px"><option value="auto">🤖 自動分析菜單（推薦）</option><option value="set">🥩 牛排套餐（沙拉/前菜/主菜/飲料/甜點）</option><option value="drink">🧋 飲料店（甜度／冰塊／加料）</option><option value="food">🍱 便當／一般餐點</option></select>'
 +'<label>店名</label><input id="foodShop" placeholder="例：阿婆便當" style="font-size:22px">'
 +'<label>截止時間（可不填）</label><input id="foodDeadline" placeholder="例：今天 11:30" style="font-size:22px">'
-+'<label>菜單（整份貼上即可，系統自動分段；一行一項：品名 價格）</label><textarea id="foodMenu" rows="11" placeholder="【沙拉】&#10;凱薩沙拉 0&#10;【主菜】&#10;菲力牛排 680&#10;【飲料】&#10;紅茶 0&#10;【甜點】&#10;起司蛋糕 0" style="font-size:22px"></textarea>'
++'<label>📷 菜單圖片（傳圖自動辨識匯入，最多3張）</label><input id="foodMenuImg" type="file" accept="image/*" multiple onchange="ocrFoodMenu()" style="font-size:20px"><div id="foodOcrMsg" style="font-weight:900;font-size:19px;margin-top:6px"></div>'
++'<label>菜單（圖片辨識後會自動填入這裡，可再改；或整份貼上，一行一項：品名 價格）</label><textarea id="foodMenu" rows="11" placeholder="【沙拉】&#10;凱薩沙拉 0&#10;【主菜】&#10;菲力牛排 680&#10;【飲料】&#10;紅茶 0&#10;【甜點】&#10;起司蛋糕 0" style="font-size:22px"></textarea>'
 +'<button class="ghost" style="width:100%;font-size:22px;margin-top:8px" onclick="analyzeFoodMenu()">🤖 自動分析菜單（先看分段）</button><div id="foodAnalyze"></div>'
 +'<div id="foodTopBox"><label>加料（一行一項：名稱 價格，可改）</label><textarea id="foodToppings" rows="4" style="font-size:22px">珍珠 10&#10;椰果 10&#10;布丁 15&#10;仙草 10&#10;蘆薈 15&#10;粉粿 10&#10;奶蓋 20&#10;燕麥 15</textarea></div>'
 +'<button style="width:100%;font-size:24px;margin-top:10px" onclick="createFood()">🍱 開單產生連結</button><div id="foodMsg"></div></div>'
 +(orders.length?orders.map(foodOrderCard).join(''):'<div class="card"><p>尚無點餐單，先在上面開一張。</p></div>')}
 function foodKindChange(){const k=document.getElementById('foodKind').value;document.getElementById('foodTopBox').style.display=(k==='drink'||k==='auto')?'block':'none';document.getElementById('foodMenu').placeholder=k==='drink'?'珍珠奶茶 60\n四季春青茶 35\n冬瓜檸檬 50':k==='set'?'【沙拉】\n凱薩沙拉 0\n【前菜】\n蒜香麵包 0\n【主菜】\n菲力牛排 680\n【飲料】\n紅茶 0\n【甜點】\n起司蛋糕 0':'雞腿飯 120\n排骨飯 110'}
+function foodImgDataUrl(file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{try{const max=1800;const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85))}catch(e){rej(e)}};img.onerror=rej;img.src=url})}
+async function ocrFoodMenu(){const inp=document.getElementById('foodMenuImg');const msg=document.getElementById('foodOcrMsg');const files=[...(inp.files||[])].slice(0,3);if(!files.length)return;
+msg.textContent='📷 菜單辨識中，請稍等…（'+files.length+' 張）';
+try{const images=[];for(const f of files)images.push(await foodImgDataUrl(f));
+const d=await post('/api/food-order/ocr',{images});
+if(d.shop&&!document.getElementById('foodShop').value.trim())document.getElementById('foodShop').value=d.shop;
+document.getElementById('foodMenu').value=d.menuText;
+if(d.toppings&&d.toppings.length)document.getElementById('foodToppings').value=d.toppings.map(t=>t.name+' '+t.price).join('\n');
+msg.innerHTML='✅ 辨識完成：共 '+d.items.length+' 項，'+esc(d.summary||'')+'。請檢查品名價格，沒問題按下面「開單產生連結」。';
+await analyzeFoodMenu()}
+catch(e){msg.innerHTML='<span style="color:#c00">⚠️ '+esc(e.message)+'</span>'}}
 async function analyzeFoodMenu(){const menuText=document.getElementById('foodMenu').value;const box=document.getElementById('foodAnalyze');
 if(!menuText.trim()){alert('先把菜單貼上來');return}
 try{const d=await post('/api/food-order/analyze',{menuText});const kindName=d.kind==='set'?'🥩 牛排套餐':d.kind==='drink'?'🧋 飲料店':'🍱 一般餐點';
@@ -953,5 +970,8 @@ catch(e){alert(e.message)}}
 async function copyFoodLink(id){const o=(window._foodOrders||[]).find(x=>x.id===id);if(!o)return;
 const ok=await copyTextFallback('🍱 '+o.shop+' 點餐連結'+(o.deadline?'（截止 '+o.deadline+'）':'')+'\n'+o.url+'\n點進去選名字送出就好（套餐每段選一項、飲料選甜冰），不用在群組打字。');
 if(ok)alert('已複製，貼到 LINE 群組就可以。')}
+async function downloadFoodCsv(path,filename){try{const r=await fetch(path,{headers:{Authorization:'Bearer '+token}});
+if(!r.ok){alert('匯出失敗，請重新登入後再試');return}
+const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){alert('匯出失敗：'+e.message)}}
 async function closeFood(id){if(!confirm('確定結單？結單後大家就不能再點了。'))return;
 try{await post('/api/food-order/close',{id});await loadFood();alert('已結單，群組打「點餐統計」可以看統計圖。')}catch(e){alert(e.message)}}
