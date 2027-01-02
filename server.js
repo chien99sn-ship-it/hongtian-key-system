@@ -3,8 +3,8 @@ const PORT=process.env.PORT||3000;
 try{if(!process.env.FONTCONFIG_FILE){const _fc='/tmp/hongtian-fonts.conf';fs.writeFileSync(_fc,'<?xml version="1.0"?>\n<fontconfig><dir>'+path.join(__dirname,'public','fonts')+'</dir><dir>/usr/share/fonts</dir><cachedir>/tmp/hongtian-fontcache</cachedir></fontconfig>');process.env.FONTCONFIG_FILE=_fc}}catch(e){}
 const DB=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db;
-function load(){try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch{db={properties:[],records:[],settings:{lineToken:'',lineSecret:'',secretaryId:'',adminPinHash:'',staffPinHash:'',overdueHours:10},lineContacts:[]}}}
-function save(){fs.writeFileSync(DB,JSON.stringify(db,null,2))}
+function load(){const _def=()=>({properties:[],records:[],settings:{lineToken:'',lineSecret:'',secretaryId:'',adminPinHash:'',staffPinHash:'',overdueHours:10},lineContacts:[]});try{db=JSON.parse(fs.readFileSync(DB,'utf8'))}catch(e){try{db=JSON.parse(fs.readFileSync(DB+'.bak','utf8'));console.error('data.json 損壞，已用 .bak 還原')}catch(_){db=_def()}}if(!db||typeof db!=='object')db=_def();db.properties=Array.isArray(db.properties)?db.properties:[];db.records=Array.isArray(db.records)?db.records:[];db.lineContacts=Array.isArray(db.lineContacts)?db.lineContacts:[];db.settings=(db.settings&&typeof db.settings==='object')?db.settings:{}}
+function save(){const _tmp=DB+'.tmp';fs.writeFileSync(_tmp,JSON.stringify(db,null,2));try{fs.copyFileSync(DB,DB+'.bak')}catch(e){}fs.renameSync(_tmp,DB)}
 load();process.on('uncaughtException',e=>{try{db.settings.lastError='uncaught '+e.message+' '+(e.stack||'').slice(0,500);save()}catch(_){}console.error(e)});process.on('unhandledRejection',e=>{try{db.settings.lastError='rejection '+(e&&e.message||e)+' '+((e&&e.stack)||'').slice(0,500);save()}catch(_){}console.error(e)});db.duty=db.duty||{};const _seedDuty={"重劃和平": {"2026-12-01": ["name:周麗娟"], "2026-12-02": ["name:李麗華"], "2026-12-03": ["name:許琳"], "2026-12-04": ["name:彭勝銀"], "2026-12-05": ["name:張秀娟"], "2026-12-06": ["name:彭勝銀"], "2026-12-07": ["name:周麗娟"], "2026-12-08": ["name:陳芊卉"], "2026-12-09": ["name:楊士寬"], "2026-12-10": ["name:韓叢任"], "2026-12-11": ["name:林佳樺"], "2026-12-12": ["name:賴偉鴻"], "2026-12-13": ["name:許琳"], "2026-12-14": ["name:游立銘"], "2026-12-15": ["name:林宣瑤"], "2026-12-16": ["name:李建明"], "2026-12-17": ["name:李麗華"], "2026-12-18": ["name:張秀娟"], "2026-12-19": ["name:楊耀華"], "2026-12-20": ["name:陳芊卉"], "2026-12-21": ["name:楊士寬"], "2026-12-22": ["name:賴偉鴻"], "2026-12-23": ["name:游立銘"], "2026-12-24": ["name:林宣瑤"], "2026-12-25": ["name:周麗娟"], "2026-12-26": ["name:韓叢任"], "2026-12-27": ["name:李建明"], "2026-12-28": ["name:許琳"], "2026-12-29": ["name:楊耀華"], "2026-12-30": ["name:張秀娟"], "2026-12-31": ["name:李麗華"]}, "吉安和平": {"2026-12-01": ["name:馮郁涵", "name:郭逢英"], "2026-12-02": ["name:洪慈君", "name:王靜雪"], "2026-12-03": ["name:陳姸邑", "name:黃進財"], "2026-12-04": ["name:周靖富", "name:葉蕙菱"], "2026-12-05": ["name:陳姸邑", "name:陳姸妤"], "2026-12-06": ["name:羅毅展", "name:錢宜邦"], "2026-12-07": ["name:邱慧玲", "name:林億盈"], "2026-12-08": ["name:温珞廷", "name:余立夫"], "2026-12-09": ["name:張美姝", "name:黎杭菊"], "2026-12-10": ["name:林煥鈞", "name:彭穎蓁"], "2026-12-11": ["name:張美姝", "name:賴柏元"], "2026-12-12": ["name:陳詩羽", "name:楊居龍"], "2026-12-13": ["name:吳福隆", "name:戴淑萍"], "2026-12-14": ["name:彭康治", "name:高銘謙"], "2026-12-15": ["name:彭康政", "name:游貴宏"], "2026-12-16": ["name:吳福隆", "name:陳姸妤"], "2026-12-17": ["name:鍾嘉祐", "name:鍾元迪"], "2026-12-18": ["name:馮郁涵", "name:葉蕙菱"], "2026-12-19": ["name:洪慈君", "name:彭曉君"], "2026-12-20": ["name:高銘謙", "name:黎杭菊"], "2026-12-21": ["name:王靜雪", "name:黃進財"], "2026-12-22": ["name:郭逢英", "name:戴淑萍"], "2026-12-23": ["name:周靖富", "name:林瑋倢"], "2026-12-24": ["name:彭穎蓁", "name:錢宜邦"], "2026-12-25": ["name:陳詩羽", "name:張美姝"], "2026-12-26": ["name:林煥鈞", "name:林億盈"], "2026-12-27": ["name:吳福隆", "name:彭康政"], "2026-12-28": ["name:温珞廷", "name:楊居龍"], "2026-12-29": ["name:鍾元迪", "name:邱慧玲"], "2026-12-30": ["name:賴柏元", "name:彭曉君"], "2026-12-31": ["name:游繪民", "name:鍾元迪"]}};for(const st in _seedDuty){db.duty[st]=db.duty[st]||{};Object.assign(db.duty[st],_seedDuty[st])}save();
 // 吉安和平2027年1月正確值班表（Chen 2027-01-01截圖）；版本號確保覆蓋舊資料，之後換班/手動修改不被重啟覆蓋
 if(db.settings.dutySeedVer!=='2027-01-jian-v1'){db.duty['吉安和平']=db.duty['吉安和平']||{};Object.assign(db.duty['吉安和平'],{"2027-01-01": ["name:周靖富", "name:錢宜邦"], "2027-01-02": ["name:彭穎蓁", "name:戴淑萍"], "2027-01-03": ["name:羅毅展", "name:賴柏元"], "2027-01-04": ["name:陳姸妤", "name:王靜雪"], "2027-01-05": ["name:黎杭菊", "name:鍾元迪"], "2027-01-06": ["name:洪慈君", "name:邱廉芳"], "2027-01-07": ["name:林億盈", "name:陳詩羽"], "2027-01-08": ["name:林瑋倢", "name:余立夫"], "2027-01-09": ["name:温珞廷", "name:馮郁涵"], "2027-01-10": ["name:戴淑萍", "name:高銘謙"], "2027-01-11": ["name:邱慧玲", "name:陳姸邑"], "2027-01-12": ["name:高銘謙", "name:高銘謙"], "2027-01-13": ["name:賴柏元", "name:賴柏元"], "2027-01-14": ["name:林煥鈞", "name:林煥鈞"], "2027-01-15": ["name:黃進財", "name:黃進財"], "2027-01-16": ["name:黃玥靜", "name:陳詩羽"], "2027-01-17": ["name:鍾元迪", "name:楊居龍"], "2027-01-18": ["name:黎杭菊", "name:林煥鈞"], "2027-01-19": ["name:余立夫", "name:邱廉芳"], "2027-01-20": ["name:邱慧玲", "name:賴柏元"], "2027-01-21": ["name:羅毅展", "name:陳姸妤"], "2027-01-22": ["name:周靖富", "name:馮郁涵"], "2027-01-23": ["name:彭曉君", "name:陳姸邑"], "2027-01-24": ["name:黃進財", "name:温珞廷"], "2027-01-25": ["name:林億盈", "name:王靜雪"], "2027-01-26": ["name:葉蕙菱", "name:楊居龍"], "2027-01-27": ["name:錢宜邦", "name:葉蕙菱"], "2027-01-28": ["name:邱慧玲", "name:林瑋倢"], "2027-01-29": ["name:羅毅展", "name:黃玥靜"], "2027-01-30": ["name:洪慈君", "name:彭穎蓁"], "2027-01-31": ["name:彭曉君", "name:陳詩羽"]});db.settings.dutySeedVer='2027-01-jian-v1';save()}
@@ -22,16 +22,15 @@ if(!db.settings.docSecret){db.settings.docSecret=crypto.randomBytes(32).toString
 function docToken(code,kind){const exp=Date.now()+30*86400e3;const data=Buffer.from(code+'|'+kind+'|'+exp).toString('base64url');const sig=crypto.createHmac('sha256',db.settings.docSecret).update(data).digest('base64url');return data+'.'+sig}
 function docVerify(tok){try{const[data,sig]=String(tok).split('.');const ok=crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(crypto.createHmac('sha256',db.settings.docSecret).update(data).digest('base64url')));if(!ok)return null;const[code,kind,exp]=Buffer.from(data,'base64url').toString().split('|');if(Date.now()>+exp)return null;return{code,kind}}catch{return null}}
 function send(res,code,body,type='application/json; charset=utf-8'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-cache, no-store, must-revalidate','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'});res.end(typeof body==='string'?body:JSON.stringify(body))}
-function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({raw:d})}})})}
-function rawBody(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d))})}
+function body(req){return new Promise(r=>{let d='',n=0,done=false;const fin=v=>{if(!done){done=true;r(v)}};req.on('data',c=>{n+=c.length;if(n>30*1024*1024){fin({__tooLarge:true});req.destroy();return}d+=c});req.on('end',()=>{try{fin(JSON.parse(d||'{}'))}catch{fin({raw:d})}});req.on('error',()=>fin({}))})}
+function rawBody(req){return new Promise(r=>{let d='',n=0,done=false;const fin=v=>{if(!done){done=true;r(v)}};req.on('data',c=>{n+=c.length;if(n>5*1024*1024){fin('');req.destroy();return}d+=c});req.on('end',()=>fin(d));req.on('error',()=>fin(''))})}
 function autoMatchContact(c){
 if(!c||!c.name)return false;
 const props=db.properties.filter(p=>p.agent&&normName(p.agent)===normName(c.name));
 if(!props.length)return false;
-if(!c.role||c.role==='非公司人員')c.role='業務';
+if(!c.role||c.role==='非公司人員'){c.pendingRole='業務';c.pendingStore=props[0].store||'吉安和平';return false}
 if(!c.store)c.store=props[0].store||'吉安和平';
-let changed=false;
-props.forEach(p=>{if(p.agentLineId!==c.id){p.agentLineId=c.id;changed=true}});
+props.forEach(p=>{if(!p.agentLineId)p.agentLineId=c.id});
 return true}
 
 // 對話優化1-8：錯字/口語地址/排版共用
@@ -57,7 +56,7 @@ for(const k in LM)if(t.includes(k)){if((p.address||'').includes(k))sc+=5;else if
 return sc}
 function trackPush(prop,kind){if(!['委託中','已延期'].includes(prop.status))return;
 const area=String(prop.address||'').replace(/\d+巷.*$/,'').replace(/\d+弄.*$/,'').replace(/\d+號.*$/,'');
-for(const tr of (db.tracks||[])){if(matchScore(prop,tr.text)>=3)pushOne(tr.id,(kind==='drop'?'💰 降價符合您的追蹤！':'🆕 新物件符合您的追蹤！')+'\n🏠 '+area+'一帶 '+(prop.type||'')+'\n💰 價格：'+(prop.price||'')+'\n有興趣回覆我們預約賞屋 🙋')}}
+for(const tr of (db.tracks||[])){if(matchScore(prop,tr.text)>=3)pushOne((kind==='drop'?'💰 降價符合您的追蹤！':'🆕 新物件符合您的追蹤！')+'\n🏠 '+area+'一帶 '+(prop.type||'')+'\n💰 價格：'+(prop.price||'')+'\n有興趣回覆我們預約賞屋 🙋',tr.id)}}
 
 const AGENT_STORE={"唐嘉萍":"吉安和平","邱廉芳":"吉安和平","盧姿妙": "吉安和平", "古家銘": "吉安和平", "葉蕙菱": "吉安和平", "戴淑萍": "吉安和平", "王靜雪": "吉安和平", "黎杭菊": "吉安和平", "黃進財": "吉安和平", "周靖富": "吉安和平", "洪慈君": "吉安和平", "邱慧玲": "吉安和平", "林煥鈞": "吉安和平", "羅毅展": "吉安和平", "彭曉君": "吉安和平", "温珞廷": "吉安和平", "錢宜邦": "吉安和平", "陳詩羽": "吉安和平", "林瑋倢": "吉安和平", "馮郁涵": "吉安和平", "陳姸妤": "吉安和平", "張美姝": "重劃和平", "賴柏元": "吉安和平", "陳姸邑": "吉安和平", "楊居龍": "吉安和平", "彭穎蓁": "吉安和平", "鍾元迪": "吉安和平", "余立夫": "吉安和平", "林億盈": "吉安和平", "高銘謙": "吉安和平", "彭康政": "重劃和平", "羅建櫻": "重劃和平", "周麗娟": "重劃和平", "李麗華": "重劃和平", "李建明": "重劃和平", "楊耀華": "重劃和平", "許琳": "重劃和平", "吳福隆": "重劃和平", "林宣瑤": "重劃和平", "郭逢英": "重劃和平", "游貴宏": "重劃和平", "張秀娟": "重劃和平", "彭康治": "重劃和平", "黃玥靜": "吉安和平", "鍾嘉祐": "重劃和平", "陳芊卉": "重劃和平", "韓叢任": "重劃和平", "彭勝銀": "重劃和平", "賴偉鴻": "重劃和平", "楊士寬": "重劃和平", "游立銘": "重劃和平", "林佳樺": "重劃和平"};
 const REMOVED_PEOPLE=new Set(['游繪民']);function isRemovedPerson(name){return REMOVED_PEOPLE.has(String(name||'').trim().replace(/溫/g,'温'))}
@@ -334,8 +333,8 @@ try{await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/mess
 async function pushOneImage(to,url){const token=db.settings.lineToken;if(!token||!to)return false;try{const r=await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});if(r.ok){const m=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);if(db.settings.lineMonth!==m){db.settings.lineMonth=m;db.settings.lineCount=0}db.settings.lineCount=(db.settings.lineCount||0)+1;save();return true}db.settings.lineLastError='LINE 推播失敗（'+r.status+'）';save();return false}catch(e){db.settings.lineLastError='LINE 推播失敗：'+e.message;save();return false}}
 async function lineReply(replyToken,text){text=String(text);if(_followCtx&&!_followCtx.done&&replyToken===_followCtx.token&&!text.includes('還要查什麼')&&!text.includes('你要查什麼')){text=text+followMenu();_followCtx.done=true}const token=db.settings.lineToken;if(!token||!replyToken)return;
 try{const r=await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/message/reply',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({replyToken,messages:[{type:'text',text:String(text).slice(0,4900)}]})});global._lastReply=r.status+' '+new Date().toISOString();db.settings.lastReply=global._lastReply;save();if(!r.ok){const t=await r.text().catch(()=>'');db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:'LINE',action:'回覆失敗',detail:r.status+' '+t.slice(0,200)});save()}}catch(e){console.error('LINE reply failed',e.message)}}
-function auth(req){const t=((req.headers||{}).authorization||'').replace('Bearer ','');const v=sessions.get(t);if(v&&v.exp&&Date.now()>v.exp)return null;return v||null}
-function clientIp(req){return String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim()}
+function auth(req){const t=((req.headers||{}).authorization||'').replace('Bearer ','');if(!t)return null;const v=sessions.get(t);if(v&&v.exp&&Date.now()>v.exp){delete db.sessions[t];try{save()}catch(e){}return null}return v||null}
+function clientIp(req){return String(req.headers['fly-client-ip']||req.socket.remoteAddress||'').trim()}
 function requireRole(req,res,roles){const s=auth(req);if(!s||!roles.includes(s.role)){send(res,401,{error:'權限不足，請先登入'});return null}return s}
 function audit(req,action,detail){const s=auth(req);db.audit=db.audit||[];db.audit.unshift({at:new Date().toISOString(),by:s?s.name:'',action,detail});db.audit=db.audit.slice(0,500)}
 function propStatus(p){ // derive overdue commission
@@ -1463,7 +1462,7 @@ urls.push(welcomeUrl(name,store))}
 if(db.welcomes.length>500)db.welcomes=db.welcomes.slice(-500);save();
 if(ev.replyToken){await lineReplyImages(ev.replyToken,urls.slice(0,5),'');if(urls.length>5)await pushImages(id,urls.slice(5),'')}
 else await pushImages(id,urls,'')}
-async function pushImages(to,urls,text){const token=db.settings.lineToken;if(!token||!to||!urls.length)return false;try{const r=await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[...urls.slice(0,4).map(url=>({type:'image',originalContentUrl:url,previewImageUrl:url})),...(text?[{type:'text',text}]:[])]})});if(r.ok){const m=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);if(db.settings.lineMonth!==m){db.settings.lineMonth=m;db.settings.lineCount=0}db.settings.lineCount=(db.settings.lineCount||0)+urls.length+(text?1:0);save();return true}db.settings.lineLastError='LINE 推播失敗（'+r.status+'）';save();return false}catch(e){db.settings.lineLastError='LINE 推播失敗：'+e.message;save();return false}}
+async function pushImages(to,urls,text){const token=(db.settings&&db.settings.lineToken)||process.env.LINE_TOKEN;if(!token||!to||!urls||!urls.length)return false;let sent=0;try{for(let k=0;k<urls.length;k+=4){const batch=urls.slice(k,k+4);const msgs=batch.map(url=>({type:'image',originalContentUrl:url,previewImageUrl:url}));if(text&&k+4>=urls.length)msgs.push({type:'text',text});const r=await fetch((process.env.LINE_API_BASE||'https://api.line.me')+'/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:msgs}),signal:AbortSignal.timeout(15000)});if(!r.ok){db.settings.lineLastError='LINE 推播失敗（'+r.status+'）';save();return false}sent+=msgs.length}const m=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7);if(db.settings.lineMonth!==m){db.settings.lineMonth=m;db.settings.lineCount=0}db.settings.lineCount=(db.settings.lineCount||0)+sent;save();return true}catch(e){db.settings.lineLastError='LINE 推播失敗：'+e.message;save();return false}}
 let _morningRunning=false;
 async function checkMorningPushes(){if(_morningRunning)return;const now=taipeiNowParts();const _dutyDay=+now.date.slice(8,10);const _dueDuty=morningPushOn('morningDutyPush')&&now.mins>=500&&now.mins<720&&db.settings.morningDutySentDate!==now.date;const _bdList=(morningPushOn('birthdayPush')&&now.mins>=505&&now.mins<720&&db.settings.birthdaySentDate!==now.date)?birthdayTodayList(now.date):[];const _dueBirthday=_bdList.length>0;const _previewTarget=nextDutyAutoMonth(now.date);const _duePreview=morningPushOn('dutyAutoPreviewPush')&&_dutyDay>=22&&_dutyDay<=24&&now.mins>=540&&now.mins<720&&db.settings.dutyAutoPreviewSentFor!==_previewTarget&&db.settings.dutyAutoConfirmedMonth!==_previewTarget;const _dueIntake=morningPushOn('intakeMorningPush')&&now.mins>=515&&now.mins<720&&db.settings.intakeMorningSentDate!==now.date;const _expiryMonth=now.date.slice(0,7);const _dueExpiry=morningPushOn('expiryMonthlyPush')&&_dutyDay===1&&now.mins>=540&&now.mins<720&&db.settings.expiryMonthlySentFor!==_expiryMonth;const _due16=morningPushOn('intake16MonthlyPush')&&_dutyDay===16&&now.mins>=540&&now.mins<720&&db.settings.intake16MonthlySentFor!==_expiryMonth;if(!_dueDuty&&!_dueBirthday&&!_duePreview&&!_dueIntake&&!_dueExpiry&&!_due16)return;_morningRunning=true;try{
 const _group=await resolveAutoPushGroup();if(!_group){console.error('自動推播略過：找不到「'+AUTO_PUSH_GROUP_NAME+'」群組（請確認機器人已在該群組且有人傳過訊息）');return}
@@ -1520,8 +1519,8 @@ function dutySwapLineText(sender){if(!sender||!['秘書','主管','業務'].incl
 
 function intakeScope(req){const s=auth(req);if(!s)return null;if(s.role==='admin')return{all:true,edit:true};if(s.role!=='staff')return null;if(!s.name||s.name==='店內人員')return{all:true,edit:false};const c=(db.lineContacts||[]).find(x=>x.name&&normName(x.name)===normName(s.name));if(c&&['秘書','主管'].includes(c.role))return{all:true,edit:false};return{all:false,edit:false,name:String(s.name).replace(/溫/g,'温')}}
 
-const server=http.createServer(async(req,res)=>{
-const u=url.parse(req.url,true),p=u.pathname;
+async function handleRequest(req,res){
+let u;try{u=new URL(req.url,'http://localhost')}catch(e){u=new URL('http://localhost/')}u.query=Object.fromEntries(u.searchParams);const p=u.pathname;
 // static
 if(req.method==='GET'&&(p==='/'||p.startsWith('/borrow/')||p==='/labels'||p==='/counter')){
 return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8'),'text/html; charset=utf-8');
@@ -1544,10 +1543,13 @@ if(p==='/api/intake-unmet.png'&&req.method==='GET'){const d=intakeImgVerify(u.qu
 if(p==='/api/intake-stats'&&req.method==='GET'){const sc=intakeScope(req);if(!sc)return send(res,401,{error:'權限不足，請先登入'});const st=intakeStats(u.query.month);st.canEdit=!!sc.edit;if(!sc.all){st.people=st.people.filter(x=>x.name===sc.name);st.detail=st.detail.filter(d=>d.developers.includes(sc.name));st.excluded=st.excluded.filter(d=>d.developers.includes(sc.name));st.summary={counted:st.detail.length,excluded:st.excluded.length,met:st.people.filter(x=>x.met).length,unmet:st.people.filter(x=>!x.met).length};delete st.compare;delete st.stores;delete st.pkLeader}return send(res,200,st)}
 if(p==='/api/intake-edit'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const b=await body(req);const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到物件'});if(b.developers!==undefined){const _submitted=String(b.developers||'').split(/[,，、\/／+＋;；|]/).map(x=>x.trim()).filter(Boolean);const _keptNoCount=intakeDevelopers(prop).filter(n=>intakeNoCount(n)&&!_submitted.includes(n));prop.developers=[..._submitted,..._keptNoCount]}if(b.exclude!==undefined){prop.intakeExclude=!!b.exclude;prop.intakeExcludeReason=b.exclude?(String(b.excludeReason||'').trim()||'管理員標記不計'):''}audit(req,'進案統計編輯',prop.code+' 開發:'+(prop.developers||[]).join(',')+(prop.intakeExclude?' 不計:'+prop.intakeExcludeReason:''));save();return send(res,200,{ok:true,developers:prop.developers||[],intakeExclude:!!prop.intakeExclude})}
 if(p==='/line/webhook'&&req.method==='POST'){const raw=await rawBody(req);global._lastWebhook=new Date().toISOString();db.settings.lastWebhook=global._lastWebhook;save();
-if(db.settings.lineSecret){const sig=crypto.createHmac('sha256',db.settings.lineSecret).update(raw).digest('base64');
-if(sig!==req.headers['x-line-signature']){global._lastReply='signature fail '+new Date().toISOString();return send(res,401,{error:'invalid signature'});}}
+if(!db.settings.lineSecret){global._lastReply='lineSecret not set '+new Date().toISOString();return send(res,503,{error:'LINE secret not configured'})}
+{const sig=crypto.createHmac('sha256',db.settings.lineSecret).update(raw).digest('base64');const _given=String(req.headers['x-line-signature']||'');const _ok=_given.length===sig.length&&crypto.timingSafeEqual(Buffer.from(_given),Buffer.from(sig));
+if(!_ok){global._lastReply='signature fail '+new Date().toISOString();return send(res,401,{error:'invalid signature'});}}
 let payload={};try{payload=JSON.parse(raw||'{}')}catch{}
-for(const ev of payload.events||[]){try{const src=ev.source||{};const id=src.groupId||src.roomId||src.userId;if(!id)continue;
+if(!Array.isArray(payload.events))payload.events=[];
+db.settings.seenEvents=Array.isArray(db.settings.seenEvents)?db.settings.seenEvents:[];
+for(const ev of payload.events){try{if(ev.webhookEventId){if(db.settings.seenEvents.includes(ev.webhookEventId))continue;db.settings.seenEvents.push(ev.webhookEventId);db.settings.seenEvents=db.settings.seenEvents.slice(-1000)}const src=ev.source||{};const id=src.groupId||src.roomId||src.userId;if(!id)continue;
 const type=src.groupId?'group':src.roomId?'room':'user';
 if(type!=='user')await recordLineGroup(id,type);
 const old=db.lineContacts.find(c=>c.id===id);
@@ -2448,19 +2450,19 @@ if(/^(找房子|買房|想買房|有房子嗎|找房)$/.test(text.trim())){await
 guestNeedRecommend(id,ai||_fb||'');await lineReply(ev.replyToken,ai||_fb||'您好，弘天團隊為您服務🏠\n想找房子直接打字告訴我們，例如「預算500萬想找吉安透天」，我們幫您配對店內物件。\n也可以點下方選單：最新物件／買房諮詢／賣房評估／預約賞屋。');
 const _ph=[];db.properties.filter(x=>(x.status==='委託中'||x.status==='已延期')&&x.photos&&x.photos.length&&matchScore(x,text)>=3).slice(0,3);for(const p of _ph)await pushOneImage(id,p.photos[0]);}
 if(false)await lineReply(ev.replyToken,'你的 LINE 推播 ID 是：\n'+id+'\n\n已記錄到弘天團隊鑰匙管理系統，請管理員到 LINE 設定頁選用。');
-db.lineContacts=db.lineContacts.slice(0,500);save()}catch(e){db.settings.lastError='webhook '+e.message+' '+(e.stack||'').slice(0,500);save();console.error(e)}}return send(res,200,{ok:true});}
+if(db.lineContacts.length>800){const _keep=db.lineContacts.filter(c=>['秘書','主管','業務'].includes(c.role));const _rest=db.lineContacts.filter(c=>!['秘書','主管','業務'].includes(c.role)).slice(0,Math.max(0,800-_keep.length));db.lineContacts=[..._keep,..._rest]}save()}catch(e){db.settings.lastError='webhook '+e.message+' '+(e.stack||'').slice(0,500);save();console.error(e)}}return send(res,200,{ok:true});}
 if(p==='/api/setup-status')return send(res,200,{needsSetup:!db.settings.adminPinHash});
 if(p==='/api/setup'&&req.method==='POST'){const b=await body(req);
 if(db.settings.adminPinHash)return send(res,400,{error:'已設定過 PIN'});
 if(!b.adminPin||!b.staffPin)return send(res,400,{error:'請填管理員與店內人員 PIN'});
 db.settings.adminPinHash=hash(b.adminPin);db.settings.staffPinHash=hash(b.staffPin);save();return send(res,200,{ok:true});}
-if(p==='/api/login'&&req.method==='POST'){const _ip=req.headers['x-forwarded-for']||req.socket.remoteAddress||'';global._loginTry=global._loginTry||{};const _t=global._loginTry[_ip]||{n:0,until:0};if(Date.now()<_t.until)return send(res,429,{error:'登入失敗太多次，請 10 分鐘後再試'});const b=await body(req);
+if(p==='/api/login'&&req.method==='POST'){const _ip=clientIp(req);global._loginTry=global._loginTry||{};const _t=global._loginTry[_ip]||{n:0,until:0};if(Date.now()<_t.until)return send(res,429,{error:'登入失敗太多次，請 10 分鐘後再試'});const b=await body(req);
 let role=null,name=(b.name||'').trim();
 const user=(db.users||[]).find(u=>u.name===name&&u.pinHash===hash(b.pin||''));
 if(user)role=user.role;
 else if(!name&&hash(b.pin||'')===db.settings.adminPinHash){role='admin';name='管理員'}
 else if(!name&&hash(b.pin||'')===db.settings.staffPinHash){role='staff';name='店內人員'}
-if(!role){_t.n++;if(_t.n>=5){_t.until=Date.now()+10*60e3;_t.n=0;(db.lineContacts||[]).filter(c=>c.role==='主管').forEach(c=>pushOne(c.id,'⚠️ 異常登入警告\n有人連續試錯 PIN 5 次，已鎖定 10 分鐘。\nIP：'+_ip))}global._loginTry[_ip]=_t;return send(res,401,{error:'姓名或 PIN 錯誤'})}delete global._loginTry[_ip];if(role==='staff'&&(db.settings.allowedIps||[]).length&&!(db.settings.allowedIps||[]).includes(clientIp(req)))return send(res,403,{error:'店內人員只能在店內網路登入'});
+if(!role){_t.n++;if(_t.n>=5){_t.until=Date.now()+10*60e3;_t.n=0;(db.lineContacts||[]).filter(c=>c.role==='主管').forEach(c=>pushOne('⚠️ 異常登入警告\n有人連續試錯 PIN 5 次，已鎖定 10 分鐘。\nIP：'+_ip,c.id))}global._loginTry[_ip]=_t;return send(res,401,{error:'姓名或 PIN 錯誤'})}delete global._loginTry[_ip];if(role==='staff'&&(db.settings.allowedIps||[]).length&&!(db.settings.allowedIps||[]).includes(clientIp(req)))return send(res,403,{error:'店內人員只能在店內網路登入'});
 const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role,name,exp:Date.now()+7*86400e3});return send(res,200,{token,role,name});}
 if(p==='/api/users'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
 return send(res,200,{users:(db.users||[]).map(u=>({name:u.name,role:u.role}))});}
@@ -2534,7 +2536,7 @@ db.reviews.unshift({id:'rv'+Date.now(),code:prop.code,address:prop.address,agent
 type:'過期外借通報（'+b.name+'／'+b.store+'／'+b.phone+'）',text:'有人要外借過期物件：'+b.name+'（'+b.store+'）'+b.phone,
 proposed:{},status:'待審核',createdAt:new Date().toISOString()});save();
 return send(res,200,{ok:true,agentNotified:!!prop.agentLineId});}
-if(p==='/api/borrower-by-name'&&req.method==='GET'){const name=(u.searchParams.get('name')||'').trim();
+if(p==='/api/borrower-by-name'&&req.method==='GET'){if(!auth(req))return send(res,200,{});const name=(u.searchParams.get('name')||'').trim();
 const r=[...db.records].reverse().find(x=>x.name===name);
 return send(res,200,r?{phone:r.phone,store:r.store}:{});}
 if(p==='/api/borrower-lookup'){const phone=String(u.query.phone||'').replace(/\D/g,'');const seed=SEED_PEOPLE.find(x=>x.phone===phone);if(seed)return send(res,200,seed);const r=[...db.records].reverse().find(x=>String(x.phone||'').replace(/\D/g,'')===phone);
@@ -2865,7 +2867,7 @@ if(p==='/api/property-photo'&&req.method==='POST'){if(!requireRole(req,res,['adm
 const prop=db.properties.find(x=>x.code===b.code);if(!prop)return send(res,404,{error:'找不到此物件'});
 const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
 const dir=path.join(path.dirname(DB),'photos');fs.mkdirSync(dir,{recursive:true});
-const fn=Date.now()+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
+const fn=crypto.randomBytes(16).toString('hex')+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
 prop.photos=prop.photos||(prop.photo?[prop.photo]:[]);prop.photos.push('https://hongtian-key-system.fly.dev/photos/'+fn);prop.photo=prop.photos[0];save();return send(res,200,{ok:true,photo:prop.photo,count:prop.photos.length})}
 if(req.method==='GET'&&p.startsWith('/photos/')){const fn=path.basename(p);const fp=path.join(path.dirname(DB),'photos',fn);
 if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
@@ -2905,7 +2907,7 @@ if(p==='/api/contact-card'&&req.method==='POST'){if(!requireRole(req,res,['admin
 const c=(db.lineContacts||[]).find(x=>x.id===b.id);if(!c)return send(res,404,{error:'找不到此人'});
 const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
 const dir=path.join(path.dirname(DB),'cards');fs.mkdirSync(dir,{recursive:true});
-const fn=Date.now()+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
+const fn=crypto.randomBytes(16).toString('hex')+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
 c.card='https://hongtian-key-system.fly.dev/cards/'+fn;save();return send(res,200,{ok:true,card:c.card})}
 if(req.method==='GET'&&p.startsWith('/cards/')){const fn=path.basename(p);const fp=path.join(path.dirname(DB),'cards',fn);
 if(fs.existsSync(fp)){res.writeHead(200,{'Content-Type':fn.endsWith('.jpg')?'image/jpeg':'image/png'});return res.end(fs.readFileSync(fp))}return send(res,404,{error:'not found'})}
@@ -2915,7 +2917,7 @@ const to=prop.agentLineId||((db.lineContacts||[]).find(c=>c.name&&normName(c.nam
 if(!to)return send(res,400,{error:'承辦尚未綁 LINE，無法傳送'});
 const m=String(b.image||'').match(/^data:image\/(png|jpeg);base64,(.+)$/);if(!m)return send(res,400,{error:'圖片格式錯誤'});
 const dir=path.join(path.dirname(DB),'weekly');fs.mkdirSync(dir,{recursive:true});
-const fn=Date.now()+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
+const fn=crypto.randomBytes(16).toString('hex')+'.'+(m[1]==='jpeg'?'jpg':'png');fs.writeFileSync(path.join(dir,fn),Buffer.from(m[2],'base64'));
 const url='https://hongtian-key-system.fly.dev/weekly/'+fn;
 const token=db.settings.lineToken;if(!token)return send(res,400,{error:'尚未填入 LINE token'});
 try{const r=await fetch('https://api.line.me/v2/bot/message/push',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({to,messages:[{type:'image',originalContentUrl:url,previewImageUrl:url}]})});
@@ -2928,5 +2930,6 @@ const head='物件編號,項目,借用人,電話,店名,狀態,借出時間,歸�
 const csv=head+db.records.map(r=>[r.code,r.itemType==='doc'?'產調':'鑰匙',r.name,r.phone,r.store,r.status,r.borrowedAt,r.returnedAt||'',r.confirmedBy||''].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
 res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="records.csv"'});return res.end('\ufeff'+csv);}
 send(res,404,{error:'not found'});
-});
+}
+const server=http.createServer((req,res)=>{handleRequest(req,res).catch(e=>{try{db.settings.lastError='request '+(e&&e.message||e)+' '+((e&&e.stack)||'').slice(0,500);save()}catch(_){}console.error(e);if(!res.headersSent)send(res,500,{error:'伺服器忙碌，請稍後再試'});else try{res.end()}catch(_){}})});
 server.listen(PORT,()=>console.log('弘天團隊鑰匙管理 running on port '+PORT));
