@@ -499,3 +499,12 @@ label:has(>input[type="month"]),label:has(>input[type="date"]){display:block;max
 .record-card summary{list-style:none;cursor:pointer}.record-card summary::-webkit-details-marker{display:none}.record-head>span:first-child{min-width:0}.record-head small{display:block;color:var(--sub);font-weight:800;margin-top:3px;overflow-wrap:anywhere}
 @media(min-width:900px){.records-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.records-ranks{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:420px){.records-dashboard{padding:15px}.records-rank-row{grid-template-columns:24px minmax(64px,1fr) minmax(44px,1fr) 44px;gap:6px}.records-tools{grid-template-columns:minmax(0,1fr)}.records-month-row{grid-template-columns:minmax(0,1fr) auto}}
+
+
+/* iPhone month/date 強修：原生控件外層裁切，內層不可撐出卡片 */
+.date-input-wrap{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;min-width:0;margin:6px 0 12px;background:#f2f2f7;border-radius:14px;overflow:hidden;box-sizing:border-box}
+.date-input-wrap>input.date-input-fix{justify-self:stretch;margin:0!important;background:transparent!important;border:0!important;border-radius:14px}
+input[type="month"],input[type="date"],input[type="time"],input[type="datetime-local"],input[type="week"]{display:block!important;inline-size:100%!important;width:100%!important;max-inline-size:100%!important;max-width:100%!important;min-inline-size:0!important;min-width:0!important;margin-left:0!important;margin-right:0!important;padding-left:12px!important;padding-right:12px!important;box-sizing:border-box!important;-webkit-appearance:none!important;appearance:none!important;overflow:hidden!important;text-align:left!important}
+input[type="month"]::-webkit-date-and-time-value,input[type="date"]::-webkit-date-and-time-value,input[type="time"]::-webkit-date-and-time-value,input[type="datetime-local"]::-webkit-date-and-time-value{min-width:0;margin:0;text-align:left}
+input[type="month"]::-webkit-datetime-edit,input[type="date"]::-webkit-datetime-edit,input[type="time"]::-webkit-datetime-edit,input[type="datetime-local"]::-webkit-datetime-edit{min-width:0;padding:0}
+input[type="month"]::-webkit-datetime-edit-fields-wrapper,input[type="date"]::-webkit-datetime-edit-fields-wrapper,input[type="time"]::-webkit-datetime-edit-fields-wrapper,input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper{min-width:0;padding:0}

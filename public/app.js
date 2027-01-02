@@ -1496,7 +1496,7 @@ const rows=(d.records||[]).map(r=>'<div style="border:2px solid #e2e8f0;border-r
 el.innerHTML='<div class="card" style="background:#fff;border-radius:20px;padding:20px">'
 +'<h3 style="font-size:28px;margin:0 0 6px">📊 成交明細</h3>'
 +'<p style="font-weight:700;color:#5b6b82;line-height:1.7;margin:0 0 14px">成交明細用下方批次貼上帶入（年月日／店別／業務／產品／金額）。系統每月最後一天晚上 <b>22:30</b> 自動產生「本月銷售產品分析」圖，發到弘天👄聊天室👄。</p>'
-+'<label style="'+lab+'">查看月份</label><input type="month" id="salesMonth" value="'+esc(d.month)+'" onchange="loadSales(this.value)" style="'+inp+'">'
++'<label style="'+lab+'">查看月份</label><div class="date-input-wrap"><input class="date-input-fix" type="month" id="salesMonth" value="'+esc(d.month)+'" onchange="loadSales(this.value)" style="'+inp+'"></div>'
 +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'
 +'<div style="flex:1;min-width:140px;background:#eef4ff;border-radius:16px;padding:14px"><div style="font-weight:800;color:#475569">成交件數</div><div style="font-size:34px;font-weight:900;color:#1d4ed8">'+st.count+' 件</div></div>'
 +'<div style="flex:1;min-width:140px;background:#fff3e8;border-radius:16px;padding:14px"><div style="font-weight:800;color:#475569">成交總額</div><div style="font-size:34px;font-weight:900;color:#ea580c">'+(st.totalWan>=10000?(Math.round(st.totalWan/100)/100)+' 億':Math.round(st.totalWan).toLocaleString('en-US')+'萬')+'</div></div>'
@@ -1504,7 +1504,7 @@ el.innerHTML='<div class="card" style="background:#fff;border-radius:20px;paddin
 +(d.imageUrl?'<img src="'+esc(d.imageUrl)+'" alt="本月銷售產品分析" style="width:100%;border-radius:18px;border:1px solid #ececf0;margin-bottom:16px">':'')
 +(edit?'<h3 style="font-size:24px;margin:10px 0">✏️ 修改成交明細</h3>'
 +'<datalist id="salesAgents">'+salesAgentOptions()+'</datalist>'
-+'<label style="'+lab+'">成交日期（年月日）</label><input type="date" id="salesDate" value="'+esc(f.date)+'" style="'+inp+'">'
++'<label style="'+lab+'">成交日期（年月日）</label><div class="date-input-wrap"><input class="date-input-fix" type="date" id="salesDate" value="'+esc(f.date)+'" style="'+inp+'"></div>'
 +'<label style="'+lab+'">店別</label><select id="salesStore" onchange="document.getElementById(\'salesStoreCustom\').style.display=this.value===\'custom\'?\'block\':\'none\'" style="'+inp+'">'
 +'<option value="吉安和平"'+(storeSel==='吉安和平'?' selected':'')+'>吉安和平店</option>'
 +'<option value="重劃和平"'+(storeSel==='重劃和平'?' selected':'')+'>重劃和平店</option>'
