@@ -988,7 +988,10 @@ function parseMenuLine(line){let t=String(line||'').replace(/[０-９]/g,c=>Stri
 // ===== 賀成交圖一鍵生成 =====
 // 流程：上傳照片＋填欄位 -> AI 整張生成紅金賀成交圖（站著的人＋正中間代書保持原樣、左右漫畫化、左上 logo、開發/行銷欄位、底部彩帶標的物）；預覽模式才用系統套版查欄位
 function dealStoreLabel(v){const t=svgClean(String(v||'')).trim().slice(0,14);if(t==='吉安和平'||t==='永慶吉安和平店')return'永慶吉安和平店';if(t==='重劃和平'||t==='永慶重劃和平店')return'永慶重劃和平店';return t||'永慶吉安和平店'}
-function dealNames(v){const arr=Array.isArray(v)?v:String(v||'').split(/[\n,，、\/／;；]+/);return arr.map(x=>svgClean(String(x||'')).trim().slice(0,10)).filter(Boolean).slice(0,4)}
+const DEAL_TITLES=['副總經理','總經理','副店長','店長','店東','經理','協理','主任','專員','顧問','秘書'];
+function dealNameParts(v){const t=svgClean(String(v||'')).replace(/\s+/g,'').trim();for(const title of DEAL_TITLES){if(t.length>title.length&&t.endsWith(title))return{name:t.slice(0,-title.length),title}}return{name:t,title:''}}
+function dealNames(v){const arr=Array.isArray(v)?v:String(v||'').split(/[\n,，、\/／;；]+/);const out=[];for(const raw of arr){const x=svgClean(String(raw||'')).trim().slice(0,12);if(!x)continue;if(DEAL_TITLES.includes(x)&&out.length&&!dealNameParts(out[out.length-1]).title){out[out.length-1]+=x;continue}out.push(x)}return out.slice(0,4)}
+function dealNamePrompt(names){if(!names.length)return'（未填）';return names.map(n=>{const p=dealNameParts(n);return p.title?'「'+p.name+'」大金字，緊跟右邊同一行同一基線小字「'+p.title+'」（職稱字高約姓名的45%，絕不可換行、絕不可跟姓名一樣大、絕不可單獨佔一行）':'「'+p.name+'」大金字'}).join('；')+'。每位業務佔一行'}
 function dealRandomGuestScene(){
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const people=['約30多歲短髮男士，穿深藍襯衫','約40多歲綁馬尾女士，穿米白針織上衣','約50多歲戴眼鏡男士，穿灰色外套','約30多歲長捲髮女士，穿酒紅上衣','約60多歲短白髮女士，穿淺紫外套','約40多歲平頭男士，穿墨綠POLO衫','約20多歲齊肩髮女士，穿鵝黃上衣','約50多歲微捲短髮男士，穿卡其襯衫','約40多歲盤髮女士，穿湖水藍洋裝式上衣','約30多歲戴圓框眼鏡男士，穿黑白條紋上衣'].sort(()=>Math.random()-.5);
@@ -1010,10 +1013,11 @@ const guestInstruction=guestMode==='absent'
 const target=svgClean(String(f.target||'')).trim().slice(0,14)||'標的物';
 const brandLine=devStore===saleStore?(devStore==='永慶吉安和平店'?'花蓮吉安和平加盟店':devStore==='永慶重劃和平店'?'花蓮重劃和平加盟店':devStore):'弘天團隊';
 let panels='';
-if(mode!=='sale')panels+='左側紅金欄位：金牌頭寫「開發」，下面寫「'+devStore+'」，再下面小膠囊寫「業務」，業務名字逐行大金字：'+(devNames.join('、')||'（未填）')+'。';
-if(mode!=='dev')panels+='右側紅金欄位：金牌頭寫「行銷」，下面寫「'+saleStore+'」，再下面小膠囊寫「業務」，業務名字逐行大金字：'+(saleNames.join('、')||'（未填）')+'。';
+if(mode!=='sale')panels+='左側紅金欄位：金牌頭寫「開發」，下面寫「'+devStore+'」，再下面小膠囊寫「業務」，業務名字：'+dealNamePrompt(devNames)+'。';
+if(mode!=='dev')panels+='右側紅金欄位：金牌頭寫「行銷」，下面寫「'+saleStore+'」，再下面小膠囊寫「業務」，業務名字：'+dealNamePrompt(saleNames)+'。';
 const prompt='【最高優先級：鎖臉，違反即失敗】這是照片編輯，不是重新畫一張相似照片。所有站著的人，以及正中間坐著的代書，必須當成從原圖直接剪下貼上的真人照片像素，逐像素保留原臉：同一人、同一張臉、五官形狀與間距、眼睛鼻子嘴巴、眉毛、臉型輪廓、膚色、皺紋痣斑、表情、髮型髮色、眼鏡口罩、衣服與姿勢全部原封不動。嚴禁換臉、重繪臉、美顏、磨皮、瘦臉、年輕化、化妝、改變年齡性別、卡通化、AI修圖感；不可生成長得很像的新臉。若裝飾、欄位或版面會影響這些人的臉，寧可縮小或拿掉裝飾，也不可改臉。'
 +'用這張真實成交照片，整張生成一張高質感紅金賀成交海報，橫式，照片滿版佔畫面主要部分，不要縮成中間一小塊。只允許在照片外圍加紅金框、標題、左右欄位、底部彩帶，並依客人模式處理左右兩側。'
++'【版面座標固定】輸出1536x1024。照片窗固定在 x=250、y=189、寬1048、高640（金框內），左右欄位在照片窗外，標題在照片窗上方，底部彩帶在照片窗下方重疊下緣。照片在窗內等比例裁切填滿，人物位置比例照原圖不要移位、不要放大縮小人物；系統生成後會把原圖中央（站著的人＋代書）合成回照片窗同一位置，位置跑掉會對不齊。'
 +guestInstruction
 +'版面照台灣房仲紅金賀成交圖質感：深紅漸層背景、金色流動緞帶、星芒、月桂葉、金色雙線外框，精緻立體，不要平面色塊、不要廉價感。'
 +'左上角：永慶不動產 logo（紅色圓形標誌）＋白字「永慶不動產」，下面紅色膠囊寫「'+brandLine+'」。'
@@ -1064,6 +1068,17 @@ for(const model of found){const buf=await attempt(model);if(buf)return buf}
 if(lr.ok&&!found.length)errs.push('模型清單：查不到其他可用生圖模型')}
 catch(e){errs.push('模型清單查詢：'+(e.name==='AbortError'?'逾時':e.message))}
 throw new Error('AI 整張生成失敗：'+errs.join('；')+'。也可以先按「預覽版面」確認欄位')}
+// 原圖合成鎖臉：AI 整張生成會重繪臉，靠提示鎖不住。生成後把原圖中央區（站著的人＋正中間代書）
+// 以羽化六角形遮罩合成回 AI 圖的照片窗同一位置，臉是原圖像素、不是 AI 重畫；左右客人維持 AI 漫畫化/補上的卡通客人。
+// 遮罩上緣在牆上招牌下方、下緣收窄避開左右真客人，避免招牌殘影與真客人臉被貼回來。
+async function dealRestoreOriginalFaces(aiBuf,origBuf){
+const sharp=require('sharp');const W=1536,H=1024,ix=250,iy=189,iw=1048,ih=640;
+const base=await sharp(aiBuf).rotate().resize(W,H,{fit:'cover',position:'centre'}).png().toBuffer();
+const photo=await sharp(origBuf).rotate().resize(iw,ih,{fit:'cover',position:'centre'}).png().toBuffer();
+const pts=[[0.20,0.235],[0.82,0.235],[0.68,0.50],[0.625,0.82],[0.36,0.82],[0.305,0.52]].map(p=>(p[0]*iw).toFixed(1)+','+(p[1]*ih).toFixed(1)).join(' ');
+const mask=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="'+iw+'" height="'+ih+'"><polygon points="'+pts+'" fill="white"/></svg>')).blur(14).png().toBuffer();
+const patch=await sharp(photo).composite([{input:mask,blend:'dest-in'}]).png().toBuffer();
+return await sharp(base).composite([{input:patch,left:ix,top:iy}]).png().toBuffer()}
 function dealFitSize(text,maxW,base){const n=Math.max(1,[...String(text||'')].length);return Math.max(24,Math.min(base,Math.floor(maxW/n)))}
 function dealLaurel(cx,cy,flip,scale){let o='';for(let i=0;i<7;i++){const a=(-72+i*24)*Math.PI/180;const x=cx+flip*Math.cos(a)*54*scale,y=cy+Math.sin(a)*60*scale;const rot=flip*(-58+i*24);o+='<path d="M-30 0 Q-6 -15 30 0 Q-6 15 -30 0 Z" fill="url(#goldg)" stroke="#8a5a00" stroke-width="1.5" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+rot+') scale('+scale+')"/>'}return o}
 function dealSpark(x,y,r){return '<path d="M'+x+' '+(y-r)+' L'+(x+r*.22)+' '+(y-r*.22)+' L'+(x+r)+' '+y+' L'+(x+r*.22)+' '+(y+r*.22)+' L'+x+' '+(y+r)+' L'+(x-r*.22)+' '+(y+r*.22)+' L'+(x-r)+' '+y+' L'+(x-r*.22)+' '+(y-r*.22)+' Z" fill="#ffe9a8" opacity=".95"/>'}
@@ -1085,7 +1100,7 @@ inner+='<text x="'+(x+W/2)+'" y="'+(y+154)+'" text-anchor="middle" font-size="26
 const list=names.length?names:[''];
 const ns=list.length<=1?60:list.length===2?56:list.length===3?48:42;
 const gap=list.length<=2?86:list.length===3?76:66;
-list.forEach((n,i)=>{const fs2=Math.min(ns,dealFitSize(n,W-26,ns));const yy=y+238+i*gap;inner+='<text x="'+(x+W/2+2)+'" y="'+(yy+3)+'" text-anchor="middle" font-size="'+fs2+'" font-weight="900" fill="#2b0103" opacity=".65">'+xmlEsc(n)+'</text><text x="'+(x+W/2)+'" y="'+yy+'" text-anchor="middle" font-size="'+fs2+'" font-weight="900" fill="url(#goldg)" stroke="#5c080c" stroke-width="1.2">'+xmlEsc(n)+'</text>'});
+list.forEach((n,i)=>{const p=dealNameParts(n);const wlen=[...p.name].length+[...p.title].length*0.5;const fs2=Math.max(24,Math.min(ns,Math.floor((W-26)/Math.max(1,wlen))));const ts2=Math.round(fs2*0.45);const yy=y+238+i*gap;const tspans=xmlEsc(p.name)+(p.title?'<tspan font-size="'+ts2+'">'+xmlEsc(p.title)+'</tspan>':'');inner+='<text x="'+(x+W/2+2)+'" y="'+(yy+3)+'" text-anchor="middle" font-size="'+fs2+'" font-weight="900" fill="#2b0103" opacity=".65">'+tspans+'</text><text x="'+(x+W/2)+'" y="'+yy+'" text-anchor="middle" font-size="'+fs2+'" font-weight="900" fill="url(#goldg)" stroke="#5c080c" stroke-width="1.2">'+tspans+'</text>'});
 return inner}
 async function dealComposePng(photoBuf,f){
 const sharp=require('sharp');const W=1600,H=1280;
@@ -3116,7 +3131,7 @@ if(!target)return send(res,400,{error:'請填標的物（底部彩帶大字，�
 const fields={devStore:b.devStore,saleStore:b.saleStore,devNames:b.devNames,saleNames:b.saleNames,mode:b.mode,guestMode:b.guestMode==='absent'?'absent':'present',target};
 const cartoonize=b.cartoonize!==false;
 try{let png;let didCartoon=false;
-if(cartoonize){const aiBuf=await dealAiGenerate('image/'+m[1],m[2],fields);didCartoon=true;try{png=await require('sharp')(aiBuf).rotate().png().toBuffer()}catch(e){png=aiBuf}}
+if(cartoonize){const aiBuf=await dealAiGenerate('image/'+m[1],m[2],fields);didCartoon=true;png=await dealRestoreOriginalFaces(aiBuf,Buffer.from(m[2],'base64'))}
 else png=await dealComposePng(Buffer.from(m[2],'base64'),fields);
 db.dealImages=db.dealImages||[];db.dealImages.unshift({at:new Date().toISOString(),by:_s.name||'',target,devStore:dealStoreLabel(b.devStore),devNames:dealNames(b.devNames),saleStore:dealStoreLabel(b.saleStore),saleNames:dealNames(b.saleNames),mode:fields.mode||'both',guestMode:fields.guestMode,cartoonized:didCartoon});
 db.dealImages=db.dealImages.slice(0,100);
