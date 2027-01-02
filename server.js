@@ -2846,7 +2846,7 @@ return send(res,200,{code:prop.code,address:prop.address,agent:prop.agent,status
 keyBorrowed:!!k,borrower:k?{name:k.name,phone:String(k.phone||'').replace(/^(\d{4})\d{3}(\d{3})$/,'$1***$2'),store:k.store}:null,keyReturnPending:k&&k.status==='待確認歸還',docBorrowed:!!d,docReturnPending:d&&d.status==='待確認歸還',keyInStore:(prop.keyState||'未在店內')==='在店內',docPrinted:(prop.docState||'未列印')==='已列印'});
 }
 if(p==='/api/public-list'&&req.method==='GET'){
-const _st=u.query.store||'';return send(res,200,{properties:db.properties.filter(x=>!['已成交','委託結束','屋主不賣'].includes(x.status)&&(!_st||propStore(x)===_st)).map(x=>({
+return send(res,200,{properties:db.properties.filter(x=>!['已成交','委託結束','屋主不賣'].includes(x.status)).map(x=>({
 code:x.code,address:x.address,agent:x.agent,
 keyOut:!!keyState(x.code,'key'),keyLost:!!x.keyLost,keyInStore:(x.keyState||'未在店內')==='在店內',
 expired:x.status==='已過期'||(x.commissionEnd&&new Date(x.commissionEnd+'T23:59:59+08:00')<Date.now()&&['委託中','已延期'].includes(x.status)),
