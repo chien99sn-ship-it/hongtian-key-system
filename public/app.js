@@ -125,6 +125,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
     <button data-page="records" onclick="goPage('records')">借還紀錄</button>
     <button data-page="duty" onclick="goPage('duty')">🗓️ 值班班表</button>
     <button data-page="food" onclick="goPage('food');loadFood()">🍱 團隊點餐</button>
+    <button data-page="deal" onclick="goPage('deal');renderDeal()">🎉 賀成交圖</button>
 <div class="page" data-page="needs" style="display:none"><div class="card"><h3>🆕 客人需求（訂閱新物件：${s.subscribers||0} 人）</h3><p style="font-size:20px;font-weight:900;background:#fff3e0;border-radius:12px;padding:10px">🗓️ ${esc(todayDutyText())}</p><h4>🔴 未處理</h4>${(s.guestNeeds||[]).filter(n=>!n.done).map(needCard).join('')||'<p>尚無未處理需求。</p>'}<h4>🟢 已處理</h4>${(s.guestNeeds||[]).filter(n=>n.done).map(needCard).join('')||'<p>尚無已處理。</p>'}</div></div>
     ${role==='admin'?'<button data-page=\"manage\" onclick="goPage(\'manage\')">物件管理</button><button data-page=\"settings\" onclick="goPage(\'settings\')">LINE 設定</button>':''}
     <button class="ghost" style="flex:0 0 auto;padding:10px 16px;font-size:15px" onclick="logout()">登出</button>
@@ -150,6 +151,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
   <div class="page" data-page="ranking" style="display:none"><div id="tab-ranking"></div></div>
   <div class="page" data-page="intake" style="display:none"><div id="tab-intake"><div class="card"><p>載入進案統計中…</p></div></div></div>
   <div class="page" data-page="food" style="display:none"><div id="tab-food"><div class="card"><p>載入點餐中…</p></div></div></div>
+  <div class="page" data-page="deal" style="display:none"><div id="tab-deal"></div></div>
   <div class="page" data-page="records" style="display:none"><h2 style="margin:16px 4px 8px">借還紀錄</h2><div id="tab-records"></div></div>
   ${role==='admin'?'<div class="page" data-page="manage" style="display:none"><h2 style="margin:16px 4px 8px">物件管理／匯入</h2><div id="tab-manage"></div></div><div class="page" data-page="settings" style="display:none"><h2 style="margin:16px 4px 8px">LINE 設定</h2><div id="tab-settings"></div></div>':''}
   <div class="page" data-page="duty" style="display:none">${role==='admin'?'<div class="card"><h3>🎲 自動排班</h3><p style="font-weight:800">每天每店2人（早班1人＋晚班1人、同日不重複），隨機分配、次數盡量平均、盡量不連續值班。</p><p>不排班：吉安和平 古家銘、唐嘉萍；重劃和平 羅建櫻、林佳樺、唐嘉萍。</p><label style="font-weight:900;font-size:18px">月份 <input type="month" id="dutyAutoMonth" style="font-size:20px;padding:8px"></label><button onclick="dutyAutoPreview()" style="width:100%;font-size:20px;margin-top:10px">🎲 自動排班（先預覽）</button><div id="dutyAutoBox"></div></div>':''}<div class="card"><h3>📋 貼上每月值班清單</h3><p>一行一天：2026-12-20 吉安和平 王小明 李小華（重劃店寫重劃和平）</p><textarea id="dutyPaste" rows="6" placeholder="貼上清單"></textarea><button onclick="dutyPaste()" style="width:100%;font-size:20px">⚡ 自動填入班表</button><p style="font-weight:800">手動修改：點月曆任一天，輸入早班、晚班姓名（空格分開），清空按確定可刪除當天班表。</p><div class="tabs"><button class="ghost" onclick="window._dutyOff=(window._dutyOff||0)-1;home(true);goPage('duty')">⬅️ 上個月</button><button class="ghost" onclick="window._dutyOff=0;home(true);goPage('duty')">本月</button><button class="ghost" onclick="window._dutyOff=(window._dutyOff||0)+1;home(true);goPage('duty')">下個月 ➡️</button></div></div>${['吉安和平','重劃和平'].map(store=>{const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));now.setMonth(now.getMonth()+(window._dutyOff||0));const y=now.getFullYear(),mo=now.getMonth();const first=new Date(y,mo,1).getDay();const days=new Date(y,mo+1,0).getDate();const nameOf=v=>{const ids=Array.isArray(v)?v:(v?[v]:[]);return ids.map(id=>String(id).startsWith('name:')?String(id).slice(5):((s.contacts||[]).find(c=>c.id===id)||{}).name||'').filter(Boolean)};let cells='';const todayDs=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'});for(let i=0;i<first;i++)cells+='<div style="min-width:0;min-height:58px"></div>';for(let d=1;d<=days;d++){const ds=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');const names=nameOf(((s.duty||{})[store]||{})[ds]);const dow=new Date(y,mo,d).getDay();const weekend=dow===0||dow===6;const isToday=ds===todayDs;const labels=[0,1].map(i=>names[i]?'<div style="background:'+(i===0?'#e3f0ff':'#ffeedd')+';color:'+(i===0?'#0a3d91':'#9a4a00')+';border-radius:5px;padding:2px 1px;margin-top:3px;font-size:11px;line-height:1.25;font-weight:800;white-space:nowrap;overflow:hidden;text-align:center;letter-spacing:-.5px">'+(i===0?'早 ':'晚 ')+esc(names[i])+'</div>':'<div style="margin-top:3px;font-size:11px;line-height:1.25;padding:2px 1px;color:#c3ccd8;text-align:center">—</div>').join('');cells+='<div onclick="editDuty(\''+store+'\',\''+ds+'\')" style="cursor:pointer;min-width:0;min-height:58px;box-sizing:border-box;border:1px solid '+(isToday?'#0a2a5e':'#e2e8f2')+';border-radius:8px;padding:3px 2px;background:#fff;overflow:hidden"><div style="text-align:left;line-height:1"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:50%;font-size:13px;font-weight:900;'+(isToday?'background:#0a2a5e;color:#fff':'color:'+(weekend?'#d92d20':'#10233f'))+'">'+d+'</span></div>'+labels+'</div>'}return '<div class="card" style="background:#fff;border-radius:16px;padding:12px 8px;box-sizing:border-box;max-width:100%;overflow:hidden"><h3 style="color:#0a2a5e;margin:2px 4px 10px">🗓️ '+store+'店 '+y+'年'+(mo+1)+'月值班表</h3><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;font-weight:900;font-size:13px;color:#fff;background:#0a2a5e;border-radius:8px;padding:6px 0;margin-bottom:4px"><div style="color:#ffb3ab">日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div style="color:#ffb3ab">六</div></div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;width:100%;box-sizing:border-box">'+cells+'</div><p style="margin:8px 4px 0;font-size:13px;font-weight:700;color:#5b6b82"><span style="background:#e3f0ff;color:#0a3d91;border-radius:4px;padding:1px 6px">早</span> 早班　<span style="background:#ffeedd;color:#9a4a00;border-radius:4px;padding:1px 6px">晚</span> 晚班　點日期可手動修改</p></div>'}).join('')}${(()=>{const rows=s.dutySwaps||[];const fmt=iso=>{const d=new Date(iso);return isNaN(d)?esc(iso||''):d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})};return '<div class="card"><button class="ghost" style="width:100%;font-size:20px;font-weight:900;text-align:left" onclick="const b=document.getElementById(\'dutySwapBox\');b.style.display=b.style.display===\'none\'?\'block\':\'none\'">🔄 換班紀錄（'+rows.length+' 筆）▼</button><div id="dutySwapBox" style="display:none"><p style="font-weight:800;color:#5b6b82">申請紀錄不可刪除；業務只看得到與自己相關的紀錄。</p>'+(rows.length?rows.map(r=>'<div style="border:1px solid #dbe4f0;border-radius:12px;padding:10px 12px;margin:8px 0;background:#f8fbff"><b>'+fmt(r.at)+' 申請</b>　'+esc(r.applicantName||r.from||'')+'（'+esc(r.applicantRole||'業務')+'・'+esc(r.source||'私訊')+'）<br><b>'+esc(r.store||'')+' '+esc(r.date||'')+' '+esc(r.shift||'')+'</b>：'+esc(r.from||'')+' → '+esc(r.to||'')+'</div>').join(''):'<p>尚無換班紀錄。</p>')+'</div></div>'})()}</div>
@@ -1000,3 +1002,64 @@ if(!r.ok){alert('匯出失敗，請重新登入後再試');return}
 const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){alert('匯出失敗：'+e.message)}}
 async function closeFood(id){if(!confirm('確定結單？結單後大家就不能再點了。'))return;
 try{await post('/api/food-order/close',{id});await loadFood();alert('已結單，群組打「點餐統計」可以看統計圖。')}catch(e){alert(e.message)}}
+
+
+// ---------- 賀成交圖一鍵生成 ----------
+function dealStoreOptions(sel){const opts=[['吉安和平','永慶吉安和平店'],['重劃和平','永慶重劃和平店'],['custom','其他店（自訂）']];
+return opts.map(o=>'<option value="'+o[0]+'"'+(sel===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')}
+function dealStoreField(prefix,label,sel,custom){return '<label class="food-label">'+label+'</label>'
++'<select id="'+prefix+'Store" onchange="dealStoreChange(\''+prefix+'\')">'+dealStoreOptions(sel)+'</select>'
++'<input id="'+prefix+'StoreCustom" placeholder="自訂店名，例：永慶鳳林店" value="'+esc(custom||'')+'" style="display:'+(sel==='custom'?'block':'none')+'">'}
+function dealStoreChange(prefix){const v=document.getElementById(prefix+'Store').value;
+document.getElementById(prefix+'StoreCustom').style.display=v==='custom'?'block':'none'}
+function dealStoreValue(prefix){const v=document.getElementById(prefix+'Store').value;
+return v==='custom'?document.getElementById(prefix+'StoreCustom').value.trim():v}
+function renderDeal(){const el=document.getElementById('tab-deal');if(!el)return;
+let saved={};try{saved=JSON.parse(localStorage.getItem('dealFields')||'{}')}catch(e){}
+el.innerHTML='<div class="card food-open"><div class="food-head"><div class="food-title">賀成交圖</div></div><div class="food-body">'
++'<p style="margin:0 0 6px;font-weight:700;color:#55555e;line-height:1.7">上傳成交照片，填好欄位按一鍵生成：AI 整張生成紅金賀成交圖，站著的人和正中間坐著的代書保持原樣，左右兩側漫畫化看不出原樣；左上角永慶 logo，開發店／行銷店欄位可變動，底部彩帶寫標的物。</p>'
++'<input id="dealPhoto" type="file" accept="image/*" onchange="dealPhotoPick()" style="display:none">'
++'<button class="food-drop" onclick="document.getElementById(\'dealPhoto\').click()"><span class="food-drop-icon">📷</span><b>上傳成交照片</b><small>站著＋中間代書保持原樣・左右漫畫化</small></button>'
++'<div id="dealPreview" class="food-preview"></div>'
++'<label class="food-label">標的物 <small>底部彩帶大字</small></label><input id="dealTarget" placeholder="例：鳳林店住" value="'+esc(saved.target||'')+'">'
++dealStoreField('dealDev','開發店',saved.devStore||'吉安和平',saved.devStoreCustom)
++'<label class="food-label">開發業務 <small>一位一行，可多人</small></label><textarea id="dealDevNames" rows="2" placeholder="例：林煥鈞&#10;温珞廷">'+esc(saved.devNames||'')+'</textarea>'
++dealStoreField('dealSale','行銷店',saved.saleStore||'吉安和平',saved.saleStoreCustom)
++'<label class="food-label">行銷業務 <small>一位一行，可多人</small></label><textarea id="dealSaleNames" rows="2" placeholder="例：羅傑&#10;彭穎蓁">'+esc(saved.saleNames||'')+'</textarea>'
++'<label class="food-label">顯示欄位</label><select id="dealMode">'
++'<option value="both"'+(saved.mode==='both'||!saved.mode?' selected':'')+'>開發＋行銷都顯示</option>'
++'<option value="dev"'+(saved.mode==='dev'?' selected':'')+'>只顯示開發</option>'
++'<option value="sale"'+(saved.mode==='sale'?' selected':'')+'>只顯示行銷</option></select>'
++'<button class="food-create" id="dealGenBtn" onclick="generateDeal(true)">🎉 一鍵生成成交圖</button>'
++'<button class="food-export" onclick="generateDeal(false)">先預覽版面（不漫畫化，左右還是真人）</button>'
++'<div id="dealMsg" class="food-ocr-msg"></div>'
++'<div id="dealResult"></div>'
++'</div></div>'}
+function dealPhotoPick(){const inp=document.getElementById('dealPhoto');const f=(inp.files||[])[0];if(!f)return;
+window._dealFile=f;
+document.getElementById('dealPreview').innerHTML='<img src="'+URL.createObjectURL(f)+'" alt="成交照片" style="width:100%;max-height:320px">';
+document.getElementById('dealMsg').textContent='照片已選好，填完欄位按「一鍵生成成交圖」。'}
+async function generateDeal(cartoonize){const msg=document.getElementById('dealMsg');const btn=document.getElementById('dealGenBtn');
+if(!window._dealFile){alert('先上傳成交照片');return}
+const target=document.getElementById('dealTarget').value.trim();
+if(!target){alert('請填標的物（底部彩帶大字）');return}
+const fields={target,devStore:dealStoreValue('dealDev'),saleStore:dealStoreValue('dealSale'),
+devNames:document.getElementById('dealDevNames').value,saleNames:document.getElementById('dealSaleNames').value,
+mode:document.getElementById('dealMode').value,cartoonize};
+try{localStorage.setItem('dealFields',JSON.stringify({target,devStore:document.getElementById('dealDevStore').value,devStoreCustom:document.getElementById('dealDevStoreCustom').value,saleStore:document.getElementById('dealSaleStore').value,saleStoreCustom:document.getElementById('dealSaleStoreCustom').value,devNames:fields.devNames,saleNames:fields.saleNames,mode:fields.mode}))}catch(e){}
+btn.disabled=true;btn.textContent=cartoonize?'AI 整張生成中，約需 1 分鐘…':'預覽產生中…';
+msg.textContent=cartoonize?'AI 整張生成紅金成交圖中，站著的人和代書保持原樣，請稍等，不要關閉畫面…':'套版預覽中…';
+try{const image=await foodImgDataUrl(window._dealFile);
+const d=await post('/api/deal-image/generate',{...fields,image});
+window._dealImage=d.image;window._dealTarget=target;
+document.getElementById('dealResult').innerHTML='<img src="'+d.image+'" alt="賀成交圖" style="width:100%;border-radius:16px;border:1px solid #ececf0;margin-top:14px">'
++'<button class="food-create" onclick="downloadDeal()">⬇️ 下載成交圖</button>'
++'<p style="font-weight:700;color:#55555e;line-height:1.7;margin:12px 0 0">'+(d.cartoonized?'AI 整張生成好了，確認站著的人和代書沒變、名字和標的物逐字正確，就可以下載發出。字有錯改欄位再生成一次就好。':'這是預覽版面，只查欄位；確認沒問題後，按「一鍵生成成交圖」AI 整張生成。')+'</p>';
+msg.textContent=d.cartoonized?'生成好了！':'預覽好了。';
+document.getElementById('dealResult').scrollIntoView({behavior:'smooth'})}
+catch(e){msg.innerHTML='<span style="color:#c00">⚠️ '+esc(e.message)+'</span>'}
+btn.disabled=false;btn.textContent='🎉 一鍵生成成交圖'}
+function downloadDeal(){if(!window._dealImage)return;
+const a=document.createElement('a');a.href=window._dealImage;
+a.download='賀成交_'+(window._dealTarget||'成交圖')+'.png';a.click()}
+
