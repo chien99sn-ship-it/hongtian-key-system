@@ -1026,9 +1026,9 @@ return v==='custom'?document.getElementById(prefix+'StoreCustom').value.trim():v
 function renderDeal(){const el=document.getElementById('tab-deal');if(!el)return;
 let saved={};try{saved=JSON.parse(localStorage.getItem('dealFields')||'{}')}catch(e){}
 el.innerHTML='<div class="card food-open"><div class="food-head"><div class="food-title">賀成交圖</div></div><div class="food-body">'
-+'<p style="margin:0 0 6px;font-weight:700;color:#55555e;line-height:1.7">上傳成交照片，填好欄位按一鍵生成：AI 整張生成紅金賀成交圖，站著的人和正中間坐著的代書保持原樣，左右兩側漫畫化看不出原樣；左上角永慶 logo，開發店／行銷店欄位可變動，底部彩帶寫標的物。</p>'
++'<p style="margin:0 0 6px;font-weight:700;color:#55555e;line-height:1.7">上傳成交照片，填好欄位按一鍵生成：AI 整張生成紅金賀成交圖，站著的人和正中間坐著的代書保持原樣；現場有客人就把左右客人漫畫化，現場沒客人可隨機補卡通客人，每次生成都不一樣。左上角永慶 logo，開發店／行銷店欄位可變動，底部彩帶寫標的物。</p>'
 +'<input id="dealPhoto" type="file" accept="image/*" onchange="dealPhotoPick()" style="display:none">'
-+'<button class="food-drop" onclick="document.getElementById(\'dealPhoto\').click()"><span class="food-drop-icon">📷</span><b>上傳成交照片</b><small>站著＋中間代書保持原樣・左右漫畫化</small></button>'
++'<button class="food-drop" onclick="document.getElementById(\'dealPhoto\').click()"><span class="food-drop-icon">📷</span><b>上傳成交照片</b><small>站著＋中間代書保持原樣・客人可漫畫化或隨機補上</small></button>'
 +'<div id="dealPreview" class="food-preview"></div>'
 +'<label class="food-label">標的物 <small>底部彩帶大字</small></label><input id="dealTarget" placeholder="例：鳳林店住" value="'+esc(saved.target||'')+'">'
 +dealStoreField('dealDev','開發店',saved.devStore||'吉安和平',saved.devStoreCustom)
@@ -1039,8 +1039,11 @@ el.innerHTML='<div class="card food-open"><div class="food-head"><div class="foo
 +'<option value="both"'+(saved.mode==='both'||!saved.mode?' selected':'')+'>開發＋行銷都顯示</option>'
 +'<option value="dev"'+(saved.mode==='dev'?' selected':'')+'>只顯示開發</option>'
 +'<option value="sale"'+(saved.mode==='sale'?' selected':'')+'>只顯示行銷</option></select>'
++'<label class="food-label">客人模式</label><select id="dealGuestMode">'
++'<option value="present"'+(saved.guestMode==='present'||!saved.guestMode?' selected':'')+'>現場有客人（左右客人漫畫化）</option>'
++'<option value="absent"'+(saved.guestMode==='absent'?' selected':'')+'>現場沒客人（隨機補卡通客人，每次不同）</option></select>'
 +'<button class="food-create" id="dealGenBtn" onclick="generateDeal(true)">🎉 一鍵生成成交圖</button>'
-+'<button class="food-export" onclick="generateDeal(false)">先預覽版面（不漫畫化，左右還是真人）</button>'
++'<button class="food-export" onclick="generateDeal(false)">先預覽版面（不漫畫化、不補客人）</button>'
 +'<div id="dealMsg" class="food-ocr-msg"></div>'
 +'<div id="dealResult"></div>'
 +'</div></div>'}
@@ -1054,10 +1057,10 @@ const target=document.getElementById('dealTarget').value.trim();
 if(!target){alert('請填標的物（底部彩帶大字）');return}
 const fields={target,devStore:dealStoreValue('dealDev'),saleStore:dealStoreValue('dealSale'),
 devNames:document.getElementById('dealDevNames').value,saleNames:document.getElementById('dealSaleNames').value,
-mode:document.getElementById('dealMode').value,cartoonize};
-try{localStorage.setItem('dealFields',JSON.stringify({target,devStore:document.getElementById('dealDevStore').value,devStoreCustom:document.getElementById('dealDevStoreCustom').value,saleStore:document.getElementById('dealSaleStore').value,saleStoreCustom:document.getElementById('dealSaleStoreCustom').value,devNames:fields.devNames,saleNames:fields.saleNames,mode:fields.mode}))}catch(e){}
+mode:document.getElementById('dealMode').value,guestMode:document.getElementById('dealGuestMode').value,cartoonize};
+try{localStorage.setItem('dealFields',JSON.stringify({target,devStore:document.getElementById('dealDevStore').value,devStoreCustom:document.getElementById('dealDevStoreCustom').value,saleStore:document.getElementById('dealSaleStore').value,saleStoreCustom:document.getElementById('dealSaleStoreCustom').value,devNames:fields.devNames,saleNames:fields.saleNames,mode:fields.mode,guestMode:fields.guestMode}))}catch(e){}
 btn.disabled=true;btn.textContent=cartoonize?'AI 整張生成中，約需 1 分鐘…':'預覽產生中…';
-msg.textContent=cartoonize?'AI 整張生成紅金成交圖中，站著的人和代書保持原樣，請稍等，不要關閉畫面…':'套版預覽中…';
+msg.textContent=cartoonize?(fields.guestMode==='absent'?'AI 整張生成紅金成交圖中，正在隨機補左右卡通客人，站著的人和代書保持原樣，請稍等，不要關閉畫面…':'AI 整張生成紅金成交圖中，站著的人和代書保持原樣，請稍等，不要關閉畫面…'):'套版預覽中…';
 try{const image=await foodImgDataUrl(window._dealFile);
 const d=await post('/api/deal-image/generate',{...fields,image});
 window._dealImage=d.image;window._dealTarget=target;
