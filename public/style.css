@@ -466,3 +466,16 @@ button.page-back{display:flex!important;align-items:center;justify-content:cente
 button.page-back:active{background:#061c30!important;transform:none}
 button.page-back:focus-visible{outline:4px solid rgba(212,175,55,.65);outline-offset:2px}
 @media(max-width:640px){button.page-back{min-height:56px;padding:14px 16px;font-size:19px}}
+
+/* 上方品牌：清晰純深藍，不用霧面漸層／光暈 */
+.bg{background:linear-gradient(180deg,#08263f 0,#08263f 252px,var(--gold) 252px,var(--gold) 255px,#eef2f6 255px)!important}
+body.sub-view .bg,body.counter-view .bg,body.borrow-view .bg{background:linear-gradient(180deg,#08263f 0,#08263f 146px,var(--gold) 146px,var(--gold) 149px,#eef2f6 149px)!important}
+@media(min-width:900px){.bg{background:linear-gradient(180deg,#08263f 0,#08263f 240px,var(--gold) 240px,var(--gold) 243px,#eef2f6 243px)!important}body.sub-view .bg,body.counter-view .bg,body.borrow-view .bg{background:linear-gradient(180deg,#08263f 0,#08263f 154px,var(--gold) 154px,var(--gold) 157px,#eef2f6 157px)!important}}
+.app-head p{color:#d7e6f5}
+.head-role{background:#0d3a5f;border-color:#7fa6c9}
+/* 返回首頁：右下小金色圓形懸浮按鈕，不佔版面 */
+button.page-back{position:fixed!important;right:calc(16px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:flex!important;align-items:center;justify-content:center;width:48px!important;min-width:48px;max-width:48px;height:48px;min-height:48px;margin:0!important;padding:0!important;background:linear-gradient(145deg,#e3bd45,#c9a227)!important;color:#08263f!important;border:2px solid rgba(255,255,255,.92)!important;border-radius:50%!important;font-size:21px;font-weight:950;line-height:1;box-shadow:0 6px 18px rgba(8,38,63,.28);transform:none}
+button.page-back:active{background:#b9921f!important;transform:none}
+body.sub-view main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body.borrow-view main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+@media(max-width:640px){button.page-back{width:48px!important;height:48px;min-height:48px;padding:0!important;font-size:21px}}

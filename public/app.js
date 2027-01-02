@@ -30,16 +30,16 @@ async function borrowPage(code){
   <button class="ghost" id="mapBtn">🗺️ 開地圖導航</button>
   ${p.borrower?`<p style="color:#dc2626;font-weight:900;font-size:19px">🔑 已借出：${esc(p.borrower.name)}（${esc(p.borrower.store)}）${esc(p.borrower.phone)}</p>`:''}<p>鑰匙：<span class="badge ${p.keyBorrowed?'out':p.keyInStore?'ok':'over'}">${p.keyReturnPending?'待確認歸還':p.keyBorrowed?'已借出':p.keyInStore?'在店內，可以借出':'未在店內，洽承辦'}</span></p>
   <p>產調：<span class="badge ${p.docBorrowed?'out':p.docPrinted?'ok':'over'}">${p.docReturnPending?'待確認歸還':p.docBorrowed?'已借出':p.docPrinted?'已列印，在店內':'未列印，不能外借'}</span></p>
-  ${down?'<p>此物件已下架，請洽承辦人。</p><button class="ghost" onclick="location.href=\'/counter\'">⬅️ 返回櫃檯</button><button class="page-back" onclick="location.href=\'/\'">🏠 返回首頁</button>':expired?`<p>此物件委託已過期，請洽詢秘書或承辦。想外借請填資料，一鍵通知承辦。</p>
+  ${down?'<p>此物件已下架，請洽承辦人。</p><button class="ghost" onclick="location.href=\'/counter\'">⬅️ 返回櫃檯</button><button class="page-back" onclick="location.href=\'/\'">🏠</button>':expired?`<p>此物件委託已過期，請洽詢秘書或承辦。想外借請填資料，一鍵通知承辦。</p>
   <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
   <label>店名</label><input id="n_store">
-  <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p><button class="ghost" onclick="location.href='/counter'">⬅️ 返回櫃檯</button><button class="page-back" onclick="location.href='/'">🏠 返回首頁</button>`:`
+  <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p><button class="ghost" onclick="location.href='/counter'">⬅️ 返回櫃檯</button><button class="page-back" aria-label="返回首頁" title="返回首頁" onclick="location.href='/'">🏠</button>`:`
   ${((p.keyBorrowed||!p.keyInStore)&&(p.docBorrowed||!p.docPrinted))?'<input id="name" type="hidden"><input id="phone" type="hidden"><input id="store" type="hidden">':`<label>姓名</label><input id="name" autocomplete="off"><label>電話</label><input id="phone" inputmode="tel" autocomplete="off"><label>店名</label><input id="store" autocomplete="off"><p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>`}
   <div class="pickrow"><button type="button" id="pickKey" class="${(p.keyBorrowed||!p.keyInStore)?'ghost':''}" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}>借鑰匙${p.keyBorrowed?'（已借出）':!p.keyInStore?'（未在店內，洽承辦）':' ✓'}</button>
   <button type="button" id="pickDoc" class="ghost" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}>借產調${p.docBorrowed?'（已借出）':!p.docPrinted?'（未列印，不能外借）':''}</button></div>
   ${((p.keyBorrowed||!p.keyInStore)&&(p.docBorrowed||!p.docPrinted))?'':'<button id="borrowBtn" style="background:linear-gradient(180deg,#ff7043,#d84315);font-size:24px;width:100%;margin:14px 0">🔑 確認借出</button>'}
   ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?`<label>帶看回饋（可不選）</label><select id="feedback"><option value="">不填</option><option>買方有興趣</option><option>買方考慮中</option><option>買方會出價</option><option>買方沒興趣</option><option>價格太高</option><option>格局不合</option></select><button id="returnBtn" style="background:linear-gradient(180deg,#00acc1,#006064);width:100%;margin:10px 0;font-size:22px">↩️ 申請歸還</button>`:''}
-  <p id="msg"></p><button class="page-back" onclick="location.href='/'">🏠 返回首頁</button>`}</div>`;
+  <p id="msg"></p><button class="page-back" aria-label="返回首頁" title="返回首頁" onclick="location.href='/'">🏠</button>`}</div>`;
   const mb=document.getElementById('mapBtn');
   if(mb)mb.onclick=()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.address),'_blank');
   const nb=document.getElementById('notifyBtn');
@@ -512,7 +512,7 @@ function setFilter(f){_filter=f;filterCabinet()}
 function goSub(sub,keep){window._sub=sub;document.querySelectorAll('.subpage').forEach(el=>el.style.display=(el.dataset.sub===sub||(sub==='push'&&el.dataset.sub==='push2'))?'block':'none');
 document.querySelectorAll('button[data-sub]').forEach(b=>{b.style.background=b.dataset.sub===sub?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.sub===sub?'#fff':''});
 if(!keep)window.scrollTo(0,0)}
-function ensurePageBackButtons(){document.querySelectorAll('.page[data-page]').forEach(el=>{if(el.dataset.page==='home'||el.querySelector(':scope > .page-back'))return;const btn=document.createElement('button');btn.type='button';btn.className='page-back no-print';btn.textContent='🏠 返回首頁';btn.onclick=()=>goPage('home');el.prepend(btn)})}
+function ensurePageBackButtons(){document.querySelectorAll('.page[data-page]').forEach(el=>{if(el.dataset.page==='home'||el.querySelector(':scope > .page-back'))return;const btn=document.createElement('button');btn.type='button';btn.className='page-back no-print';btn.textContent='🏠';btn.setAttribute('aria-label','返回首頁');btn.title='返回首頁';btn.onclick=()=>goPage('home');el.prepend(btn)})}
 function goPage(pg,keep){if(pg==='deal'&&!isSuper())pg='home';if((pg==='nego'||pg==='peer')&&!sharedPin)pg='home';if((pg==='manage'||pg==='settings')&&!isAdmin())pg='home';window._page=pg;document.body.classList.toggle('sub-view',pg!=='home');ensurePageBackButtons();document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
 if(!keep)window.scrollTo(0,0);const _cs=document.getElementById('cabinetSearch');if(_cs)_cs.style.top='8px'}
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
