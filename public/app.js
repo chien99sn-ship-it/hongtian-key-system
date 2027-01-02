@@ -6,13 +6,13 @@ function needSummary(n){if(n.summary)return n.summary;const parts=[n.area,n.budg
 function needCopyText(n){const L=['🆕 客人需求（請值班協助）',todayDutyText(),'📌 摘要：'+needSummary(n)];const nm=n.guestName||n.name;if(nm)L.push('客人：'+nm);if(n.phone)L.push('電話：'+n.phone);if(n.area)L.push('區域：'+n.area);if(n.budget)L.push('預算：'+n.budget);if(n.type)L.push('類型：'+n.type);if(n.viewTime)L.push('看屋時間：'+n.viewTime);if(n.text)L.push('需求：'+n.text);if(n.recommended&&n.recommended.length){L.push('已推薦物件：');n.recommended.forEach(u=>L.push('・'+u))}L.push('最後訊息：'+new Date(n.lastAt||n.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}));return L.join('\n')}
 async function copyTextFallback(text){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return true}throw 0}catch(e){try{const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,text.length);const ok=document.execCommand('copy');ta.remove();if(ok)return true}catch(_){}prompt('長按全選複製這段，貼到 LINE 給值班：',text);return false}}
 async function copyNeed(id){const n=(window._guestNeeds||[]).find(x=>x.id===id);if(!n){alert('找不到這筆需求，請重新整理');return}const ok=await copyTextFallback(needCopyText(n));if(ok)alert('已複製，貼到 LINE 給值班就可以。')}
-function needCard(n){const _old=!n.done&&(Date.now()-new Date(n.lastAt||n.at).getTime()>86400e3);const rows=[['客人',n.guestName||n.name],['電話',n.phone],['區域',n.area],['預算',n.budget],['類型',n.type],['看屋時間',n.viewTime]].filter(r=>r[1]).map(r=>'<b>'+r[0]+'：</b>'+(r[0]==='電話'?'<a href="tel:'+esc(r[1])+'">'+esc(r[1])+'</a>':esc(r[1]))).join('　');const rec=(n.recommended&&n.recommended.length)?'<br><b>已推薦：</b>'+n.recommended.map(u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">物件連結</a>').join(' '):'';return '<div style="border:2px solid '+(_old?'#c00':'#f0b429')+';border-radius:14px;padding:12px;margin:10px 0;'+(n.done?'opacity:.5':'')+'"><b>🗓️ '+esc(todayDutyText())+'</b><br><b>📌 摘要：'+esc(needSummary(n))+'</b><br>'+rows+'<br>'+esc(n.text||'')+rec+'<br><small>最後訊息：'+new Date(n.lastAt||n.at).toLocaleString('zh-TW')+'</small><br><button class="ghost" style="font-size:18px;font-weight:800" onclick="copyNeed(\''+n.id+'\')">📋 一鍵複製給值班</button> '+(n.done?'✅ 已處理':'<button class="ghost" onclick="needDone(\''+n.id+'\')">標記已處理</button>')+'</div>'}
+function needCard(n){const _old=!n.done&&(Date.now()-new Date(n.lastAt||n.at).getTime()>86400e3);const rows=[['客人',n.guestName||n.name],['電話',n.phone],['區域',n.area],['預算',n.budget],['類型',n.type],['看屋時間',n.viewTime]].filter(r=>r[1]).map(r=>'<b>'+r[0]+'：</b>'+(r[0]==='電話'?'<a href="tel:'+esc(r[1])+'">'+esc(r[1])+'</a>':esc(r[1]))).join('　');const rec=(n.recommended&&n.recommended.length)?'<br><b>已推薦：</b>'+n.recommended.filter(u=>/^https:\/\//i.test(String(u))).map(u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">物件連結</a>').join(' '):'';return '<div style="border:2px solid '+(_old?'#c00':'#f0b429')+';border-radius:14px;padding:12px;margin:10px 0;'+(n.done?'opacity:.5':'')+'"><b>🗓️ '+esc(todayDutyText())+'</b><br><b>📌 摘要：'+esc(needSummary(n))+'</b><br>'+rows+'<br>'+esc(n.text||'')+rec+'<br><small>最後訊息：'+new Date(n.lastAt||n.at).toLocaleString('zh-TW')+'</small><br><button class="ghost" style="font-size:18px;font-weight:800" onclick="copyNeed(\''+n.id+'\')">📋 一鍵複製給值班</button> '+(n.done?'✅ 已處理':'<button class="ghost" onclick="needDone(\''+n.id+'\')">標記已處理</button>')+'</div>'}
 
 const app=document.getElementById('app');
 window._storeSite=localStorage.getItem('storeSite')||'';
 function setStoreSite(v){window._storeSite=v;localStorage.setItem('storeSite',v);home();}
 function storeSwitchHtml(){const cur=window._storeSite||'';const btn=(v,label)=>'<button class="'+(cur===v?'':'ghost')+'" style="flex:1 1 0;min-width:0;font-size:17px;font-weight:900;padding:12px 4px;white-space:nowrap" onclick="setStoreSite(\''+v+'\')">'+label+'</button>';return '<div class="card" style="display:flex;gap:6px;align-items:center;overflow:hidden">'+btn('','兩店全部')+btn('吉安和平','吉安和平')+btn('重劃和平','重劃和平')+'</div>'}
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 let token=localStorage.getItem('token')||'',role=localStorage.getItem('role')||'';
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...(opt.headers||{})}});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'發生錯誤');return d}
@@ -31,10 +31,10 @@ async function borrowPage(code){
   <label>姓名</label><input id="n_name"><label>電話</label><input id="n_phone" inputmode="tel">
   <label>店名</label><input id="n_store">
   <button id="notifyBtn">一鍵通知承辦</button><p id="msg"></p><button class="ghost" onclick="location.href='/counter'">⬅️ 返回櫃檯</button><button class="ghost" onclick="location.href='/'">🏠 返回首頁</button>`:`
-  ${(p.keyBorrowed||p.docBorrowed)?'<input id="name" type="hidden"><input id="phone" type="hidden"><input id="store" type="hidden">':`<label>姓名</label><input id="name" autocomplete="off"><label>電話</label><input id="phone" inputmode="tel" autocomplete="off"><label>店名</label><input id="store" autocomplete="off"><p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>`}
+  ${((p.keyBorrowed||!p.keyInStore)&&(p.docBorrowed||!p.docPrinted))?'<input id="name" type="hidden"><input id="phone" type="hidden"><input id="store" type="hidden">':`<label>姓名</label><input id="name" autocomplete="off"><label>電話</label><input id="phone" inputmode="tel" autocomplete="off"><label>店名</label><input id="store" autocomplete="off"><p style="font-weight:800;font-size:20px">選擇要借什麼（可複選）</p>`}
   <div class="pickrow"><button type="button" id="pickKey" class="${(p.keyBorrowed||!p.keyInStore)?'ghost':''}" ${(p.keyBorrowed||!p.keyInStore)?'disabled':''}>借鑰匙${p.keyBorrowed?'（已借出）':!p.keyInStore?'（未在店內，洽承辦）':' ✓'}</button>
   <button type="button" id="pickDoc" class="ghost" ${(p.docBorrowed||!p.docPrinted)?'disabled':''}>借產調${p.docBorrowed?'（已借出）':!p.docPrinted?'（未列印，不能外借）':''}</button></div>
-  ${(p.keyBorrowed||p.docBorrowed)?'':'<button id="borrowBtn" style="background:linear-gradient(180deg,#ff7043,#d84315);font-size:24px;width:100%;margin:14px 0">🔑 確認借出</button>'}
+  ${((p.keyBorrowed||!p.keyInStore)&&(p.docBorrowed||!p.docPrinted))?'':'<button id="borrowBtn" style="background:linear-gradient(180deg,#ff7043,#d84315);font-size:24px;width:100%;margin:14px 0">🔑 確認借出</button>'}
   ${(p.keyReturnPending||p.docReturnPending)?'<p style="font-weight:800;font-size:20px">已申請歸還，等店內人員確認。</p>':(p.keyBorrowed||p.docBorrowed)?`<label>帶看回饋（可不選）</label><select id="feedback"><option value="">不填</option><option>買方有興趣</option><option>買方考慮中</option><option>買方會出價</option><option>買方沒興趣</option><option>價格太高</option><option>格局不合</option></select><button id="returnBtn" style="background:linear-gradient(180deg,#00acc1,#006064);width:100%;margin:10px 0;font-size:22px">↩️ 申請歸還</button>`:''}
   <p id="msg"></p><button class="ghost" onclick="location.href='/'">🏠 返回首頁</button>`}</div>`;
   const mb=document.getElementById('mapBtn');
@@ -60,7 +60,7 @@ async function borrowPage(code){
   if(pk)pk.onclick=()=>{pick.key=!pick.key;pk.className=pick.key?'':'ghost';pk.textContent='借鑰匙'+(pick.key?' ✓':'')};
   if(pd)pd.onclick=()=>{pick.doc=!pick.doc;pd.className=pick.doc?'':'ghost';pd.textContent='借產調'+(pick.doc?' ✓':'')};
   const bb=document.getElementById('borrowBtn');
-  if(bb)bb.onclick=async()=>{const digits=phone.value.replace(/\D/g,'');
+  if(bb)bb.onclick=async()=>{if(!pick.key&&!pick.doc){alert('請先選要借鑰匙或產調');return}const digits=phone.value.replace(/\D/g,'');
     if(digits.length<9||digits.length>10){alert('電話號碼好像少一位，請檢查再借出');return}
     try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
@@ -755,12 +755,12 @@ async function labelsPage(){
   ${printed.length?`<button onclick="reprintSelected()">🖨️ 補印勾選的</button>
   <button class="ghost" onclick="resetPrinted()">全部改回未列印</button>`:''}</div>`;
   window._unprintedCodes=unprinted.map(p=>p.code);window._printedCodes=printed.map(p=>p.code);
-  s.properties.forEach((p,i)=>new QRCode(document.getElementById('qr'+i),
-    {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:110,height:110}));
+  [...unprinted,...printed].forEach((p,i)=>{const el=document.getElementById('qr'+i);if(el&&window.QRCode)new QRCode(el,
+    {text:location.origin+'/borrow/'+encodeURIComponent(p.code),width:110,height:110})});
 }
 
 const path=location.pathname;
-if(path.startsWith('/borrow/'))borrowPage(decodeURIComponent(path.slice(8)));
+if(path.startsWith('/borrow/')){try{borrowPage(decodeURIComponent(path.slice(8)))}catch(e){borrowPage(path.slice(8))}}
 else if(path==='/labels')labelsPage();
 else if(path==='/counter')counterPage();
 else home();
