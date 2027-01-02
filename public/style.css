@@ -98,3 +98,36 @@ main{max-width:780px}
 
 #app{display:flex;flex-direction:column}
 #app>.tabs{order:-1}
+
+/* 團隊點餐開單（App 感乾淨俐落版） */
+.card.food-open{padding:0;background:#fff;border:1px solid #ececf0;box-shadow:0 8px 30px rgba(16,24,40,.06);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:24px}
+.food-head{padding:26px 24px 4px;text-align:center}
+.food-title{font-size:26px;font-weight:800;letter-spacing:.5px;color:#111;line-height:1.3}
+.food-body{padding:14px 24px 24px}
+.food-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#ececf0;padding:4px;border-radius:14px;margin:6px 0 22px}
+.food-open button.food-tab{margin:0;padding:12px 8px;border-radius:11px;border:0;background:transparent;color:#8a8a93;box-shadow:none;font-size:18px;font-weight:700;letter-spacing:.5px}
+.food-open button.food-tab.active{background:#fff;color:#111;box-shadow:0 2px 8px rgba(16,24,40,.10)}
+.food-panel{animation:foodIn .18s ease}
+@keyframes foodIn{from{opacity:.35}to{opacity:1}}
+.food-grid{display:block}
+.food-label{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:15px;font-weight:700;color:#8a8a93;margin:14px 0 0;letter-spacing:.5px}
+.food-label small{font-size:13px;color:#b0b0b8;font-weight:600}
+.food-open input,.food-open select,.food-open textarea{background:#f5f5f7;border:1.5px solid transparent;border-radius:13px;padding:15px 16px;font-size:19px;font-weight:600;color:#111;margin:6px 0 4px;box-shadow:none;width:100%}
+.food-open input::placeholder,.food-open textarea::placeholder{color:#a7a7b0;font-weight:500}
+.food-open input:focus,.food-open select:focus,.food-open textarea:focus{border-color:#f97316;background:#fff;box-shadow:0 0 0 4px rgba(249,115,22,.14)}
+.food-open textarea{line-height:1.75;resize:vertical}
+.food-open button{white-space:normal}
+.food-open button.food-analyze{width:auto;margin:12px 0 2px;background:#fff4e8;color:#ea580c;border:0;box-shadow:none;font-size:16px;font-weight:800;padding:10px 18px;border-radius:999px}
+.food-open button.food-create{width:100%;margin:20px 0 0;background:#2563eb;color:#fff;border:0;box-shadow:0 8px 20px rgba(37,99,235,.28);font-size:21px;font-weight:800;padding:18px;border-radius:16px;letter-spacing:1px}
+.food-open button.food-create:active{background:#1d4ed8;transform:scale(.985)}
+.food-result{margin-top:12px;font-size:16.5px;font-weight:600;line-height:1.7;color:#55555e}
+.food-pill{display:inline-block;background:#fff1e2;color:#ea580c;font-weight:800;font-size:16px;border-radius:999px;padding:6px 16px;margin-bottom:6px}
+.food-drop{width:100%;margin:16px 0 0;padding:30px 18px;border-radius:18px;border:1.5px solid #fed7aa;background:#fffaf3;color:#111;box-shadow:none;text-align:center}
+.food-drop-icon{width:66px;height:66px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:32px;background:#f97316;color:#fff}
+.food-drop b{display:block;font-size:23px;font-weight:800;color:#111}
+.food-drop small{display:block;margin-top:6px;font-size:15px;font-weight:600;color:#8a8a93}
+.food-preview{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.food-preview img{width:31%;max-height:180px;object-fit:cover;border-radius:14px;border:1px solid #ececf0}
+.food-ocr-msg{font-weight:700;font-size:16.5px;line-height:1.65;margin-top:12px;color:#55555e}
+.food-export{width:100%;margin:16px 0 0;background:transparent;color:#8a8a93;border:0;box-shadow:none;font-size:15px;font-weight:700;padding:10px;border-radius:12px}
+@media(max-width:640px){.food-head{padding:22px 18px 2px}.food-body{padding:12px 18px 20px}.food-title{font-size:24px}.food-open input,.food-open select,.food-open textarea{font-size:18px;padding:14px 15px}.food-open button.food-tab{font-size:17px;padding:11px 6px}}

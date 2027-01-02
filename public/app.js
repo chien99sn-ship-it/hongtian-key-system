@@ -931,39 +931,64 @@ return '<div class="card"><h3 style="font-size:26px;margin:0 0 6px">'+(isDrink?'
 +'<h4 style="font-size:20px;margin:14px 0 4px">誰點什麼</h4>'+(people||'<p>尚無。</p>')
 +'<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="ghost" style="flex:1;min-width:200px;font-size:19px" onclick="downloadFoodCsv(\'/api/food-order/'+o.id+'/log.csv\',\'點餐操作紀錄_'+esc(o.shop)+'.csv\')">⬇️ 匯出操作紀錄 CSV</button><button class="ghost" style="flex:1;min-width:200px;font-size:19px" onclick="downloadFoodCsv(\'/api/food-order/'+o.id+'/detail.csv\',\'點餐明細_'+esc(o.shop)+'.csv\')">⬇️ 匯出明細 CSV（含合併統計）</button></div>'
 +'<details style="margin-top:14px"><summary style="font-size:20px;font-weight:900;cursor:pointer">📜 操作紀錄（'+((o.log||[]).length)+' 筆，點開看）</summary><p style="font-weight:800;color:#64748b">開單、自己點、修改品項、替同事代點、代點修改、結單，每一項都有紀錄；修改會記原品項 → 新品項。</p>'+(logRows||'<p>尚無操作紀錄（舊單在新版上線前的操作沒有紀錄）。</p>')+'</details></div>'}
+function foodModeSwitch(mode){window._foodMode=mode;
+const isImg=mode==='image';
+document.getElementById('foodPanelText').style.display=isImg?'none':'block';
+document.getElementById('foodPanelImage').style.display=isImg?'block':'none';
+const bt=document.getElementById('foodTabText'),bi=document.getElementById('foodTabImage');
+bt.classList.toggle('active',!isImg);bi.classList.toggle('active',isImg);
+bt.setAttribute('aria-selected',String(!isImg));bi.setAttribute('aria-selected',String(isImg))}
+function foodCommonFields(prefix){return '<div class="food-grid"><div><label class="food-label">店名</label><input id="'+prefix+'Shop" placeholder="例：阿婆便當"></div>'
++'<div><label class="food-label">截止時間 <small>可不填</small></label><input id="'+prefix+'Deadline" placeholder="例：今天 11:30"></div></div>'
++'<label class="food-label">類型</label><select id="'+prefix+'Kind" onchange="foodKindChange(\''+prefix+'\')"><option value="auto">自動分析</option><option value="set">牛排套餐（沙拉／前菜／主菜／飲料／甜點）</option><option value="drink">飲料店（甜度／冰塊／加料）</option><option value="food">便當／一般餐點</option></select>'}
+function foodToppingsBox(prefix){return '<div id="'+prefix+'TopBox"><label class="food-label">加料 <small>一行一項，可改</small></label><textarea id="'+prefix+'Toppings" rows="4">珍珠 10&#10;椰果 10&#10;布丁 15&#10;仙草 10&#10;蘆薈 15&#10;粉粿 10&#10;奶蓋 20&#10;燕麥 15</textarea></div>'}
 function renderFood(){const el=document.getElementById('tab-food');if(!el)return;const orders=window._foodOrders||[];
-el.innerHTML='<div class="card"><h3 style="font-size:26px;margin:0 0 8px">🍱 團隊點餐開單</h3>'
-+'<p style="font-weight:800">秘書傳菜單圖片（最多3張）或貼菜單文字，系統自動辨識匯入選項並分析：牛排套餐自動分沙拉／前菜／湯品／主菜／飲料／甜點（每段選一項、飲料選甜冰），飲料店自動甜度冰塊加料（60項可搜尋），一般便當照數量選。先按「自動分析菜單」看分段對不對，再開單產生連結貼 LINE 群組。打「點餐統計」回統計圖，「點餐結單」關閉。</p>'
-+'<button class="ghost" style="width:100%;font-size:20px;margin:6px 0" onclick="downloadFoodCsv(\'/api/food-orders/log.csv\',\'點餐操作紀錄_全部.csv\')">⬇️ 匯出全部點餐操作紀錄 CSV</button>'
-+'<label>類型（不確定就選自動分析）</label><select id="foodKind" onchange="foodKindChange()" style="font-size:22px"><option value="auto">🤖 自動分析菜單（推薦）</option><option value="set">🥩 牛排套餐（沙拉/前菜/主菜/飲料/甜點）</option><option value="drink">🧋 飲料店（甜度／冰塊／加料）</option><option value="food">🍱 便當／一般餐點</option></select>'
-+'<label>店名</label><input id="foodShop" placeholder="例：阿婆便當" style="font-size:22px">'
-+'<label>截止時間（可不填）</label><input id="foodDeadline" placeholder="例：今天 11:30" style="font-size:22px">'
-+'<label>📷 菜單圖片（傳圖自動辨識匯入，最多3張）</label><input id="foodMenuImg" type="file" accept="image/*" multiple onchange="ocrFoodMenu()" style="font-size:20px"><div id="foodOcrMsg" style="font-weight:900;font-size:19px;margin-top:6px"></div>'
-+'<label>菜單（圖片辨識後會自動填入這裡，可再改；或整份貼上，一行一項：品名 價格）</label><textarea id="foodMenu" rows="11" placeholder="【沙拉】&#10;凱薩沙拉 0&#10;【主菜】&#10;菲力牛排 680&#10;【飲料】&#10;紅茶 0&#10;【甜點】&#10;起司蛋糕 0" style="font-size:22px"></textarea>'
-+'<button class="ghost" style="width:100%;font-size:22px;margin-top:8px" onclick="analyzeFoodMenu()">🤖 自動分析菜單（先看分段）</button><div id="foodAnalyze"></div>'
-+'<div id="foodTopBox"><label>加料（一行一項：名稱 價格，可改）</label><textarea id="foodToppings" rows="4" style="font-size:22px">珍珠 10&#10;椰果 10&#10;布丁 15&#10;仙草 10&#10;蘆薈 15&#10;粉粿 10&#10;奶蓋 20&#10;燕麥 15</textarea></div>'
-+'<button style="width:100%;font-size:24px;margin-top:10px" onclick="createFood()">🍱 開單產生連結</button><div id="foodMsg"></div></div>'
-+(orders.length?orders.map(foodOrderCard).join(''):'<div class="card"><p>尚無點餐單，先在上面開一張。</p></div>')}
-function foodKindChange(){const k=document.getElementById('foodKind').value;document.getElementById('foodTopBox').style.display=(k==='drink'||k==='auto')?'block':'none';document.getElementById('foodMenu').placeholder=k==='drink'?'珍珠奶茶 60\n四季春青茶 35\n冬瓜檸檬 50':k==='set'?'【沙拉】\n凱薩沙拉 0\n【前菜】\n蒜香麵包 0\n【主菜】\n菲力牛排 680\n【飲料】\n紅茶 0\n【甜點】\n起司蛋糕 0':'雞腿飯 120\n排骨飯 110'}
+el.innerHTML='<div class="card food-open"><div class="food-head"><div class="food-title">團隊點餐</div></div><div class="food-body">'
++'<div class="food-tabs" role="tablist"><button id="foodTabText" class="food-tab active" role="tab" aria-selected="true" onclick="foodModeSwitch(\'text\')">文字菜單</button><button id="foodTabImage" class="food-tab" role="tab" aria-selected="false" onclick="foodModeSwitch(\'image\')">圖片菜單</button></div>'
+// 文字菜單介面
++'<div id="foodPanelText" class="food-panel">'
++foodCommonFields('foodText')
++'<label class="food-label">菜單 <small>一行一項：品名 價格</small></label><textarea id="foodTextMenu" rows="9" placeholder="雞腿飯 120&#10;排骨飯 110&#10;珍珠奶茶 60"></textarea>'
++'<button class="food-analyze" onclick="analyzeFoodMenu(\'foodText\')">自動分析分段</button><div id="foodTextAnalyze"></div>'
++foodToppingsBox('foodText')
++'<button class="food-create" onclick="createFood(\'foodText\')">開單產生連結</button></div>'
+// 圖片菜單介面
++'<div id="foodPanelImage" class="food-panel" style="display:none">'
++foodCommonFields('foodImg')
++'<input id="foodMenuImg" type="file" accept="image/*" multiple onchange="ocrFoodMenu()" style="display:none">'
++'<button class="food-drop" onclick="document.getElementById(\'foodMenuImg\').click()"><span class="food-drop-icon">📷</span><b>上傳菜單照片</b><small>最多 3 張・自動辨識品項與價格</small></button>'
++'<div id="foodImgPreview" class="food-preview"></div>'
++'<div id="foodOcrMsg" class="food-ocr-msg"></div>'
++'<div id="foodImgResult" style="display:none"><label class="food-label">辨識結果 <small>檢查品名價格，可直接改</small></label><textarea id="foodImgMenu" rows="9"></textarea>'
++'<button class="food-analyze" onclick="analyzeFoodMenu(\'foodImg\')">重新分析分段</button><div id="foodImgAnalyze"></div>'
++foodToppingsBox('foodImg')
++'<button class="food-create" onclick="createFood(\'foodImg\')">開單產生連結</button></div>'
++'<button class="food-export" onclick="downloadFoodCsv(\'/api/food-orders/log.csv\',\'點餐操作紀錄_全部.csv\')">⬇️ 匯出全部點餐操作紀錄 CSV</button>'
++'<div id="foodMsg"></div></div></div>'
++(orders.length?orders.map(foodOrderCard).join(''):'<div class="card"><p>尚無點餐單，先在上面開一張。</p></div>');
+foodModeSwitch(window._foodMode||'text')}
+function foodKindChange(prefix){const k=document.getElementById(prefix+'Kind').value;document.getElementById(prefix+'TopBox').style.display=(k==='drink'||k==='auto')?'block':'none';const m=document.getElementById(prefix+'Menu');if(m&&prefix==='foodText')m.placeholder=k==='drink'?'珍珠奶茶 60\n四季春青茶 35\n冬瓜檸檬 50':k==='set'?'【沙拉】\n凱薩沙拉 0\n【前菜】\n蒜香麵包 0\n【主菜】\n菲力牛排 680\n【飲料】\n紅茶 0\n【甜點】\n起司蛋糕 0':'雞腿飯 120\n排骨飯 110'}
 function foodImgDataUrl(file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{try{const max=1800;const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85))}catch(e){rej(e)}};img.onerror=rej;img.src=url})}
 async function ocrFoodMenu(){const inp=document.getElementById('foodMenuImg');const msg=document.getElementById('foodOcrMsg');const files=[...(inp.files||[])].slice(0,3);if(!files.length)return;
-msg.textContent='📷 菜單辨識中，請稍等…（'+files.length+' 張）';
+document.getElementById('foodImgPreview').innerHTML=files.map(f=>'<img src="'+URL.createObjectURL(f)+'" alt="菜單照片">').join('');
+msg.textContent='辨識中，請稍等…（'+files.length+' 張）';
 try{const images=[];for(const f of files)images.push(await foodImgDataUrl(f));
 const d=await post('/api/food-order/ocr',{images});
-if(d.shop&&!document.getElementById('foodShop').value.trim())document.getElementById('foodShop').value=d.shop;
-document.getElementById('foodMenu').value=d.menuText;
-if(d.toppings&&d.toppings.length)document.getElementById('foodToppings').value=d.toppings.map(t=>t.name+' '+t.price).join('\n');
-msg.innerHTML='✅ 辨識完成：共 '+d.items.length+' 項，'+esc(d.summary||'')+'。請檢查品名價格，沒問題按下面「開單產生連結」。';
-await analyzeFoodMenu()}
-catch(e){msg.innerHTML='<span style="color:#c00">⚠️ '+esc(e.message)+'</span>'}}
-async function analyzeFoodMenu(){const menuText=document.getElementById('foodMenu').value;const box=document.getElementById('foodAnalyze');
-if(!menuText.trim()){alert('先把菜單貼上來');return}
-try{const d=await post('/api/food-order/analyze',{menuText});const kindName=d.kind==='set'?'🥩 牛排套餐':d.kind==='drink'?'🧋 飲料店':'🍱 一般餐點';
-box.innerHTML='<div style="border:3px solid #16a34a;background:#f0fdf4;border-radius:16px;padding:14px;margin-top:10px;font-size:20px;font-weight:800">🤖 分析結果：<b>'+kindName+'</b>，共 '+d.items.length+' 項<br>'+esc(d.summary||'無分段')+(d.sawSweetIce?'<br>飲料甜度／冰塊：有':'')+(d.warnings&&d.warnings.length?'<br><span style="color:#b45309">⚠️ '+d.warnings.map(esc).join('；')+'</span>':'')+'<br><span style="color:#64748b">分段不對就改菜單標題（例【主菜】）再分析一次；沒問題直接按開單產生連結。</span></div>'}
+if(d.shop&&!document.getElementById('foodImgShop').value.trim())document.getElementById('foodImgShop').value=d.shop;
+document.getElementById('foodImgMenu').value=d.menuText;
+if(d.toppings&&d.toppings.length)document.getElementById('foodImgToppings').value=d.toppings.map(t=>t.name+' '+t.price).join('\n');
+document.getElementById('foodImgResult').style.display='block';
+msg.innerHTML='辨識完成：共 '+d.items.length+' 項，'+esc(d.summary||'')+'。檢查下面品名價格，沒問題按「開單產生連結」。';
+await analyzeFoodMenu('foodImg')}
+catch(e){msg.innerHTML='<span style="color:#c00">⚠️ '+esc(e.message)+'（可改用上面「✏️ 文字菜單」貼文字）</span>'}}
+async function analyzeFoodMenu(prefix){const menuText=document.getElementById(prefix+'Menu').value;const box=document.getElementById(prefix+'Analyze');
+if(!menuText.trim()){alert(prefix==='foodImg'?'先上傳菜單圖片分析':'先把菜單貼上來');return}
+try{const d=await post('/api/food-order/analyze',{menuText});const kindName=d.kind==='set'?'牛排套餐':d.kind==='drink'?'飲料店':'便當';
+box.innerHTML='<div class="food-result"><span class="food-pill">● '+kindName+'・共 '+d.items.length+' 項</span><br>'+esc(d.summary||'無分段')+(d.sawSweetIce?'<br>飲料甜度／冰塊：有':'')+(d.warnings&&d.warnings.length?'<br><span style="color:#b45309">⚠️ '+d.warnings.map(esc).join('；')+'</span>':'')+'<br><span style="color:#64748b">分段不對就改菜單標題（例【主菜】）再分析一次；沒問題直接按開單產生連結。</span></div>'}
 catch(e){alert(e.message)}}
-async function createFood(){const shop=document.getElementById('foodShop').value.trim();const menuText=document.getElementById('foodMenu').value;
-if(!shop){alert('請填店名');return}if(!menuText.trim()){alert('請填菜單，一行一項：雞腿飯 120');return}
-try{const kind=document.getElementById('foodKind').value;const d=await post('/api/food-order/create',{shop,kind,toppingsText:document.getElementById('foodToppings').value,deadline:document.getElementById('foodDeadline').value.trim(),menuText});
+async function createFood(prefix){const shop=document.getElementById(prefix+'Shop').value.trim();const menuText=document.getElementById(prefix+'Menu').value;
+if(!shop){alert('請填店名');return}if(!menuText.trim()){alert(prefix==='foodImg'?'先上傳菜單圖片分析':'請填菜單，一行一項：雞腿飯 120');return}
+try{const kind=document.getElementById(prefix+'Kind').value;const d=await post('/api/food-order/create',{shop,kind,toppingsText:document.getElementById(prefix+'Toppings').value,deadline:document.getElementById(prefix+'Deadline').value.trim(),menuText});
 await loadFood();const ok=await copyTextFallback('🍱 '+d.order.shop+' 點餐連結'+(d.order.deadline?'（截止 '+d.order.deadline+'）':'')+'\n'+d.order.url+'\n點進去選名字送出就好（套餐每段選一項、飲料選甜冰），不用在群組打字。');
 alert(ok?'開單好了！連結已複製，貼到 LINE 群組就可以。':'開單好了！連結在下面卡片裡，複製貼到 LINE 群組。')}
 catch(e){alert(e.message)}}
