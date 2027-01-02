@@ -329,7 +329,7 @@ function showTab(t,elOverride){
     <label style="display:block;font-size:19px;font-weight:800"><input type="checkbox" id="morningDutyPush" ${s.settings.morningDutyPush!==false?'checked':''} style="width:auto"> 08:20 今日值班提醒圖</label>
     <label style="display:block;font-size:19px;font-weight:800"><input type="checkbox" id="intakeMorningPush" ${s.settings.intakeMorningPush!==false?'checked':''} style="width:auto"> 08:35 進案晨報圖（PK＋未達標人數）</label>
     <label style="display:block;font-size:19px;font-weight:800"><input type="checkbox" id="birthdayPush" ${s.settings.birthdayPush!==false?'checked':''} style="width:auto"> 08:25 生日慶祝圖（有壽星才發）</label>
-    <button onclick="saveSettings()">儲存推播開關</button>
+    <button onclick="saveSettings(this)" style="width:100%;font-size:20px">儲存推播開關</button>
     </div></div><div class="subpage" data-sub="contacts"><div class="card"><h3>綁定名單</h3><label>找名單（搜尋姓名或 ID）</label><input id="contactSearch" placeholder="打姓名找人" oninput="renderLineContacts()">
     <label>身分選單</label><select id="contactRoleFilter" onchange="renderLineContacts()"><option>全部</option><option>秘書</option><option>主管</option><option>業務</option><option>非公司人員</option></select>
     <button onclick="autoMatch()" style="width:100%;font-size:20px">⚡ 一鍵自動核對（名字對上承辦自動設業務＋店別）</button><div id="lineContacts">載入已綁定 ID…</div></div></div><div class="subpage" data-sub="push2" style="display:none"><div class="card"><p style="font-size:20px;font-weight:800">本月 LINE 已發送：${s.settings.lineCount||0} / 200 則${(s.settings.lineCount||0)>=160?' <b style="color:#c00">快到免費額度上限</b>':''}</p>
@@ -337,8 +337,8 @@ function showTab(t,elOverride){
     <p style="font-size:20px;font-weight:800">目前秘書：${s.settings.secretaryId?esc(((s.contacts||[]).find(c=>c.id===s.settings.secretaryId)||{}).name||'已綁定（未標姓名）'):'未設定'}</p>
     <label>秘書推播對象 ID（userId 或 groupId）</label><input id="secretaryId" value="${esc(s.settings.secretaryId||'')}">
     ${s.settings.secretaryId?'<button class="danger" onclick="unbindSecretary()">解綁秘書</button>':'<p>目前未綁定秘書。</p>'}
-    <label>OpenAI 金鑰（賀成交圖優先用，較便宜，填入後儲存不會顯示）</label><input id="openaiKey" type="password" placeholder="貼上 OpenAI API key（sk-...）">
-    <label>Gemini AI 金鑰（LINE 智能回覆／成交圖備援，填入後儲存不會顯示）</label><input id="geminiKey" type="password" placeholder="貼上 Gemini API key">
+    <label>OpenAI 金鑰（賀成交圖優先用，較便宜，填入後儲存不會顯示）</label><input id="openaiKey" type="password" placeholder="貼上 OpenAI API key（sk-...）">${s.settings.openaiSet?'<p style="font-weight:900;color:#0a7d33">✅ OpenAI 金鑰已儲存（不用重填）</p>':'<p style="font-weight:800;color:#c00">尚未儲存 OpenAI 金鑰</p>'}
+    <label>Gemini AI 金鑰（LINE 智能回覆／成交圖備援，填入後儲存不會顯示）</label><input id="geminiKey" type="password" placeholder="貼上 Gemini API key">${s.settings.geminiSet?'<p style="font-weight:900;color:#0a7d33">✅ Gemini 金鑰已儲存（不用重填）</p>':''}
     <h3>🔐 安全設定</h3>
     <label>目前管理員 PIN</label><input id="curPin" type="password">
     <label>新管理員 PIN（至少 6 碼，可不填）</label><input id="newAdminPin" type="password">
@@ -347,7 +347,7 @@ function showTab(t,elOverride){
     <p>店內人員只能在店內網路登入；管理員手機任何地方都能操作。在店內按下面按鈕，把店內 IP 加入允許清單（兩家店各按一次）。</p>
     <button class="ghost" onclick="allowIp()">把目前 IP 加入店內允許清單</button>
     <label>逾時提醒（小時）</label><input id="overdueHours" type="number" value="${s.settings.overdueHours||10}">
-    <button onclick="saveSettings()">儲存設定</button>
+    <button onclick="saveSettings(this)" style="width:100%;font-size:21px;padding:18px">💾 儲存設定</button><p id="saveSettingsMsg" style="font-weight:900;font-size:19px"></p>
     <button class="ghost" onclick="lineTest()">傳送測試通知</button> <button class="danger" onclick="clearLine()">刪除 LINE 設定</button>
     <p>借出、確認歸還、逾時、委託到期只通知該物件承辦人，不通知秘書（主管借出不通知；承辦未綁 LINE 時改通知主管；申請歸還不通知，由店內人員在後台確認）。</p></div>
     </div></div><div class="subpage" data-sub="birthday" style="display:none"><div class="card"><h3>🎂 生日管理</h3>
@@ -709,7 +709,7 @@ async function loadUsers(){try{const d=await api('/api/users');const el=document
 el.innerHTML=d.users.length?d.users.map(u=>`<p><b>${esc(u.name)}</b>（${u.role==='admin'?'管理員':'店內人員'}）<button class="danger small" onclick="deleteUser('${esc(u.name)}')">刪除</button></p>`).join(''):'<p>尚無個人帳號。</p>'}catch(e){}}
 async function saveUser(){try{await post('/api/user-save',{name:document.getElementById('u_name').value.trim(),pin:document.getElementById('u_pin').value,role:document.getElementById('u_role').value});alert('帳號已儲存');loadUsers()}catch(e){alert(e.message)}}
 async function deleteUser(name){if(!confirm('確定刪除帳號 '+name+'？'))return;try{await post('/api/user-delete',{name});loadUsers()}catch(e){alert(e.message)}}
-async function saveSettings(){try{const _ck=id=>{const e=document.getElementById(id);return e?e.checked:undefined};await post('/api/settings',{lineToken:document.getElementById('lineToken')?lineToken.value:'',lineSecret:document.getElementById('lineSecret')?lineSecret.value:'',secretaryId:document.getElementById('secretaryId')?secretaryId.value:undefined,overdueHours:document.getElementById('overdueHours')?overdueHours.value:undefined,geminiKey:document.getElementById('geminiKey')?document.getElementById('geminiKey').value:'',openaiKey:document.getElementById('openaiKey')?document.getElementById('openaiKey').value:'',morningDutyPush:_ck('morningDutyPush'),intakeMorningPush:_ck('intakeMorningPush'),birthdayPush:_ck('birthdayPush')});await refreshTab('settings')}catch(e){alert(e.message)}}
+async function saveSettings(btn){const _v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};const _ck=id=>{const e=document.getElementById(id);return e?e.checked:undefined};const _old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='儲存中…'}try{const _oa=_v('openaiKey'),_gm=_v('geminiKey');const d=await post('/api/settings',{lineToken:_v('lineToken'),lineSecret:_v('lineSecret'),secretaryId:document.getElementById('secretaryId')?_v('secretaryId'):undefined,overdueHours:document.getElementById('overdueHours')?_v('overdueHours'):undefined,geminiKey:_gm,openaiKey:_oa,morningDutyPush:_ck('morningDutyPush'),intakeMorningPush:_ck('intakeMorningPush'),birthdayPush:_ck('birthdayPush')});await refreshTab('settings');alert('✅ 設定已儲存'+(_oa?'，OpenAI 金鑰已存入':d&&d.openaiSet?'（OpenAI 金鑰之前已儲存）':'')+(_gm?'，Gemini 金鑰已存入':''))}catch(e){if(btn){btn.disabled=false;btn.textContent=_old}alert('儲存失敗：'+e.message)}}
 async function birthdayImport(){const box=document.getElementById('birthdayImportBox');try{const d=await post('/api/birthday-import',{text:document.getElementById('birthdayPaste').value});box.innerHTML='<p style="font-weight:900;font-size:19px">匯入完成：新增 '+d.added+' 人、更新 '+d.updated+' 人，目前共 '+d.total+' 人有生日資料。</p>'+(d.errors&&d.errors.length?'<p style="color:#c00;font-weight:800">以下沒匯入，請修正後再貼一次：<br>'+d.errors.map(e=>'第'+e.line+'行「'+esc(e.text)+'」'+esc(e.reason)).join('<br>')+'</p>':'');setTimeout(()=>refreshTab('settings'),600)}catch(e){alert(e.message)}}
 async function birthdaySave(btn){const row=btn.closest('.birthday-row');const v=row.querySelector('.birthday-input').value.trim();try{const d=await post('/api/birthday-set',{name:btn.dataset.name,birthday:v});btn.textContent=d.birthday?'已存 ✓':'已清除 ✓';setTimeout(()=>btn.textContent='儲存',1500)}catch(e){alert(e.message)}}
 function birthdayFilter(){const q=(document.getElementById('birthdaySearch')?.value||'').trim();document.querySelectorAll('.birthday-row').forEach(r=>r.style.display=(!q||r.dataset.name.includes(q))?'flex':'none')}
