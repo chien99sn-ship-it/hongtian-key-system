@@ -983,7 +983,23 @@ if(/牛排|豬排|雞排|羊排|魚排|鴨胸|肋排|菲力|沙朗|紐約客|肋
 if(/咖啡|紅茶|綠茶|青茶|奶茶|果汁|可樂|雪碧|汽水|檸檬茶|冬瓜茶|冬瓜檸檬|檸檬|烏龍|拿鐵|美式|飲料|茶$|汁$/.test(n))return '飲料';
 if(/麵包|蒜香|干貝|鮮蝦|蝦|生蠔|鵝肝|開胃|前菜|薯條|洋蔥圈|雞翅/.test(n))return '前菜';
 return '其他'}
-function parseMenuLine(line){const m=String(line).match(/^(.+?)[\s,，、:：$＄]+(\d+(?:\.\d+)?)\s*元?$/);if(m)return{name:m[1].trim().slice(0,30),price:Math.round(+m[2])};const m2=String(line).match(/^(.+?)\$(\d+)$/);if(m2)return{name:m2[1].trim().slice(0,30),price:+m2[2]};return{name:String(line).trim().slice(0,30),price:0}}
+function parseMenuLine(line){let t=String(line||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[.．·•…]{2,}/g,' ').trim();const m=t.match(/^(.+?)[\s,，、:：$＄]+(\d+(?:\.\d+)?)\s*元?$/);if(m)return{name:m[1].trim().slice(0,30),price:Math.round(+m[2])};const m2=t.match(/^(.+?[\u4e00-\u9fffA-Za-z）)])(\d{2,4})\s*元?$/);if(m2)return{name:m2[1].trim().slice(0,30),price:+m2[2]};return{name:t.slice(0,30),price:0}}
+// 菜單圖片 OCR：用後台已設定的 Gemini 金鑰辨識，輸出可編輯菜單文字再自動分析（秘書確認後開單產生連結）
+async function ocrMenuImages(images){
+if(!db.settings.geminiKey)throw new Error('尚未設定 Gemini AI 金鑰，請先到後台設定填入，或直接貼菜單文字');
+const parts=[{text:'你是台灣餐廳菜單辨識助手。請仔細辨識圖片中的菜單，只輸出 JSON，不要其他文字：{"shop":"店名，沒有就空字串","menuText":"菜單文字"}\nmenuText 規則：\n1. 分段標題用【沙拉】【前菜】【湯品】【主菜】【飲料】【甜點】【加料】，沒有分段就不要加。\n2. 一行一項，格式「品名 價格」，例：珍珠奶茶 60。價格只寫數字，不要$。\n3. 同品項有中杯/大杯等不同價格時拆成多行，例：珍珠奶茶(中) 60、珍珠奶茶(大) 70。\n4. 套餐附餐沒價格寫 0，例：凱薩沙拉 0。\n5. 甜度冰塊選項不要列成品項；加料區列在【加料】段。\n6. 看不清楚的品項不要亂猜，寧可略過；不要輸出電話、地址、營業時間。'}];
+for(const im of images)parts.push({inline_data:{mime_type:im.mime,data:im.data}});
+let lastErr='';
+for(const model of ['gemini-3.5-flash-lite','gemini-3.5-flash']){
+try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0}})});
+const d=await r.json().catch(()=>({}));
+if(!r.ok){lastErr=(d.error&&d.error.message)||('辨識服務回應 '+r.status);continue}
+const out=((d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[]).map(x=>x.text||'').join('');
+if(!out){lastErr='辨識不到文字，請換一張清楚一點的菜單照片';continue}
+const j=JSON.parse(out.replace(/```json|```/g,'').trim());
+return{shop:String(j.shop||'').trim().slice(0,30),menuText:String(j.menuText||'').trim().slice(0,8000)}}
+catch(e){lastErr=e.message}}
+throw new Error('菜單圖片辨識失敗：'+(lastErr||'請再試一次，或直接貼菜單文字'))}
 // 自動匯入分析：貼整份菜單文字 → 自動分段（沙拉/前菜/湯品/主菜/飲料/甜點/加料）、判斷類型（牛排套餐/飲料/一般）
 function analyzeMenuText(input){
 const text=Array.isArray(input)?input.map(x=>(x.section?x.section+'：':'')+x.name+' '+(x.price||0)).join('\n'):String(input||'');
@@ -1022,25 +1038,40 @@ const DRINK_ICES=['正常冰','少冰','微冰','去冰','溫','熱'];
 const DEFAULT_TOPPINGS=[{name:'珍珠',price:10},{name:'椰果',price:10},{name:'布丁',price:15},{name:'仙草',price:10},{name:'蘆薈',price:15},{name:'粉粿',price:10},{name:'奶蓋',price:20},{name:'燕麥',price:15}];
 function parseToppings(input){if(input===undefined||input===null||input==='')return DEFAULT_TOPPINGS.map(x=>({...x}));const list=parseFoodMenu(input);return list.slice(0,20)}
 function drinkLabel(name,sweet,ice,toppings){return name+(sweet||ice?' '+[sweet,ice].filter(Boolean).join('/'):'')+((toppings&&toppings.length)?' +'+toppings.join('+'):'')}
-function normalizeFoodPick(o,pk){const i=pk?+pk.i:NaN;if(!Number.isInteger(i)||i<0||i>=(o.items||[]).length)return null;const qty=Math.max(0,Math.min(20,Math.round(+pk.qty||0)));if(!qty)return null;const _sec=(o.items[i]&&o.items[i].section)||'';if(o.kind==='set'){if(_sec==='飲料'){const sweet=DRINK_SWEETS.includes(pk.sweet)?pk.sweet:'半糖';const ice=DRINK_ICES.includes(pk.ice)?pk.ice:'少冰';return{i,qty:1,sweet,ice,toppings:[]}}return{i,qty:1}}if(o.kind!=='drink')return{i,qty};const sweet=DRINK_SWEETS.includes(pk.sweet)?pk.sweet:'半糖';const ice=DRINK_ICES.includes(pk.ice)?pk.ice:'少冰';const allowed=new Map((o.toppings||DEFAULT_TOPPINGS).map(t=>[t.name,t]));const toppings=[...new Set((Array.isArray(pk.toppings)?pk.toppings:[]).map(x=>String(x&&x.name?x.name:x).trim()).filter(x=>allowed.has(x)))].slice(0,8);return{i,qty:1,sweet,ice,toppings}}
+function normalizeFoodPick(o,pk){const i=pk?+pk.i:NaN;if(!Number.isInteger(i)||i<0||i>=(o.items||[]).length)return null;const qty=Math.max(0,Math.min(20,Math.round(+pk.qty||0)));if(!qty)return null;const _sec=(o.items[i]&&o.items[i].section)||'';if(o.kind==='set'){if(_sec==='飲料'){const sweet=DRINK_SWEETS.includes(pk.sweet)?pk.sweet:'半糖';const ice=DRINK_ICES.includes(pk.ice)?pk.ice:'少冰';return{i,qty:1,sweet,ice,toppings:[]}}return{i,qty:1}}if(o.kind!=='drink')return{i,qty};const sweet=DRINK_SWEETS.includes(pk.sweet)?pk.sweet:'半糖';const ice=DRINK_ICES.includes(pk.ice)?pk.ice:'少冰';const allowed=new Map((o.toppings||DEFAULT_TOPPINGS).map(t=>[t.name,t]));const _topSet=new Set((Array.isArray(pk.toppings)?pk.toppings:[]).map(x=>String(x&&x.name?x.name:x).trim()).filter(x=>allowed.has(x)));const toppings=[...allowed.keys()].filter(x=>_topSet.has(x)).slice(0,8);return{i,qty:1,sweet,ice,toppings}}
 function foodOrderStats(o){const itemTotals=(o.items||[]).map(it=>({...it,qty:0,amount:0}));
 const groupMap=new Map();const toppingPrice=new Map((o.toppings||DEFAULT_TOPPINGS).map(t=>[t.name,+t.price||0]));
 const entries=(o.entries||[]).map(e=>{let total=0;const lines=[];
 for(const raw of (e.picks||[])){const pk=normalizeFoodPick(o,raw);if(!pk)continue;const it=o.items[pk.i];const topPrice=(pk.toppings||[]).reduce((sum,t)=>sum+(toppingPrice.get(t)||0),0);const unit=it.price+topPrice;const amount=unit*pk.qty;
 itemTotals[pk.i].qty+=pk.qty;itemTotals[pk.i].amount+=amount;total+=amount;
 const label=(o.kind==='set'&&it.section?'['+it.section+'] ':'')+drinkLabel(it.name,pk.sweet,pk.ice,pk.toppings);
-lines.push({name:it.name,section:it.section||'',label,price:it.price,unitPrice:unit,qty:pk.qty,amount,sweet:pk.sweet||'',ice:pk.ice||'',toppings:pk.toppings||[]});
+const _exLine=lines.find(x=>x.label===label&&x.unitPrice===unit);if(_exLine){_exLine.qty+=pk.qty;_exLine.amount+=amount}else lines.push({name:it.name,section:it.section||'',label,price:it.price,unitPrice:unit,qty:pk.qty,amount,sweet:pk.sweet||'',ice:pk.ice||'',toppings:pk.toppings||[]});
 const key=label;if(!groupMap.has(key))groupMap.set(key,{name:it.name,label,sweet:pk.sweet||'',ice:pk.ice||'',toppings:pk.toppings||[],unitPrice:unit,qty:0,amount:0});
 const g=groupMap.get(key);g.qty+=pk.qty;g.amount+=amount}
-return{name:e.name,store:e.store||personStore(e.name)||'',note:e.note||'',at:e.at,updatedAt:e.updatedAt||e.at,lines,total}});
+return{name:e.name,store:e.store||personStore(e.name)||'',by:e.by||e.name,mode:e.mode||'self',note:e.note||'',at:e.at,updatedAt:e.updatedAt||e.at,lines,total}});
 const groupTotals=[...groupMap.values()].sort((a,b)=>b.qty-a.qty||a.label.localeCompare(b.label,'zh-Hant'));
 return{itemTotals,groupTotals,entries,peopleCount:entries.length,totalQty:itemTotals.reduce((s,x)=>s+x.qty,0),grandTotal:itemTotals.reduce((s,x)=>s+x.amount,0)}}
 function foodOrderUrl(o){const base=(process.env.PUBLIC_BASE_URL||'https://hongtian-key-system.fly.dev').replace(/\/$/,'');return base+'/order/'+o.id}
 function latestFoodOrder(openOnly){const list=foodOrders().filter(o=>!openOnly||o.status==='open');return list.length?list[list.length-1]:null}
-function foodOrderView(o,full){const st=foodOrderStats(o);const v={id:o.id,shop:o.shop,kind:['drink','set'].includes(o.kind)?o.kind:'food',sections:MENU_SECTIONS.filter(k=>(o.items||[]).some(x=>x.section===k)),toppings:o.kind==='drink'?(o.toppings||DEFAULT_TOPPINGS):[],sweets:DRINK_SWEETS,ices:DRINK_ICES,deadline:o.deadline||'',status:o.status,items:o.items,createdAt:o.createdAt,createdBy:o.createdBy||'',closedAt:o.closedAt||'',url:foodOrderUrl(o),peopleCount:st.peopleCount,totalQty:st.totalQty,grandTotal:st.grandTotal,itemTotals:st.itemTotals,groupTotals:st.groupTotals,orderedNames:st.entries.map(e=>e.name)};
-if(full)v.entries=st.entries;return v}
+function foodOrderView(o,full){const st=foodOrderStats(o);const v={id:o.id,shop:o.shop,kind:['drink','set'].includes(o.kind)?o.kind:'food',sections:MENU_SECTIONS.filter(k=>(o.items||[]).some(x=>x.section===k)),toppings:o.kind==='drink'?(o.toppings||DEFAULT_TOPPINGS):[],sweets:DRINK_SWEETS,ices:DRINK_ICES,deadline:o.deadline||'',status:o.status,items:o.items,createdAt:o.createdAt,createdBy:o.createdBy||'',closedAt:o.closedAt||'',url:foodOrderUrl(o),peopleCount:st.peopleCount,totalQty:st.totalQty,grandTotal:st.grandTotal,itemTotals:st.itemTotals,groupTotals:st.groupTotals,orderedNames:st.entries.map(e=>e.name),orderedEntries:st.entries.map(e=>({name:e.name,by:e.by,mode:e.mode,updatedAt:e.updatedAt})),logCount:(o.log||[]).length,closedBy:o.closedBy||''};
+if(full){v.entries=st.entries;v.log=o.log||[]}return v}
+const FOOD_MODE_LABEL={self:'自己點',modify:'修改自己品項',proxy:'替同事代點','proxy-modify':'代點修改'};
+function foodEntrySummary(o,e){if(!e)return'';return(e.picks||[]).map(raw=>{const pk=normalizeFoodPick(o,raw);if(!pk)return'';const it=o.items[pk.i];return(o.kind==='set'&&it.section?'['+it.section+'] ':'')+drinkLabel(it.name,pk.sweet,pk.ice,pk.toppings)+(pk.qty>1?' x'+pk.qty:'')}).filter(Boolean).join('、')}
+function foodLog(o,action,operator,target,detail){const at=new Date().toISOString();o.log=o.log||[];o.log.push({at,action,operator:operator||'',target:target||'',shop:o.shop,detail:detail||''});if(o.log.length>1000)o.log=o.log.slice(-1000);
+db.audit=db.audit||[];db.audit.unshift({at,by:operator||'',action:'點餐'+action,detail:o.shop+(target?' 對象:'+target:'')+(detail?' '+detail:'')});db.audit=db.audit.slice(0,500)}
+function csvCell(x){return '"'+String(x??'').replace(/"/g,'""')+'"'}
+function csvTime(at){return at?new Date(at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):''}
+function foodLogCsv(orders){const rows=[['時間','店名','點餐單ID','操作','操作人(送單人)','對象(被點餐人)','明細']];
+for(const o of orders)for(const l of(o.log||[]))rows.push([csvTime(l.at),o.shop,o.id,l.action,l.operator||'',l.target||'',l.detail||'']);
+return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+function foodDetailCsv(o){const st=foodOrderStats(o);const rows=[['類型','店名','姓名','店別','代點人','方式','品項','數量','單價','金額','備註','首次送單','最後更新']];
+for(const e of st.entries)for(const l of e.lines)rows.push(['個人明細',o.shop,e.name,e.store||'',e.by||e.name,FOOD_MODE_LABEL[e.mode]||e.mode||'自己點',l.label,l.qty,l.unitPrice,l.amount,e.note||'',csvTime(e.at),csvTime(e.updatedAt)]);
+for(const g of st.groupTotals)rows.push(['合併統計',o.shop,'','','','',g.label,g.qty,g.unitPrice,g.amount,'','','']);
+rows.push(['總計',o.shop,st.peopleCount+'人','','','','',st.totalQty,'',st.grandTotal,'','','']);
+return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+function sendCsv(res,filename,csv){res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="'+filename+'"','Cache-Control':'no-cache, no-store, must-revalidate','X-Content-Type-Options':'nosniff'});return res.end('\ufeff'+csv)}
 function foodStatsSvg(o){const st=foodOrderStats(o);const W=1080;
-const rows=(['drink','set'].includes(o.kind)?st.groupTotals:st.itemTotals.filter(x=>x.qty>0));const showRows=rows.length?rows:st.itemTotals;
+const rows=st.groupTotals;const showRows=rows.length?rows:st.itemTotals;
 const rowH=showRows.length>28?52:showRows.length>18?60:showRows.length>14?68:showRows.length>10?76:92;const fs=rowH>=92?46:rowH>=76?40:rowH>=68?36:rowH>=60?32:29;
 const cardH=Math.max(220,showRows.length*rowH+70);
 const names=st.entries.map(e=>e.name);const nameLines=[];let cur='';
@@ -1083,8 +1114,7 @@ await lineReply(replyToken,'🍱 '+o.shop+' 點餐連結'+(o.deadline?'（截止
 if(cmd==='點餐結單'||cmd==='訂餐結單'){
 if(!sender||!['秘書','主管'].includes(sender.role)){await lineReply(replyToken,'🍱 點餐結單只有秘書、主管可以操作。');return true}
 const o=latestFoodOrder(true);if(!o){await lineReply(replyToken,'🍱 目前沒有進行中的點餐單。');return true}
-o.status='closed';o.closedAt=new Date().toISOString();o.closedBy=sender.name||'';save();
-const st=foodOrderStats(o);
+o.status='closed';o.closedAt=new Date().toISOString();o.closedBy=sender.name||'';const st=foodOrderStats(o);foodLog(o,'結單',sender.name||'','','共'+st.peopleCount+'人 總計$'+st.grandTotal+'（LINE群組/私訊結單）');save();
 await lineReplyImage(replyToken,intakeImgUrl('food:'+o.id),'🔒 '+o.shop+' 已結單！共 '+st.peopleCount+' 人、'+st.totalQty+' 份、總計 $'+st.grandTotal+'，統計如圖。');return true}
 if(cmd==='點餐統計'||cmd==='訂餐統計'){const o=latestFoodOrder(true)||latestFoodOrder(false);
 if(!o)return false;
@@ -2581,6 +2611,13 @@ if(p==='/api/birthday-import'&&req.method==='POST'){if(!requireRole(req,res,['ad
 // ===== 團隊連結點餐 API =====
 if(p==='/api/food-orders'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 return send(res,200,{orders:foodOrders().slice(-20).reverse().map(o=>foodOrderView(o,true))})}
+if(p==='/api/food-order/ocr'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
+const imgs=(Array.isArray(b.images)?b.images:[]).slice(0,3).map(x=>{const m=String(x||'').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);return m?{mime:'image/'+m[1],data:m[2]}:null}).filter(Boolean);
+if(!imgs.length)return send(res,400,{error:'請選菜單圖片（JPG／PNG）'});
+if(imgs.some(x=>x.data.length>6000000))return send(res,400,{error:'圖片太大，請換一張或截圖後再傳'});
+try{const r=await ocrMenuImages(imgs);if(!r.menuText)return send(res,400,{error:'辨識不到菜單品項，請換一張清楚一點的照片，或直接貼菜單文字'});
+const a=analyzeMenuText(r.menuText);audit(req,'點餐菜單圖片辨識',(r.shop||'未辨識店名')+' '+a.items.length+'項 '+a.summary);return send(res,200,{ok:true,shop:r.shop,menuText:r.menuText,...a})}
+catch(e){return send(res,502,{error:e.message})}}
 if(p==='/api/food-order/analyze'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);const a=analyzeMenuText(b.menuText!==undefined?b.menuText:b.items);return send(res,200,{ok:true,...a})}
 if(p==='/api/food-order/create'&&req.method==='POST'){const _s=requireRole(req,res,['admin','staff']);if(!_s)return;const b=await body(req);
 const shop=String(b.shop||'').trim().slice(0,30);if(!shop)return send(res,400,{error:'請填店名'});
@@ -2589,13 +2626,24 @@ const items=_an.items;
 if(!items.length)return send(res,400,{error:'請填菜單，一行一項，例：雞腿飯 120'});
 const kind=['drink','set','food'].includes(b.kind)?b.kind:_an.kind;
 const toppings=kind==='drink'?(_an.toppings.length?_an.toppings:parseToppings(b.toppingsText!==undefined?b.toppingsText:b.toppings)):[];
-const o={id:crypto.randomBytes(6).toString('hex'),shop,kind,toppings,deadline:String(b.deadline||'').trim().slice(0,30),items,entries:[],status:'open',createdAt:new Date().toISOString(),createdBy:_s.name||''};
+const o={id:crypto.randomBytes(6).toString('hex'),shop,kind,toppings,deadline:String(b.deadline||'').trim().slice(0,30),items,entries:[],log:[],status:'open',createdAt:new Date().toISOString(),createdBy:_s.name||''};
 foodOrders().push(o);if(foodOrders().length>100)db.foodOrders=foodOrders().slice(-100);
-audit(req,'點餐開單',shop+' '+(kind==='drink'?'飲料':kind==='set'?'牛排套餐':'便當')+' '+items.length+'項 '+_an.summary);save();return send(res,200,{ok:true,order:foodOrderView(o,true)})}
+foodLog(o,'開單',_s.name||'','',(kind==='drink'?'飲料':kind==='set'?'牛排套餐':'便當')+' '+items.length+'項 '+_an.summary+(o.deadline?' 截止:'+o.deadline:''));save();return send(res,200,{ok:true,order:foodOrderView(o,true)})}
 if(p==='/api/food-order/close'&&req.method==='POST'){const _s=requireRole(req,res,['admin','staff']);if(!_s)return;const b=await body(req);
 const o=foodOrders().find(x=>x.id===b.id)||latestFoodOrder(true);if(!o)return send(res,404,{error:'找不到點餐單'});
-if(o.status!=='closed'){o.status='closed';o.closedAt=new Date().toISOString();o.closedBy=_s.name||'';audit(req,'點餐結單',o.shop);save()}
+if(o.status!=='closed'){o.status='closed';o.closedAt=new Date().toISOString();o.closedBy=_s.name||'';const _st=foodOrderStats(o);foodLog(o,'結單',_s.name||'','','共'+_st.peopleCount+'人 總計$'+_st.grandTotal+'（後台結單）');save()}
 return send(res,200,{ok:true,order:foodOrderView(o,true)})}
+if(p==='/api/food-orders/log.csv'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;return sendCsv(res,'food-order-log-all.csv',foodLogCsv(foodOrders().slice(-100)))}
+{const _fm=p.match(/^\/api\/food-order\/([A-Za-z0-9_-]+)\/(log|detail)\.csv$/);
+if(_fm&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;const o=foodOrders().find(x=>x.id===_fm[1]);if(!o)return send(res,404,{error:'找不到這張點餐單'});
+return sendCsv(res,'food-order-'+o.id+'-'+_fm[2]+'.csv',_fm[2]==='log'?foodLogCsv([o]):foodDetailCsv(o))}}
+{const _fm=p.match(/^\/api\/food-order\/([A-Za-z0-9_-]+)\/entry$/);
+if(_fm&&req.method==='GET'){const o=foodOrders().find(x=>x.id===_fm[1]);if(!o)return send(res,404,{error:'找不到這張點餐單'});
+const _name=String(u.query.name||'').trim().slice(0,12);const _tok=String(u.query.token||'');
+const e=(o.entries||[]).find(x=>x.name===_name);if(!e)return send(res,404,{error:'尚未點餐',exists:false});
+if(!e.token||_tok!==e.token)return send(res,403,{error:'這筆不是這支手機送的，品項不會自動帶入；重新選好送出會覆蓋原訂單',exists:true,by:e.by||e.name,mode:e.mode||'self',updatedAt:e.updatedAt||e.at});
+const st=foodOrderStats(o);const mine=st.entries.find(x=>x.name===_name);
+return send(res,200,{ok:true,exists:true,name:_name,by:e.by||e.name,mode:e.mode||'self',picks:e.picks||[],note:e.note||'',items:mine?mine.lines:[],total:mine?mine.total:0,at:e.at,updatedAt:e.updatedAt||e.at})}}
 {const _fm=p.match(/^\/api\/food-order\/([A-Za-z0-9_-]+)$/);
 if(_fm&&req.method==='GET'){const o=foodOrders().find(x=>x.id===_fm[1]);if(!o)return send(res,404,{error:'找不到這張點餐單，可能已刪除'});
 const v=foodOrderView(o,false);v.people=birthdayPeopleList().map(x=>({name:x.name,store:x.store||''}));return send(res,200,v)}}
@@ -2609,10 +2657,19 @@ if(o.kind==='set'){const _bySec=new Map();for(const pk of picks)_bySec.set(o.ite
 if(o.items.some(x=>x.section==='主菜')&&!picks.some(pk=>o.items[pk.i].section==='主菜'))return send(res,400,{error:'套餐要選主菜'});}
 if(!picks.length)return send(res,400,{error:o.kind==='drink'?'還沒選飲料，先搜尋品項加一杯':o.kind==='set'?'還沒選套餐，先選主菜':'還沒選餐點'});
 const note=String(b.note||'').trim().slice(0,60);const now=new Date().toISOString();
+const operator=String(b.operator||name).trim().slice(0,12)||name;
+if(isRemovedPerson(operator))return send(res,400,{error:'此人員已移除，不能點餐'});
 const ex=(o.entries||[]).find(e=>e.name===name);
-if(ex){ex.picks=picks;ex.note=note;ex.updatedAt=now}else{o.entries=o.entries||[];o.entries.push({name,store:personStore(name)||'',picks,note,at:now,updatedAt:now})}
-save();const st=foodOrderStats(o);const mine=st.entries.find(e=>e.name===name);
-return send(res,200,{ok:true,name,items:mine?mine.lines:[],total:mine?mine.total:0,note,peopleCount:st.peopleCount})}}
+const before=ex?foodEntrySummary(o,ex):'';
+const mode=operator!==name?(ex?'proxy-modify':'proxy'):(ex?'modify':'self');
+let entry;
+if(ex){ex.picks=picks;ex.note=note;ex.updatedAt=now;ex.by=operator;ex.mode=mode;if(!ex.token)ex.token=crypto.randomBytes(12).toString('hex');entry=ex}
+else{o.entries=o.entries||[];entry={name,store:personStore(name)||'',by:operator,mode,token:crypto.randomBytes(12).toString('hex'),picks,note,at:now,updatedAt:now};o.entries.push(entry)}
+const st=foodOrderStats(o);const mine=st.entries.find(e=>e.name===name);
+const after=foodEntrySummary(o,entry);
+foodLog(o,FOOD_MODE_LABEL[mode],operator,name,(before?'原:'+before+' → ':'')+'新:'+after+' 共$'+(mine?mine.total:0)+(note?' 備註:'+note:''));
+save();
+return send(res,200,{ok:true,name,operator,mode,token:entry.token,items:mine?mine.lines:[],total:mine?mine.total:0,note,peopleCount:st.peopleCount})}}
 if(p==='/api/line-test'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;
 if(!db.settings.lineToken)return send(res,400,{error:'尚未填入 LINE Channel access token'});
 const testTo=db.settings.secretaryId||((db.lineContacts||[]).find(c=>c.role==='主管')||{}).id||((db.lineContacts||[]).find(c=>c.role==='業務')||{}).id;
