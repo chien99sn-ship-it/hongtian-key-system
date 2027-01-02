@@ -1008,18 +1008,35 @@ const prompt='用這張真實成交照片，整張生成一張高質感紅金賀
 +panels
 +'底部：一條流動金色彩帶，上面深紅大字只寫「'+target+'」。'
 +'所有中文字必須逐字正確、清楚、不重疊、不遮住站著的人和代書的臉；除了上述文字不要加任何其他文字、電話或英文。左右欄位不要太寬，照片人物要完整入鏡。';
-let lastErr='';
-for(const model of ['gemini-3-pro-image-preview','gemini-2.5-flash-image','gemini-2.5-flash-image-preview']){
+// 可用生圖模型（2027-01 查證）：舊的 2.5 Flash Image preview 版已不存在，不可再用；
+// 依序試 Pro（質感/文字最佳）-> 3.1 Flash -> 2.5 Flash，全部失敗再向 API 查模型清單自動找 image 模型，
+// 避免模型改名/下架就整支壞掉。每個模型的錯誤都保留，不讓最後一個錯誤蓋掉真正原因。
+const errs=[];const tried=new Set();
+const attempt=async(model)=>{
+tried.add(model);
 try{const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),180000);
 const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':db.settings.geminiKey},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data}}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}})});
 clearTimeout(timer);
 const d=await r.json().catch(()=>({}));
-if(!r.ok){lastErr=(d.error&&d.error.message)||('AI 服務回應 '+r.status);continue}
+if(!r.ok){errs.push(model+'：'+((d.error&&d.error.message)||('AI 服務回應 '+r.status)));return null}
 const parts=((d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[]);
 for(const pt of parts){const inl=pt.inlineData||pt.inline_data;if(inl&&inl.data)return Buffer.from(inl.data,'base64')}
-lastErr='AI 沒有回傳圖片，請再試一次'}
-catch(e){lastErr=e.name==='AbortError'?'AI 生成逾時，請再試一次':e.message}}
-throw new Error('AI 整張生成失敗：'+(lastErr||'請再試一次')+'。也可以先按「預覽版面」確認欄位')}
+const block=(d.promptFeedback&&d.promptFeedback.blockReason)||(d.candidates&&d.candidates[0]&&d.candidates[0].finishReason)||'';
+errs.push(model+'：AI 沒有回傳圖片'+(block?'（'+block+'）':''));return null}
+catch(e){errs.push(model+'：'+(e.name==='AbortError'?'AI 生成逾時':e.message));return null}};
+for(const model of ['gemini-3-pro-image-preview','gemini-3.1-flash-image-preview','gemini-2.5-flash-image']){
+const buf=await attempt(model);if(buf)return buf}
+try{const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
+const lr=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',{signal:ctrl.signal,headers:{'x-goog-api-key':db.settings.geminiKey}});
+clearTimeout(timer);
+const ld=await lr.json().catch(()=>({}));
+if(!lr.ok)errs.push('模型清單查詢：'+((ld.error&&ld.error.message)||('AI 服務回應 '+lr.status)));
+const rank=n=>/pro/.test(n)?0:/3\.1/.test(n)?1:/flash/.test(n)?2:3;
+const found=(ld.models||[]).filter(m=>{const methods=m.supportedGenerationMethods||[];return !methods.length||methods.includes('generateContent')}).map(m=>String(m.name||'').replace(/^models\//,'')).filter(n=>/image/.test(n)&&!tried.has(n)).sort((a,b)=>rank(a)-rank(b)).slice(0,3);
+for(const model of found){const buf=await attempt(model);if(buf)return buf}
+if(lr.ok&&!found.length)errs.push('模型清單：查不到其他可用生圖模型')}
+catch(e){errs.push('模型清單查詢：'+(e.name==='AbortError'?'逾時':e.message))}
+throw new Error('AI 整張生成失敗：'+errs.join('；')+'。也可以先按「預覽版面」確認欄位')}
 function dealFitSize(text,maxW,base){const n=Math.max(1,[...String(text||'')].length);return Math.max(24,Math.min(base,Math.floor(maxW/n)))}
 function dealLaurel(cx,cy,flip,scale){let o='';for(let i=0;i<7;i++){const a=(-72+i*24)*Math.PI/180;const x=cx+flip*Math.cos(a)*54*scale,y=cy+Math.sin(a)*60*scale;const rot=flip*(-58+i*24);o+='<path d="M-30 0 Q-6 -15 30 0 Q-6 15 -30 0 Z" fill="url(#goldg)" stroke="#8a5a00" stroke-width="1.5" transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+rot+') scale('+scale+')"/>'}return o}
 function dealSpark(x,y,r){return '<path d="M'+x+' '+(y-r)+' L'+(x+r*.22)+' '+(y-r*.22)+' L'+(x+r)+' '+y+' L'+(x+r*.22)+' '+(y+r*.22)+' L'+x+' '+(y+r)+' L'+(x-r*.22)+' '+(y+r*.22)+' L'+(x-r)+' '+y+' L'+(x-r*.22)+' '+(y-r*.22)+' Z" fill="#ffe9a8" opacity=".95"/>'}
