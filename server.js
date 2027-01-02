@@ -2781,8 +2781,8 @@ if(db.lineContacts.length>800){const _keep=db.lineContacts.filter(c=>['秘書','
 if(p==='/api/setup-status')return send(res,200,{needsSetup:!db.settings.adminPinHash,superAdminSet:!!db.settings.superAdminPinHash});
 if(p==='/api/setup'&&req.method==='POST'){const b=await body(req);
 if(db.settings.adminPinHash)return send(res,400,{error:'已設定過 PIN'});
-if(!b.superPin||!b.adminPin||!b.staffPin)return send(res,400,{error:'請填完整管理員、一般管理員與店內人員 PIN'});
-if(String(b.superPin).length<6||String(b.adminPin).length<6)return send(res,400,{error:'完整管理員與一般管理員 PIN 至少 6 碼'});
+if(!b.superPin||!b.adminPin||!b.staffPin)return send(res,400,{error:'請填完整管理員、管理員與店內人員 PIN'});
+if(String(b.superPin).length<6||String(b.adminPin).length<6)return send(res,400,{error:'完整管理員與管理員 PIN 至少 6 碼'});
 if(b.superPin===b.adminPin||b.superPin===b.staffPin||b.adminPin===b.staffPin)return send(res,400,{error:'三種 PIN 不可相同'});
 db.settings.superAdminPinHash=hash(b.superPin);db.settings.adminPinHash=hash(b.adminPin);db.settings.staffPinHash=hash(b.staffPin);save();return send(res,200,{ok:true});}
 if(p==='/api/login'&&req.method==='POST'){const _ip=clientIp(req);global._loginTry=global._loginTry||{};const _t=global._loginTry[_ip]||{n:0,until:0};if(Date.now()<_t.until)return send(res,429,{error:'登入失敗太多次，請 10 分鐘後再試'});const b=await body(req);
@@ -2790,23 +2790,23 @@ let role=null,name=(b.name||'').trim(),sharedPin=false;
 const user=(db.users||[]).find(u=>u.name===name&&u.pinHash===hash(b.pin||''));
 if(user)role=user.role;
 else if(!name&&db.settings.superAdminPinHash&&hash(b.pin||'')===db.settings.superAdminPinHash){role='superadmin';name='完整管理員'}
-else if(!name&&hash(b.pin||'')===db.settings.adminPinHash){role='admin';name='一般管理員'}
+else if(!name&&hash(b.pin||'')===db.settings.adminPinHash){role='admin';name='管理員'}
 else if(!name&&hash(b.pin||'')===db.settings.staffPinHash){role='staff';name='店內人員';sharedPin=true}
 if(!role){_t.n++;if(_t.n>=5){_t.until=Date.now()+10*60e3;_t.n=0;(db.lineContacts||[]).filter(c=>c.role==='主管').forEach(c=>pushOne('⚠️ 異常登入警告\n有人連續試錯 PIN 5 次，已鎖定 10 分鐘。\nIP：'+_ip,c.id))}global._loginTry[_ip]=_t;return send(res,401,{error:'姓名或 PIN 錯誤'})}delete global._loginTry[_ip];if(role==='staff'&&(db.settings.allowedIps||[]).length&&!(db.settings.allowedIps||[]).includes(clientIp(req)))return send(res,403,{error:'店內人員只能在店內網路登入'});
 const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{role,name,sharedPin,exp:Date.now()+7*86400e3});return send(res,200,{token,role,name,sharedPin,superAdminSet:!!db.settings.superAdminPinHash});}
-if(p==='/api/users'&&req.method==='GET'){if(!requireRole(req,res,['admin']))return;
-return send(res,200,{users:(db.users||[]).map(u=>({name:u.name,role:u.role}))});}
+if(p==='/api/users'&&req.method==='GET'){const _actor=requireRole(req,res,['admin']);if(!_actor)return;
+return send(res,200,{users:(db.users||[]).filter(u=>isSuperSession(_actor)||u.role!=='superadmin').map(u=>({name:u.name,role:u.role}))});}
 if(p==='/api/user-save'&&req.method==='POST'){const _actor=requireRole(req,res,['admin']);if(!_actor)return;const b=await body(req);
 if(!b.name||!b.pin)return send(res,400,{error:'請填姓名與 PIN'});
 db.users=db.users||[];const i=db.users.findIndex(u=>u.name===b.name.trim());
 const _newRole=['superadmin','admin','staff'].includes(b.role)?b.role:'staff';
-if((_newRole==='superadmin'||(i>=0&&db.users[i].role==='superadmin'))&&!isSuperSession(_actor))return send(res,403,{error:'完整管理員帳號只有完整管理員可建立或修改'});
+if((_newRole==='superadmin'||(i>=0&&db.users[i].role==='superadmin'))&&!isSuperSession(_actor))return send(res,403,{error:'權限不足'});
 if(_newRole!=='staff'&&String(b.pin).length<6)return send(res,400,{error:'管理員 PIN 至少 6 碼'});
 const u={name:b.name.trim(),role:_newRole,pinHash:hash(b.pin)};
 if(i>=0)db.users[i]=u;else db.users.push(u);save();return send(res,200,{ok:true});}
 if(p==='/api/user-delete'&&req.method==='POST'){const _actor=requireRole(req,res,['admin']);if(!_actor)return;const b=await body(req);
 const _target=(db.users||[]).find(u=>u.name===b.name);
-if(_target&&_target.role==='superadmin'&&!isSuperSession(_actor))return send(res,403,{error:'完整管理員帳號只有完整管理員可刪除'});
+if(_target&&_target.role==='superadmin'&&!isSuperSession(_actor))return send(res,403,{error:'權限不足'});
 db.users=(db.users||[]).filter(u=>u.name!==b.name);save();return send(res,200,{ok:true});}
 
 // public borrow page data
@@ -2881,7 +2881,7 @@ return send(res,200,r?{name:r.name,store:r.store}:{});}
 if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const _storeSite=u.query.store||'';const props=db.properties.filter(prop=>(!_storeSite||propStore(prop)===_storeSite)&&(isAdminSession(auth(req))||!['已成交','委託結束','屋主不賣'].includes(prop.status))).map(prop=>({...prop,store:propStore(prop),type:propType(prop),url:urlOf(prop),taipeiSpecial:isTaipeiSpecial(prop),presaleMaster:isPresaleMaster(prop),ownerName:isAdminSession(auth(req))?(prop.ownerName||''):'' ,ownerPhone:isAdminSession(auth(req))?(prop.ownerPhone||''):'' ,commissionStart:isAdminSession(auth(req))?(prop.commissionStart||''):'' ,commissionEnd:isAdminSession(auth(req))?(prop.commissionEnd||''):'' ,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,weekCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
 const _auth=auth(req);return send(res,200,{auth:{role:_auth.role,name:_auth.name||'',superAdminSet:!!db.settings.superAdminPinHash,sharedPin:_auth.sharedPin!==undefined?_auth.sharedPin===true:(_auth.role==='staff'&&_auth.name==='店內人員')},properties:props,records:[...db.records].reverse(),
-settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,openaiSet:isSuperSession(_auth)?!!db.settings.openaiKey:false,geminiSet:isSuperSession(_auth)?!!db.settings.geminiKey:false,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||'',morningDutyPush:db.settings.morningDutyPush!==false,intakeMorningPush:db.settings.intakeMorningPush!==false,birthdayPush:db.settings.birthdayPush!==false},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,guestChats:(db.guestChats||[]).slice(0,100),birthdays:(isAdminSession(auth(req))?(db.birthdays||{}):{}),birthdayPeople:(isAdminSession(auth(req))?birthdayPeopleList():[]),dutySwaps:dutySwapsFor(dutySwapScope(req)),audit:(isAdminSession(auth(req))?(db.audit||[]).filter(x=>isSuperSession(auth(req))||x.action!=='生成賀成交圖').slice(0,100):[]),trash:(isAdminSession(auth(req))?(db.trash||[]).map(t=>({code:t.prop.code,address:t.prop.address,deletedAt:t.deletedAt})):[]),orphanKeys:(isAdminSession(auth(req))?(db.orphanKeys||[]):[]),duplicates:(isAdminSession(auth(req))?(()=>{const m={};db.properties.forEach(x=>{const k=(x.address||'').replace(/\s/g,'').replace(/台/g,'臺');if(k)(m[k]=m[k]||[]).push(x.code)});return Object.entries(m).filter(([k,v])=>v.length>1).map(([address,codes])=>({address,codes}))})():[])});}
+settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,openaiSet:isSuperSession(_auth)?!!db.settings.openaiKey:false,geminiSet:isSuperSession(_auth)?!!db.settings.geminiKey:false,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||'',morningDutyPush:db.settings.morningDutyPush!==false,intakeMorningPush:db.settings.intakeMorningPush!==false,birthdayPush:db.settings.birthdayPush!==false},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,guestChats:(db.guestChats||[]).slice(0,100),birthdays:(isAdminSession(auth(req))?(db.birthdays||{}):{}),birthdayPeople:(isAdminSession(auth(req))?birthdayPeopleList():[]),dutySwaps:dutySwapsFor(dutySwapScope(req)),audit:(isAdminSession(auth(req))?(db.audit||[]).filter(x=>isSuperSession(auth(req))||(x.action!=='生成賀成交圖'&&!String(x.action||'').includes('完整管理員'))).map(x=>isSuperSession(auth(req))?x:{...x,by:x.by==='完整管理員'?'管理員':x.by}).slice(0,100):[]),trash:(isAdminSession(auth(req))?(db.trash||[]).map(t=>({code:t.prop.code,address:t.prop.address,deletedAt:t.deletedAt})):[]),orphanKeys:(isAdminSession(auth(req))?(db.orphanKeys||[]):[]),duplicates:(isAdminSession(auth(req))?(()=>{const m={};db.properties.forEach(x=>{const k=(x.address||'').replace(/\s/g,'').replace(/台/g,'臺');if(k)(m[k]=m[k]||[]).push(x.code)});return Object.entries(m).filter(([k,v])=>v.length>1).map(([address,codes])=>({address,codes}))})():[])});}
 if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
 r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=(auth(req)||{}).name||b.confirmedBy||'';audit(req,'確認歸還',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙'));save();
@@ -3043,13 +3043,13 @@ save();for(const _pr of db.properties)if(_pr.status==='已成交'&&_existedBefor
 if(p==='/api/super-pin'&&req.method==='POST'){const _actor=requireRole(req,res,['admin']);if(!_actor)return;const b=await body(req);
 if(db.settings.superAdminPinHash)return send(res,403,{error:'完整管理員 PIN 已建立，只有完整管理員可修改'});
 if(!b.pin||String(b.pin).length<6)return send(res,400,{error:'完整管理員 PIN 至少 6 碼'});
-if(hash(b.pin)===db.settings.adminPinHash||hash(b.pin)===db.settings.staffPinHash)return send(res,400,{error:'完整管理員 PIN 不可與一般管理員或店內人員 PIN 相同'});
+if(hash(b.pin)===db.settings.adminPinHash||hash(b.pin)===db.settings.staffPinHash)return send(res,400,{error:'完整管理員 PIN 不可與管理員或店內人員 PIN 相同'});
 db.settings.superAdminPinHash=hash(b.pin);audit(req,'建立完整管理員 PIN','');save();return send(res,200,{ok:true,superAdminSet:true});}
 if(p==='/api/change-pin'&&req.method==='POST'){const _actor=requireRole(req,res,['admin']);if(!_actor)return;const b=await body(req);
 const _curHash=isSuperSession(_actor)?db.settings.superAdminPinHash:db.settings.adminPinHash;
 if(!_curHash||hash(b.currentPin||'')!==_curHash)return send(res,401,{error:'目前 PIN 不正確'});
-if(b.newSuperPin&&!isSuperSession(_actor))return send(res,403,{error:'完整管理員 PIN 只有完整管理員可修改'});
-const _news=[['newSuperPin','完整管理員'],['newAdminPin','一般管理員'],['newStaffPin','店內人員']].filter(([k])=>b[k]);
+if(b.newSuperPin&&!isSuperSession(_actor))return send(res,403,{error:'權限不足'});
+const _news=[['newSuperPin','完整管理員'],['newAdminPin','管理員'],['newStaffPin','店內人員']].filter(([k])=>b[k]);
 for(const [k,label] of _news)if(String(b[k]).length<6)return send(res,400,{error:label+' PIN 至少 6 碼'});
 const _final={super:b.newSuperPin?hash(b.newSuperPin):db.settings.superAdminPinHash,admin:b.newAdminPin?hash(b.newAdminPin):db.settings.adminPinHash,staff:b.newStaffPin?hash(b.newStaffPin):db.settings.staffPinHash};
 const _vals=Object.values(_final).filter(Boolean);if(new Set(_vals).size!==_vals.length)return send(res,400,{error:'三種 PIN 不可相同'});
@@ -3059,7 +3059,7 @@ if(b.newStaffPin)db.settings.staffPinHash=_final.staff;
 audit(req,'重設 PIN',_news.map(([,l])=>l).join('、'));db.sessions={};save();return send(res,200,{ok:true});}
 if(p==='/api/allow-ip'&&req.method==='POST'){if(!requireRole(req,res,['admin']))return;const ip=clientIp(req);db.settings.allowedIps=db.settings.allowedIps||[];if(!db.settings.allowedIps.includes(ip))db.settings.allowedIps.push(ip);save();return send(res,200,{ok:true,ip,allowedIps:db.settings.allowedIps});}
 if(p==='/api/settings'&&req.method==='POST'){const _actor=requireRole(req,res,['admin']);if(!_actor)return;const b=await body(req);
-if(!isSuperSession(_actor)&&['lineToken','lineSecret','geminiKey','openaiKey'].some(k=>b[k]!==undefined&&b[k]!==''))return send(res,403,{error:'LINE 與 AI 金鑰只有完整管理員可修改'});
+if(!isSuperSession(_actor)&&['lineToken','lineSecret','geminiKey','openaiKey'].some(k=>b[k]!==undefined&&b[k]!==''))return send(res,403,{error:'權限不足'});
 if(b.lineToken!==undefined&&b.lineToken!=='')db.settings.lineToken=b.lineToken;
 if(b.lineSecret!==undefined&&b.lineSecret!=='')db.settings.lineSecret=b.lineSecret;
 if(b.secretaryId!==undefined)db.settings.secretaryId=b.secretaryId;
@@ -3149,7 +3149,7 @@ const csv='﻿'+[['成交日期','店別','開發業務','行銷業務','產品'
 res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="sales-'+(month||'all')+'.csv"','Cache-Control':'no-store'});return res.end(csv)}
 
 // ===== 賀成交圖一鍵生成 API =====
-if(p==='/api/deal-image/generate'&&req.method==='POST'){const _s=auth(req);if(!_s)return send(res,401,{error:'權限不足，請先登入'});if(!isSuperSession(_s))return send(res,403,{error:'賀成交圖只有完整管理員可使用'});const b=await body(req);
+if(p==='/api/deal-image/generate'&&req.method==='POST'){const _s=auth(req);if(!_s)return send(res,401,{error:'權限不足，請先登入'});if(!isSuperSession(_s))return send(res,403,{error:'權限不足'});const b=await body(req);
 const m=String(b.image||'').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
 if(!m)return send(res,400,{error:'請先上傳成交照片（JPG／PNG）'});
 if(m[2].length>9000000)return send(res,400,{error:'照片太大，請換一張或截圖後再傳'});
