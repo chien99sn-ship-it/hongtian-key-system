@@ -22,6 +22,7 @@ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
 
 // ---------- borrow page /borrow/:code ----------
 async function borrowPage(code){
+  document.body.classList.add('sub-view','borrow-view');
   let p;try{p=await api('/api/property/'+encodeURIComponent(code))}catch(e){app.innerHTML=`<div class="card">${esc(e.message)}</div>`;return}
   const down=['屋主不賣','已成交','委託結束'].includes(p.status),expired=!!p.expired;
   app.innerHTML=`<div class="card"><h2>${esc(p.code)}</h2>
@@ -66,13 +67,13 @@ async function borrowPage(code){
     if(digits.length<9||digits.length>10){alert('電話號碼好像少一位，請檢查再借出');return}
     try{await post('/api/borrow',{code,name:nameEl(),phone:phone.value,store:document.getElementById('store').value,
     borrowKey:pick.key,borrowDoc:pick.doc});
-    app.innerHTML='<div class="card" style="text-align:center"><img src="/cheer.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#e65100;margin:12px 0 4px">🎉 祝你成交</p><p style="font-size:32px;font-weight:900;color:#e65100;margin:0 0 8px">冒泡連連！</p><p style="font-size:20px;font-weight:800">借出完成，逾時 10 小時將提醒歸還。</p><button onclick="location.href=&quot;/counter&quot;">完成</button></div>';window.scrollTo(0,0)}
+    app.innerHTML='<div class="card result-card result-borrow"><img src="/cheer.gif" alt="祝你成交，冒泡連連"><p class="result-status">借出完成，逾時 10 小時將提醒歸還。</p><button class="result-done" onclick="location.href=&quot;/counter&quot;">完成</button></div>';window.scrollTo(0,0)}
     catch(e){document.getElementById('msg').textContent=e.message}};
   function nameEl(){return document.getElementById('name').value}
   window._checkDiff=async()=>true;
   const rb=document.getElementById('returnBtn');
   if(rb)rb.onclick=async()=>{if(!(await window._checkDiff()))return;try{await post('/api/return-request',{code,feedback:(document.getElementById('feedback')||{}).value||''});
-    app.innerHTML='<div class="card" style="text-align:center;background:linear-gradient(160deg,#e0f7fa,#b2ebf2 55%,#80deea);border:3px solid #00838f"><img src="/thanks.gif" style="width:300px;max-width:92%;border-radius:20px;display:block;margin:0 auto"><p style="font-size:32px;font-weight:900;color:#006064;margin:12px 0 4px">🙏 謝謝帶看</p><p style="font-size:32px;font-weight:900;color:#00838f;margin:0 0 8px">收斡不斷！</p><p style="font-size:20px;font-weight:800;color:#004d40">↩️ 已申請歸還，請交給店內人員確認。</p><button style="background:linear-gradient(180deg,#00acc1,#006064)" onclick="location.href=&quot;/counter&quot;">完成</button></div>';window.scrollTo(0,0)}
+    app.innerHTML='<div class="card result-card result-return"><img src="/thanks.gif" alt="謝謝帶看，收斡不斷"><p class="result-status">↩️ 已申請歸還，請交給店內人員確認。</p><button class="result-done" onclick="location.href=&quot;/counter&quot;">完成</button></div>';window.scrollTo(0,0)}
     catch(e){alert(e.message)}};
 }
 
@@ -828,8 +829,9 @@ else if(path==='/labels')labelsPage();
 else if(path==='/counter')counterPage();
 else home();
 async function counterPage(){
-const _cs=new URLSearchParams(location.search).get('store')||localStorage.getItem('counterStore')||'';if(_cs)localStorage.setItem('counterStore',_cs);const d=await api('/api/public-list'+(_cs?'?store='+encodeURIComponent(_cs):''));const props=d.properties;
-app.innerHTML=`<div class="card"><h1 style="text-align:center;font-size:30px;white-space:nowrap">🔑 弘天鑰匙櫃檯</h1>${_cs?'<p style="text-align:center;font-size:22px;font-weight:900;margin:4px 0">'+esc(_cs)+'店</p>':''}<div style="display:flex;gap:6px;overflow:hidden"><button class="${!_cs?'':'ghost'}" style="flex:1 1 0;min-width:0;font-size:17px;padding:12px 4px;white-space:nowrap" onclick="localStorage.removeItem('counterStore');location.href='/counter'">兩店全部</button><button class="${_cs==='吉安和平'?'':'ghost'}" style="flex:1 1 0;min-width:0;font-size:17px;padding:12px 4px;white-space:nowrap" onclick="location.href='/counter?store='+encodeURIComponent('吉安和平')">吉安和平</button><button class="${_cs==='重劃和平'?'':'ghost'}" style="flex:1 1 0;min-width:0;font-size:17px;padding:12px 4px;white-space:nowrap" onclick="location.href='/counter?store='+encodeURIComponent('重劃和平')">重劃和平</button></div>
+document.body.classList.add('sub-view','borrow-view','counter-view');
+localStorage.removeItem('counterStore');const d=await api('/api/public-list');const props=d.properties;
+app.innerHTML=`<div class="card"><h1 style="text-align:center;font-size:30px;white-space:nowrap">🔑 弘天鑰匙櫃檯</h1><p style="text-align:center;font-size:20px;font-weight:900;margin:4px 0 12px">吉安和平・重劃和平 兩店全部物件</p>
 <button id="voiceBtn" style="width:100%;padding:26px;font-size:26px;font-weight:900;border-radius:18px;background:#f97316;color:#fff;border:none">🎤 點一下說地址</button>
 <p style="text-align:center">說出地址自動搜尋，或打字：</p>
 <input id="cq" placeholder="🔍 搜尋地址或編號" style="font-size:20px;padding:16px">
