@@ -168,7 +168,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
 <button class="ghost" onclick="missCat('chong')">重劃和平未比對 ${s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&!p.url&&p.store==='重劃和平').length}</button>
 <button class="ghost" onclick="missList('doc')">📄 缺謄本 ${s.properties.filter(p=>['委託中','已延期'].includes(p.status)&&!(p.docs&&p.docs['謄本'])).length}</button></div><div id="missBox"></div></div>
 </div>
-  <div class="page" data-page="outlist" style="display:none"><h2 style="margin:16px 4px 8px">🔑 鑰匙在誰身上</h2><div id="tab-outlist"></div></div>
+  <div class="page" data-page="outlist" style="display:none"><div id="tab-outlist"></div></div>
   <div class="page" data-page="pending" style="display:none"><h2 style="margin:16px 4px 8px">待確認歸還</h2><div id="tab-pending"></div></div>
   <div class="page" data-page="ranking" style="display:none"><div id="tab-ranking"></div></div>
   <div class="page" data-page="intake" style="display:none"><div id="tab-intake"><div class="card"><p>載入進案統計中…</p></div></div></div>
@@ -233,13 +233,13 @@ function showTab(t,elOverride){
     const codes=new Set(s.properties.map(p=>p.code));
     const list=s.records.filter(r=>codes.has(r.code)&&(r.status==='借出中'||r.status==='待確認歸還'))
       .sort((x,y)=>new Date(x.borrowedAt)-new Date(y.borrowedAt));
-    el.innerHTML='<div class="card"><h3>🔑 鑰匙／產調在誰身上（'+list.length+' 件）</h3></div>'+
+    el.innerHTML='<div class="card summary-card"><h3>🔑 鑰匙／產調在誰身上（'+list.length+' 件）</h3></div>'+
     (list.length?list.map(r=>{const p=s.properties.find(x=>x.code===r.code)||{};
       const hrs=(Date.now()-new Date(r.borrowedAt))/3600e3,over=r.status==='借出中'&&hrs>10;
       const dur=hrs<1?Math.max(1,Math.round(hrs*60))+' 分鐘':hrs.toFixed(1).replace(/\.0$/,'')+' 小時';
       const map='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.address||'');
-      return `<div class="card" style="${over?'border:3px solid #e03131':''}"><h3>${esc(r.code)} ${r.itemType==='doc'?'產調':'鑰匙'} <span class="badge ${over?'over':'out'}">${r.status}${over?'・逾時':''}</span></h3>
-      <p>${esc(p.address||'')}<br>承辦人：${esc(p.agent||'')}<br><b style="font-size:20px">在 ${esc(r.name)}（${esc(r.store)}）身上</b><br>電話：${esc(r.phone)}<br>借出：${new Date(r.borrowedAt).toLocaleString('zh-TW')}（已 ${dur}）</p>
+      return `<div class="card out-card" style="${over?'border:3px solid #e03131':''}"><h3>${esc(r.code)} ${r.itemType==='doc'?'產調':'鑰匙'} <span class="badge ${over?'over':'out'}">${r.status}${over?'・逾時':''}</span></h3>
+      <p>${esc(p.address||'')}<br>承辦人：${esc(p.agent||'')}<br><b class="out-holder">在 ${esc(r.name)}（${esc(r.store)}）身上</b><br>電話：${esc(r.phone)}<br>借出：${new Date(r.borrowedAt).toLocaleString('zh-TW')}（已 ${dur}）</p>
       <button class="ghost" onclick="location.href='tel:${esc(r.phone)}'">📞 打給借用人</button>
       <button class="ghost" onclick="window.open('${map}','_blank')">🗺️ 物件地圖</button></div>`}).join('')
       :'<div class="card">目前沒有借出中的鑰匙或產調，全部在店內。</div>');
@@ -503,8 +503,8 @@ function setFilter(f){_filter=f;filterCabinet()}
 function goSub(sub,keep){window._sub=sub;document.querySelectorAll('.subpage').forEach(el=>el.style.display=(el.dataset.sub===sub||(sub==='push'&&el.dataset.sub==='push2'))?'block':'none');
 document.querySelectorAll('button[data-sub]').forEach(b=>{b.style.background=b.dataset.sub===sub?'linear-gradient(135deg,#ff7a45,#e64a19)':'';b.style.color=b.dataset.sub===sub?'#fff':''});
 if(!keep)window.scrollTo(0,0)}
-function ensurePageBackButtons(){document.querySelectorAll('.page[data-page]').forEach(el=>{if(el.dataset.page==='home'||el.querySelector(':scope > .page-back'))return;const btn=document.createElement('button');btn.type='button';btn.className='ghost page-back no-print';btn.textContent='🏠 返回首頁';btn.onclick=()=>goPage('home');el.prepend(btn)})}
-function goPage(pg,keep){if(pg==='deal'&&!isSuper())pg='home';if((pg==='nego'||pg==='peer')&&!sharedPin)pg='home';if((pg==='manage'||pg==='settings')&&!isAdmin())pg='home';window._page=pg;ensurePageBackButtons();document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
+function ensurePageBackButtons(){document.querySelectorAll('.page[data-page]').forEach(el=>{if(el.dataset.page==='home'||el.querySelector(':scope > .page-back'))return;const btn=document.createElement('button');btn.type='button';btn.className='ghost page-back no-print';btn.textContent='‹ 返回首頁';btn.onclick=()=>goPage('home');el.prepend(btn)})}
+function goPage(pg,keep){if(pg==='deal'&&!isSuper())pg='home';if((pg==='nego'||pg==='peer')&&!sharedPin)pg='home';if((pg==='manage'||pg==='settings')&&!isAdmin())pg='home';window._page=pg;document.body.classList.toggle('sub-view',pg!=='home');ensurePageBackButtons();document.querySelectorAll('.page').forEach(el=>el.style.display=el.dataset.page===pg?'block':'none');
 if(!keep)window.scrollTo(0,0);const _cs=document.getElementById('cabinetSearch');if(_cs)_cs.style.top='8px'}
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
 function filterCabinet(){const qEl=document.getElementById('q');if(!qEl||!window._state)return;const q=qEl.value;
