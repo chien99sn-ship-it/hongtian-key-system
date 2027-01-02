@@ -1062,4 +1062,3 @@ btn.disabled=false;btn.textContent='🎉 一鍵生成成交圖'}
 function downloadDeal(){if(!window._dealImage)return;
 const a=document.createElement('a');a.href=window._dealImage;
 a.download='賀成交_'+(window._dealTarget||'成交圖')+'.png';a.click()}
-
