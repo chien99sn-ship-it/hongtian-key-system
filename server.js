@@ -1650,6 +1650,27 @@ devAgent:String(b.devAgent||b.agent||'').trim().slice(0,30),saleAgent:String(b.s
 product,region:salesNormRegion(b.region,target),target,code:String(b.code||'').trim().slice(0,20),
 amountWan:Math.round(amountWan*100)/100,note:String(b.note||'').trim().slice(0,100),
 createdAt:(old&&old.createdAt)||new Date().toISOString(),updatedAt:new Date().toISOString(),by:String(b.by||(old&&old.by)||'').slice(0,30)}}
+// 成交產品自動匹配下架（Chen 2027-01-02）：編號精確優先，其次完整地址精確；多筆同地址不猜、回報待確認
+function salesMatchDelist(rec){
+  const codeM=(String(rec.code||'')+' '+String(rec.target||'')).toUpperCase().match(/\b[A-Z]{2}\d{6,}\b/);
+  let prop=null,via='';
+  if(codeM){prop=db.properties.find(x=>String(x.code||'').trim().toUpperCase()===codeM[0]);via='編號';
+    if(!prop)return{status:'notfound',code:codeM[0],message:'編號 '+codeM[0]+' 找不到物件，未自動下架'}}
+  else{
+    const t=normKeyAddr(revNormAddr(rec.target||''));
+    if(t.length>=8&&t.includes('號')){
+      const cands=db.properties.filter(x=>['委託中','已延期'].includes(x.status)&&x.address&&normKeyAddr(revNormAddr(x.address))===t);
+      if(cands.length>1)return{status:'ambiguous',codes:cands.map(x=>x.code),message:'同地址有 '+cands.length+' 筆（'+cands.map(x=>x.code).join('、')+'），未自動下架，請補物件編號'};
+      if(cands.length===1){prop=cands[0];via='地址'}
+    }
+    if(!prop)return{status:'unmatched',message:'未配到物件（填物件編號或完整地址可自動下架）'}
+  }
+  rec.matchedCode=prop.code;
+  if(prop.status==='已成交')return{status:'already',code:prop.code,via,message:prop.code+' 已是已成交，不用再下架'};
+  if(!['委託中','已延期'].includes(prop.status))return{status:'inactive',code:prop.code,via,message:prop.code+' 目前是「'+prop.status+'」，未自動改狀態'};
+  prop.status='已成交';markSold(prop);_urlCache.clear();
+  return{status:'delisted',code:prop.code,via,message:'已自動下架 '+prop.code+'（'+via+'配對）'}
+}
 function salesPrevMonth(ym){const p=ym.split('-').map(Number);const d=new Date(Date.UTC(p[0],p[1]-2,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')}
 function salesFmtWan(n){return Math.round(n).toLocaleString('en-US')+'萬'}
 function salesFmtTotal(n){return n>=10000?(Math.round(n/100)/100).toLocaleString('en-US')+' 億':salesFmtWan(n)}
@@ -1750,7 +1771,7 @@ if(!sender||!['秘書','主管','業務'].includes(sender.role)){await lineReply
 const ym=taipeiTodayKey().slice(0,7);const st=salesStats(ym);
 await lineReplyImage(replyToken,intakeImgUrl('sales:'+ym),'📊 '+ym.replace('-','年')+'月銷售產品分析\n成交 '+st.count+' 件，總額 '+salesFmtTotal(st.totalWan)+'。');return true}
 function salesImportText(text,by){const lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-let added=0,skipped=0;const errors=[];let header=null;
+let added=0,skipped=0,delisted=0;const errors=[],matches=[];let header=null;
 const keyOf=r=>[r.date,r.store,r.devAgent,r.saleAgent,r.product,r.amountWan,r.target].join('|');
 const seen=new Set(salesRecords().map(keyOf));
 for(let i=0;i<lines.length;i++){let parts=lines[i].split(/\t|,/).map(x=>x.trim());
@@ -1769,9 +1790,9 @@ else if(parts.length===6){b={by,date:parts[0],store:parts[1],devAgent:parts[2],p
 else if(parts.length===5){b={by,date:parts[0],store:parts[1],devAgent:parts[2],product:parts[3],amountWan:parts[4]}}
 else throw new Error('欄位太少，至少要：日期 店別 業務 產品 金額');
 const rec=salesCleanRecord(b);const k=keyOf(rec);
-if(seen.has(k)){skipped++;continue}seen.add(k);salesRecords().push(rec);added++}
+if(seen.has(k)){skipped++;continue}seen.add(k);const _m=salesMatchDelist(rec);if(_m.status==='delisted')delisted++;matches.push(_m.message);salesRecords().push(rec);added++}
 catch(e){errors.push('第'+(i+1)+'行：'+e.message)}}
-return{added,skipped,errors}}
+return{added,skipped,delisted,matches,errors}}
 // ===== 群組有人加入自動歡迎圖（memberJoined：查顯示名稱，綁定店別優先，未知用通用版）=====
 async function lineMemberName(groupId,type,userId){const token=(db.settings&&db.settings.lineToken)||process.env.LINE_TOKEN;if(!token||!userId)return '';const base=process.env.LINE_API_BASE||'https://api.line.me';const urls=[base+'/v2/bot/'+(type==='room'?'room':'group')+'/'+encodeURIComponent(groupId)+'/member/'+encodeURIComponent(userId),base+'/v2/bot/profile/'+encodeURIComponent(userId)];for(const u of urls){try{const r=await fetch(u,{headers:{Authorization:'Bearer '+token}});if(r.ok){const d=await r.json().catch(()=>({}));if(d.displayName)return String(d.displayName).trim()}}catch(e){}}return ''}
 async function handleMemberJoined(ev,src,id,type){const members=((ev.joined&&ev.joined.members)||[]).filter(m=>m&&m.userId);if(!members.length)return;if(!(await isAutoPushGroup(id,type)))return; // 自動歡迎只發指定群組，其他群組不自動發
@@ -3129,9 +3150,10 @@ return send(res,200,{ok:true,month,records:rows,stats:salesStats(month),months,i
 if(p==='/api/sales-records/save'&&req.method==='POST'){const _s=requireRole(req,res,['admin','staff']);if(!_s)return;const b=await body(req);
 try{const old=b.id?salesRecords().find(r=>r.id===b.id):null;if(b.id&&!old)return send(res,404,{error:'找不到這筆成交明細'});
 const rec=salesCleanRecord({...b,by:_s.name||''},old);
+const match=salesMatchDelist(rec);
 if(old)Object.assign(old,rec);else salesRecords().push(rec);
 audit(req,old?'修改成交明細':'新增成交明細',rec.date+' '+rec.store+' '+(rec.devAgent||'')+(rec.saleAgent?'/'+rec.saleAgent:'')+' '+rec.product+' '+rec.amountWan+'萬 '+(rec.target||''));save();
-return send(res,200,{ok:true,record:rec,stats:salesStats(rec.date.slice(0,7))})}catch(e){return send(res,400,{error:e.message})}}
+return send(res,200,{ok:true,record:rec,match,stats:salesStats(rec.date.slice(0,7))})}catch(e){return send(res,400,{error:e.message})}}
 if(p==='/api/sales-records/delete'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
 const i=salesRecords().findIndex(r=>r.id===b.id);if(i<0)return send(res,404,{error:'找不到這筆成交明細'});
 const rec=salesRecords()[i];salesRecords().splice(i,1);
