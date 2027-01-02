@@ -132,6 +132,7 @@ async function homeInner(keep){const _keepY=keep?window.scrollY:0;const _keepQ=k
 <div class="page" data-page="needs" style="display:none"><div class="card"><h3>🆕 客人需求（訂閱新物件：${s.subscribers||0} 人）</h3><p style="font-size:20px;font-weight:900;background:#fff3e0;border-radius:12px;padding:10px">🗓️ ${esc(todayDutyText())}</p><h4>🔴 未處理</h4>${(s.guestNeeds||[]).filter(n=>!n.done).map(needCard).join('')||'<p>尚無未處理需求。</p>'}<h4>🟢 已處理</h4>${(s.guestNeeds||[]).filter(n=>n.done).map(needCard).join('')||'<p>尚無已處理。</p>'}</div></div>
   <div class="page" data-page="more" style="display:none"><h2 class="page-title">更多</h2>
   <div class="card more-card">
+    ${isStandaloneApp()?'':'<button class="more-row" onclick="installApp()"><span class="ai ai-red">📱</span><span class="more-label">加入主畫面（像 App 開啟）</span><span class="more-chev">›</span></button>'}
     <button class="more-row" onclick="goPage('cabinet')"><span class="ai ai-blue">🔑</span><span class="more-label">鑰匙櫃</span><span class="more-chev">›</span></button>
     <button class="more-row" onclick="goPage('org')"><span class="ai ai-teal">🗂️</span><span class="more-label">物件清單</span><span class="more-chev">›</span></button>
     <button class="more-row" onclick="goPage('outlist')"><span class="ai ai-orange">👤</span><span class="more-label">鑰匙在誰身上</span><span class="more-chev">›</span></button>
@@ -219,18 +220,18 @@ function showTab(t,elOverride){
     const st=(od(p.keyRecord)||od(p.docRecord))?'overdue':(p.keyRecord&&p.keyRecord.status==='待確認歸還')||(p.docRecord&&p.docRecord.status==='待確認歸還')?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     return f==='all'||(f==='expiring'?exp:f==='out'?(st==='out'||st==='overdue'):st===f)}).length;
-    el.innerHTML=`<div id="cabinetSearch" style="position:sticky;top:8px;z-index:5;padding:8px 0;background:rgba(240,248,255,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:0 0 18px 18px"><input id="q" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
-    <div class="tabs">
-    <select id="agentFilter" onchange="filterCabinet()" style="width:auto;padding:12px 16px;font-size:18px;font-weight:800;border-radius:999px">
+    el.innerHTML=`<div id="cabinetSearch"><input id="q" type="search" inputmode="search" autocomplete="off" placeholder="搜尋編號 / 地址 / 承辦人" oninput="filterCabinet()" style="margin:0"></div>
+    <div class="cabinet-tools" aria-label="鑰匙篩選">
+    <select id="agentFilter" aria-label="選擇承辦人" onchange="filterCabinet()">
     <option value="">全部承辦人</option>
     ${[...new Set(s.properties.map(p=>p.agent).filter(n=>n&&!/^\d{4}[\/\-]\d{1,2}/.test(n)&&!/^\d+$/.test(n)))].map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
     </select>
-    <button class="ghost" onclick="setFilter('all')">全部 ${_cnt('all')}</button>
-    <button class="ghost" onclick="setFilter('in')">在店內 ${_cnt('in')}</button>
-    <button class="ghost" onclick="setFilter('out')">借出中 ${_cnt('out')}</button>
-    <button class="ghost" onclick="setFilter('pending')">待確認 ${_cnt('pending')}</button>
-    <button class="ghost" onclick="setFilter('expiring')">委託將到期 ${_cnt('expiring')}</button>
-    ${isAdmin()?'<button onclick="toggleAdd()">＋ 新增物件</button>':''}
+    <button type="button" class="cabinet-filter${_filter==='all'?' active':''}" data-filter="all" onclick="setFilter('all')">全部 ${_cnt('all')}</button>
+    <button type="button" class="cabinet-filter${_filter==='in'?' active':''}" data-filter="in" onclick="setFilter('in')">在店內 ${_cnt('in')}</button>
+    <button type="button" class="cabinet-filter${_filter==='out'?' active':''}" data-filter="out" onclick="setFilter('out')">借出中 ${_cnt('out')}</button>
+    <button type="button" class="cabinet-filter${_filter==='pending'?' active':''}" data-filter="pending" onclick="setFilter('pending')">待確認 ${_cnt('pending')}</button>
+    <button type="button" class="cabinet-filter${_filter==='expiring'?' active':''}" data-filter="expiring" onclick="setFilter('expiring')">委託將到期 ${_cnt('expiring')}</button>
+    ${isAdmin()?'<button type="button" class="cabinet-add" onclick="toggleAdd()">＋ 新增物件</button>':''}
     </div>
     <div id="addBox"></div>
     <div class="grid" id="cabinetGrid">${_valid.slice(0,60).map(p=>cabinetCard(p)).join('')}</div><p style="text-align:center;font-weight:800">共 ${_valid.length} 件，先顯示 60 件，搜尋地址／編號／承辦人找物件</p>`;
@@ -523,15 +524,15 @@ function goPage(pg,keep){if(pg==='deal'&&!isSuper())pg='home';if((pg==='nego'||p
 const _main=['home','cabinet','org','intake','more'].includes(pg)?pg:'more';document.querySelectorAll('.tabbar button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===_main));
 if(!keep){setTabbarHidden(false);_tabbarLastY=0;window.scrollTo(0,0)}else setTabbarHidden(!!window._tabbarHidden);const _cs=document.getElementById('cabinetSearch');if(_cs)_cs.style.top='8px'}
 function statGo(f){goPage('cabinet');setTimeout(()=>{setFilter(f);const q=document.getElementById('q');if(q)q.scrollIntoView({behavior:'smooth'})},50)}
-function filterCabinet(){const q=document.getElementById('q').value;
+function filterCabinet(){const qEl=document.getElementById('q');if(!qEl||!window._state)return;const q=qEl.value;
   const af=document.getElementById('agentFilter');const agent=af?af.value:'';const sf=document.getElementById('storeFilter');const store=sf?sf.value:'';
   const list=window._state.properties.filter(p=>['委託中','已延期'].includes(p.status)).filter(p=>{const _od=r=>r&&r.status==='借出中'&&Date.now()-new Date(r.borrowedAt)>10*3600e3;const st=(_od(p.keyRecord)||_od(p.docRecord))?'overdue':p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
     const exp=p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
     const _expd=p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now();const okF=_filter==='all'||(_filter==='valid'?(['委託中','已延期'].includes(p.status)&&!_expd):_filter==='expired'?(['委託中','已延期'].includes(p.status)&&_expd):_filter==='closed'?['委託結束','屋主不賣'].includes(p.status):_filter==='sold'?p.status==='已成交':_filter==='expiring'?exp:_filter==='out'?(st==='out'||st==='overdue'):st===_filter);
     return okF&&(!q||(p.code+p.address+p.agent).includes(q))&&(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store)});
-  document.getElementById('cabinetGrid').innerHTML=(agent?'<div class="card"><h3>👤 '+esc(agent)+' 的物件清單：'+list.length+' 件</h3></div>':'')+list.slice(0,60).map(p=>cabinetCard(p)).join('')||'<div class="card">查不到符合的物件</div>';
+  const grid=document.getElementById('cabinetGrid');if(!grid)return;grid.innerHTML=(agent?'<div class="card"><h3>👤 '+esc(agent)+' 的物件清單：'+list.length+' 件</h3></div>':'')+list.slice(0,60).map(p=>cabinetCard(p)).join('')||'<div class="card">查不到符合的物件</div>';
   const base=window._state.properties.filter(p=>['委託中','已延期'].includes(p.status)).filter(p=>(!agent||p.agent===agent)&&(!store||(p.store||'吉安和平')===store));
-  const btns=document.querySelectorAll('.tabs .ghost');const stOf=p=>p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
+  document.querySelectorAll('.cabinet-filter[data-filter]').forEach(b=>{const on=b.dataset.filter===_filter;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on?'true':'false')});const btns=document.querySelectorAll('.cabinet-filter[data-filter]');const stOf=p=>p.keyRecord&&p.keyRecord.status==='待確認歸還'||p.docRecord&&p.docRecord.status==='待確認歸還'?'pending':(p.keyRecord||p.docRecord)?'out':'in';
   const expOf=p=>p.commissionEnd&&['委託中','已延期'].includes(p.status)&&new Date(p.commissionEnd+'T23:59:59+08:00')-Date.now()<14*86400e3&&new Date(p.commissionEnd+'T23:59:59+08:00')>Date.now();
   btns.forEach(b=>{const t=b.textContent;if(t.startsWith('全部'))b.textContent='全部 '+base.length;else if(t.startsWith('在店內'))b.textContent='在店內 '+base.filter(p=>stOf(p)==='in').length;else if(t.startsWith('借出中'))b.textContent='借出中 '+base.filter(p=>stOf(p)==='out').length;else if(t.startsWith('待確認'))b.textContent='待確認 '+base.filter(p=>stOf(p)==='pending').length;else if(t.startsWith('委託將到期'))b.textContent='委託將到期 '+base.filter(expOf).length;else if(t.includes('有效'))b.textContent='✅ 有效 '+base.filter(p=>['委託中','已延期'].includes(p.status)&&!(p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now())).length;else if(t.includes('過期'))b.textContent='⏰ 過期 '+base.filter(p=>['委託中','已延期'].includes(p.status)&&p.commissionEnd&&new Date(p.commissionEnd+'T23:59:59+08:00')<Date.now()).length;else if(t.includes('解約'))b.textContent='❌ 解約 '+base.filter(p=>['委託結束','屋主不賣'].includes(p.status)).length;else if(t.includes('成交'))b.textContent='🎉 成交 '+base.filter(p=>p.status==='已成交').length})}
 function filterRecords(){const q=document.getElementById('rq').value;
@@ -1539,3 +1540,27 @@ async function salesExport(){try{const r=await fetch('/api/sales-records/export?
 const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);
 a.download='成交明細_'+window._sales.month+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 catch(e){alert(e.message)}}
+
+
+/* ===== PWA：加入 iPhone / Android 主畫面 ===== */
+let _deferredInstallPrompt=null;
+function isStandaloneApp(){return window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_deferredInstallPrompt=e});
+window.addEventListener('appinstalled',()=>{_deferredInstallPrompt=null;if(window._page==='more')home(true)});
+async function installApp(){
+  if(isStandaloneApp()){alert('已經是 App 模式開啟，不用再加入主畫面。');return}
+  if(_deferredInstallPrompt){
+    _deferredInstallPrompt.prompt();
+    try{await _deferredInstallPrompt.userChoice}catch(e){}
+    _deferredInstallPrompt=null;return;
+  }
+  const ua=navigator.userAgent||'';
+  if(/iPhone|iPad|iPod/i.test(ua)){
+    alert('加入 iPhone 主畫面：\n1. 用 Safari 開啟這個網站\n2. 點下方「分享」按鈕\n3. 往下滑點「加入主畫面」\n4. 點右上角「加入」\n\n之後桌面會出現「弘天團隊」圖示，點它就會像 App 一樣全螢幕開啟，不用再開網頁找網址。');
+  }else{
+    alert('加入主畫面：\n點瀏覽器右上角選單，選擇「安裝應用程式」或「加入主畫面」。\n之後桌面會出現「弘天團隊」圖示，點它就會像 App 一樣開啟。');
+  }
+}
+if('serviceWorker' in navigator&&(window.isSecureContext||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{})});
+}
