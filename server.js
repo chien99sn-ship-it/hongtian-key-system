@@ -1637,8 +1637,10 @@ if(s.includes('透天'))return '透天';if(s.includes('別墅'))return '別墅';
 if(/華廈|大樓|公寓|套房|電梯/.test(s))return '華廈／大樓';
 if(/土地|農地|建地|店面|店住|車位/.test(s))return '土地／店面';return s.slice(0,10)}
 const SALES_REGIONS=['花蓮市','吉安鄉','新城鄉','壽豐鄉','鳳林鎮','玉里鎮','秀林鄉','光復鄉','瑞穗鄉','富里鄉','卓溪鄉','萬榮鄉','豐濱鄉'];
-function salesNormRegion(v,target){let s=String(v||'').trim();const hay=s+' '+String(target||'');
-for(const r of SALES_REGIONS){if(hay.includes(r)||hay.includes(r.replace(/[鄉鎮市]$/,'')))return r}
+function salesNormRegion(v,target){let s=String(v||'').trim();if(SALES_REGIONS.includes(s))return s;
+const hay=(s+' '+String(target||'')).replace(/花蓮縣/g,'');
+for(const r of SALES_REGIONS)if(hay.includes(r))return r;
+for(const r of SALES_REGIONS)if(hay.includes(r.replace(/[鄉鎮市]$/,'')))return r;
 return s?s.slice(0,10):'其他'}
 function salesCleanRecord(b,old){const date=salesNormDate(b.date);if(!date)throw new Error('成交日期不正確，請填年月日，例 2027-01-02');
 const store=salesNormStore(b.store);if(!store)throw new Error('請選店別');
@@ -1651,7 +1653,7 @@ product,region:salesNormRegion(b.region,target),target,code:String(b.code||'').t
 amountWan:Math.round(amountWan*100)/100,note:String(b.note||'').trim().slice(0,100),
 createdAt:(old&&old.createdAt)||new Date().toISOString(),updatedAt:new Date().toISOString(),by:String(b.by||(old&&old.by)||'').slice(0,30)}}
 // 成交產品自動匹配下架（Chen 2027-01-02）：編號精確優先，其次完整地址精確；多筆同地址不猜、回報待確認
-function salesMatchDelist(rec){
+function salesMatchDelist(rec,preview){
   const codeM=(String(rec.code||'')+' '+String(rec.target||'')).toUpperCase().match(/\b[A-Z]{2}\d{6,}\b/);
   let prop=null,via='';
   if(codeM){prop=db.properties.find(x=>String(x.code||'').trim().toUpperCase()===codeM[0]);via='編號';
@@ -1668,6 +1670,7 @@ function salesMatchDelist(rec){
   rec.matchedCode=prop.code;
   if(prop.status==='已成交')return{status:'already',code:prop.code,via,message:prop.code+' 已是已成交，不用再下架'};
   if(!['委託中','已延期'].includes(prop.status))return{status:'inactive',code:prop.code,via,message:prop.code+' 目前是「'+prop.status+'」，未自動改狀態'};
+  if(preview)return{status:'would-delist',code:prop.code,via,message:'預計自動下架 '+prop.code+'（'+via+'配對）'};
   prop.status='已成交';markSold(prop);_urlCache.clear();
   return{status:'delisted',code:prop.code,via,message:'已自動下架 '+prop.code+'（'+via+'配對）'}
 }
@@ -1770,8 +1773,8 @@ if(cmd==='測試銷售分析'||cmd==='測試銷售分析圖'){await lineReplyIma
 if(!sender||!['秘書','主管','業務'].includes(sender.role)){await lineReply(replyToken,'📊 銷售分析是內部查詢，你的 LINE 還沒綁定身分。\n請先私訊官方帳號打「綁定」，再請管理員在後台設定身分。');return true}
 const ym=taipeiTodayKey().slice(0,7);const st=salesStats(ym);
 await lineReplyImage(replyToken,intakeImgUrl('sales:'+ym),'📊 '+ym.replace('-','年')+'月銷售產品分析\n成交 '+st.count+' 件，總額 '+salesFmtTotal(st.totalWan)+'。');return true}
-function salesImportText(text,by){const lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-let added=0,skipped=0,delisted=0;const errors=[],matches=[];let header=null;
+function salesImportText(text,by,preview){const lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+let added=0,skipped=0,delisted=0,totalWan=0;const errors=[],matches=[],rows=[];let header=null;
 const keyOf=r=>[r.date,r.store,r.devAgent,r.saleAgent,r.product,r.amountWan,r.target].join('|');
 const seen=new Set(salesRecords().map(keyOf));
 for(let i=0;i<lines.length;i++){let parts=lines[i].split(/\t|,/).map(x=>x.trim());
@@ -1790,9 +1793,9 @@ else if(parts.length===6){b={by,date:parts[0],store:parts[1],devAgent:parts[2],p
 else if(parts.length===5){b={by,date:parts[0],store:parts[1],devAgent:parts[2],product:parts[3],amountWan:parts[4]}}
 else throw new Error('欄位太少，至少要：日期 店別 業務 產品 金額');
 const rec=salesCleanRecord(b);const k=keyOf(rec);
-if(seen.has(k)){skipped++;continue}seen.add(k);const _m=salesMatchDelist(rec);if(_m.status==='delisted')delisted++;matches.push(_m.message);salesRecords().push(rec);added++}
+if(seen.has(k)){skipped++;continue}seen.add(k);const _m=salesMatchDelist(rec,preview);if(_m.status==='delisted'||_m.status==='would-delist')delisted++;matches.push(_m.message);rows.push({date:rec.date,store:rec.store,devAgent:rec.devAgent,saleAgent:rec.saleAgent,product:rec.product,region:rec.region,target:rec.target,code:rec.code||rec.matchedCode||'',amountWan:rec.amountWan,matchStatus:_m.status,matchMessage:_m.message});totalWan+=+rec.amountWan||0;if(!preview)salesRecords().push(rec);added++}
 catch(e){errors.push('第'+(i+1)+'行：'+e.message)}}
-return{added,skipped,delisted,matches,errors}}
+return{added,skipped,delisted,totalWan:Math.round(totalWan*100)/100,rows,matches,errors,preview:!!preview}}
 // ===== 群組有人加入自動歡迎圖（memberJoined：查顯示名稱，綁定店別優先，未知用通用版）=====
 async function lineMemberName(groupId,type,userId){const token=(db.settings&&db.settings.lineToken)||process.env.LINE_TOKEN;if(!token||!userId)return '';const base=process.env.LINE_API_BASE||'https://api.line.me';const urls=[base+'/v2/bot/'+(type==='room'?'room':'group')+'/'+encodeURIComponent(groupId)+'/member/'+encodeURIComponent(userId),base+'/v2/bot/profile/'+encodeURIComponent(userId)];for(const u of urls){try{const r=await fetch(u,{headers:{Authorization:'Bearer '+token}});if(r.ok){const d=await r.json().catch(()=>({}));if(d.displayName)return String(d.displayName).trim()}}catch(e){}}return ''}
 async function handleMemberJoined(ev,src,id,type){const members=((ev.joined&&ev.joined.members)||[]).filter(m=>m&&m.userId);if(!members.length)return;if(!(await isAutoPushGroup(id,type)))return; // 自動歡迎只發指定群組，其他群組不自動發
@@ -2906,14 +2909,17 @@ if(p==='/api/state'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff
 const _storeSite=u.query.store||'';const props=db.properties.filter(prop=>(!_storeSite||propStore(prop)===_storeSite)&&(isAdminSession(auth(req))||!['已成交','委託結束','屋主不賣'].includes(prop.status))).map(prop=>({...prop,store:propStore(prop),type:propType(prop),url:urlOf(prop),taipeiSpecial:isTaipeiSpecial(prop),presaleMaster:isPresaleMaster(prop),ownerName:isAdminSession(auth(req))?(prop.ownerName||''):'' ,ownerPhone:isAdminSession(auth(req))?(prop.ownerPhone||''):'' ,commissionStart:isAdminSession(auth(req))?(prop.commissionStart||''):'' ,commissionEnd:isAdminSession(auth(req))?(prop.commissionEnd||''):'' ,keyRecord:keyState(prop.code,'key'),docRecord:keyState(prop.code,'doc'),borrowCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key').length,borrowCount30:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<30*86400e3).length,weekCount:db.records.filter(r=>r.code===prop.code&&r.itemType==='key'&&Date.now()-new Date(r.borrowedAt)<7*86400e3).length,lastBorrowedAt:(db.records.filter(r=>r.code===prop.code&&r.itemType==='key').slice(-1)[0]||{}).borrowedAt||null}));
 const _auth=auth(req);return send(res,200,{auth:{role:_auth.role,name:_auth.name||'',superAdminSet:!!db.settings.superAdminPinHash,sharedPin:_auth.sharedPin!==undefined?_auth.sharedPin===true:(_auth.role==='staff'&&_auth.name==='店內人員')},properties:props,records:[...db.records].reverse(),
 settings:{secretaryId:db.settings.secretaryId,overdueHours:db.settings.overdueHours,lineConnected:!!db.settings.lineToken,openaiSet:isSuperSession(_auth)?!!db.settings.openaiKey:false,geminiSet:isSuperSession(_auth)?!!db.settings.geminiKey:false,lineCount:db.settings.lineMonth===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}).slice(0,7)?(db.settings.lineCount||0):0,lineLastError:db.settings.lineLastError||'',lineLastPushAt:db.settings.lineLastPushAt||'',morningDutyPush:db.settings.morningDutyPush!==false,intakeMorningPush:db.settings.intakeMorningPush!==false,birthdayPush:db.settings.birthdayPush!==false},contacts:(db.lineContacts||[]).map(c=>({id:c.id,name:c.name||'',type:c.type,role:c.role||'非公司人員',store:c.store||'',card:c.card||''})),reviews:(db.reviews||[]).filter(r=>r.status==='待審核'),duty:db.duty||{},guestNeeds:(db.guestNeeds||[]).slice(0,100),subscribers:(db.subscribers||[]).length,guestChats:(db.guestChats||[]).slice(0,100),birthdays:(isAdminSession(auth(req))?(db.birthdays||{}):{}),birthdayPeople:(isAdminSession(auth(req))?birthdayPeopleList():[]),dutySwaps:dutySwapsFor(dutySwapScope(req)),audit:(isAdminSession(auth(req))?(db.audit||[]).filter(x=>isSuperSession(auth(req))||(x.action!=='生成賀成交圖'&&!String(x.action||'').includes('完整管理員'))).map(x=>isSuperSession(auth(req))?x:{...x,by:x.by==='完整管理員'?'管理員':x.by}).slice(0,100):[]),trash:(isAdminSession(auth(req))?(db.trash||[]).map(t=>({code:t.prop.code,address:t.prop.address,deletedAt:t.deletedAt})):[]),orphanKeys:(isAdminSession(auth(req))?(db.orphanKeys||[]):[]),duplicates:(isAdminSession(auth(req))?(()=>{const m={};db.properties.forEach(x=>{const k=(x.address||'').replace(/\s/g,'').replace(/台/g,'臺');if(k)(m[k]=m[k]||[]).push(x.code)});return Object.entries(m).filter(([k,v])=>v.length>1).map(([address,codes])=>({address,codes}))})():[])});}
-if(p==='/api/return-confirm'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
+if(p==='/api/return-confirm'&&req.method==='POST'){const _actor=requireRole(req,res,['admin','staff']);if(!_actor)return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
-r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=(auth(req)||{}).name||b.confirmedBy||'';audit(req,'確認歸還',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙'));save();
+if(!['借出中','待確認歸還'].includes(r.status))return send(res,409,{error:r.status==='已歸還'?'這筆已經確認歸還，不會重複處理':'目前狀態不能確認收回'});
+const _prevStatus=r.status;const _generic=['完整管理員','管理員','店內人員'].includes(_actor.name);const _confirmedBy=(!_generic&&_actor.name?_actor.name:String(b.confirmedBy||_actor.name||'店內人員').trim().slice(0,30))||'店內人員';
+r.status='已歸還';r.returnedAt=new Date().toISOString();r.confirmedBy=_confirmedBy;audit(req,'確認歸還',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙')+'｜借用人 '+r.name+'（'+r.store+'）｜原狀態 '+_prevStatus+'｜確認人 '+_confirmedBy);save();
 const prop=db.properties.find(x=>x.code===r.code);if(prop)notify('return_ok',prop,r);
-return send(res,200,{ok:true});}
-if(p==='/api/return-reject'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
+return send(res,200,{ok:true,record:{id:r.id,code:r.code,itemType:r.itemType,status:r.status,returnedAt:r.returnedAt,confirmedBy:r.confirmedBy}});}
+if(p==='/api/return-reject'&&req.method==='POST'){const _actor=requireRole(req,res,['admin','staff']);if(!_actor)return;const b=await body(req);
 const r=db.records.find(x=>x.id===b.recordId);if(!r)return send(res,404,{error:'找不到紀錄'});
-r.status='借出中';audit(req,'退回借出中',r.code);save();return send(res,200,{ok:true});}
+if(r.status!=='待確認歸還')return send(res,409,{error:'只有待確認歸還可以退回借出中'});
+r.status='借出中';audit(req,'退回借出中',r.code+' '+(r.itemType==='doc'?'產調':'鑰匙')+'｜借用人 '+r.name+'（'+r.store+'）');save();return send(res,200,{ok:true});}
 if(p==='/api/reviews'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 return send(res,200,{reviews:db.reviews||[]});}
 if(p==='/api/review-action'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);
@@ -3160,9 +3166,12 @@ if(p==='/api/sales-records/delete'&&req.method==='POST'){if(!requireRole(req,res
 const i=salesRecords().findIndex(r=>r.id===b.id);if(i<0)return send(res,404,{error:'找不到這筆成交明細'});
 const rec=salesRecords()[i];salesRecords().splice(i,1);
 audit(req,'刪除成交明細',rec.date+' '+rec.store+' '+rec.product+' '+rec.amountWan+'萬 '+(rec.target||''));save();return send(res,200,{ok:true})}
+if(p==='/api/sales-records/import-preview'&&req.method==='POST'){const _s=requireRole(req,res,['admin','staff']);if(!_s)return;const b=await body(req);
+if(!String(b.text||'').trim())return send(res,400,{error:'請貼上成交明細，一行一筆'});
+const r=salesImportText(b.text,_s.name||'',true);return send(res,200,{ok:true,...r})}
 if(p==='/api/sales-records/import'&&req.method==='POST'){const _s=requireRole(req,res,['admin','staff']);if(!_s)return;const b=await body(req);
 if(!String(b.text||'').trim())return send(res,400,{error:'請貼上成交明細，一行一筆'});
-const r=salesImportText(b.text,_s.name||'');audit(req,'批次帶入成交明細','新增'+r.added+' 重複略過'+r.skipped+' 錯誤'+r.errors.length);save();
+const r=salesImportText(b.text,_s.name||'');audit(req,'批次帶入成交明細','新增'+r.added+' 自動下架'+r.delisted+' 重複略過'+r.skipped+' 錯誤'+r.errors.length);save();
 return send(res,200,{ok:true,...r})}
 if(p==='/api/sales-records/export'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 const month=/^\d{4}-\d{2}$/.test(u.query.month||'')?u.query.month:'';
