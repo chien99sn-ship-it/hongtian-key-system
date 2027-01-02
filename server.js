@@ -812,29 +812,104 @@ function birthdayCake(cx,cy,scale){let s='<g transform="translate('+cx+' '+cy+')
 function birthdayCelebrateSvg(list,dateKey,isTest){const W=1080,H=1080;const p=String(dateKey||taipeiTodayKey()).split('-').map(Number);let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif"><defs><linearGradient id="bdBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".52" stop-color="#db2777"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><filter id="bdSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000000" flood-opacity=".22"/></filter></defs>';svg+='<rect width="'+W+'" height="'+H+'" fill="url(#bdBg)"/>'+birthdayConfetti(W,H);svg+='<ellipse cx="118" cy="210" rx="78" ry="100" fill="#38bdf8" opacity=".92"/><ellipse cx="962" cy="190" rx="72" ry="94" fill="#fde047" opacity=".95"/><path d="M118 310 q-24 90 8 160 M962 284 q26 86-4 156" stroke="#ffffff" stroke-width="5" fill="none" opacity=".8"/>';svg+='<text x="540" y="178" font-size="132" font-weight="900" fill="#ffffff" stroke="#831843" stroke-width="12" paint-order="stroke" text-anchor="middle" letter-spacing="8">生日快樂</text>';svg+='<rect x="390" y="212" width="300" height="64" rx="32" fill="#ffffff" opacity=".94"/><text x="540" y="257" font-size="40" font-weight="900" fill="#be185d" text-anchor="middle">'+p[1]+'月'+p[2]+'日'+(isTest?'・範例':'')+'</text>';const rows=list&&list.length?list:[{name:'今天沒有壽星',store:''}];const cardH=rows.length===1?300:rows.length===2?380:430;svg+='<rect x="90" y="318" width="900" height="'+cardH+'" rx="48" fill="#ffffff" filter="url(#bdSh)"/>';rows.forEach((r,i)=>{const slot=cardH/rows.length;const cy=318+slot*i+slot/2;const fs=r.name.length<=3?(rows.length===1?132:rows.length===2?104:82):(rows.length===1?104:82);svg+='<text x="540" y="'+(cy+(r.store?6:fs*.36))+'" font-size="'+fs+'" font-weight="900" fill="#831843" text-anchor="middle" letter-spacing="6">'+xmlEsc(r.name)+'</text>';if(r.store)svg+='<rect x="410" y="'+(cy+28)+'" width="260" height="58" rx="29" fill="'+(r.store==='重劃和平'?'#ffe4e6':'#dbeafe')+'"/><text x="540" y="'+(cy+69)+'" font-size="36" font-weight="900" fill="'+(r.store==='重劃和平'?'#9f1239':'#1e3a8a')+'" text-anchor="middle">'+xmlEsc(r.store)+'店</text>'});svg+=birthdayCake(540,318+cardH+158,rows.length>2?.78:.92);svg+='<text x="540" y="1036" font-size="34" font-weight="800" fill="#ffffff" text-anchor="middle">弘天團隊祝你心想事成、成交不斷</text>';return svg+'</svg>'}
 async function birthdayPng(scope){const sharp=require('sharp');let svg;if(scope==='birthday-test')svg=birthdayCelebrateSvg([{name:'範例壽星',store:'吉安和平'}],taipeiTodayKey(),true);else{const dateKey=String(scope).replace(/^birthday:/,'');svg=birthdayCelebrateSvg(birthdayTodayList(dateKey),/^\d{4}-\d{2}-\d{2}$/.test(dateKey)?dateKey:taipeiTodayKey(),false)}return await sharp(Buffer.from(svg)).png().toBuffer()}
 // ===== 團隊公告圖（LINE「公告 內容」，秘書/主管限定，簽名限時URL）=====
-function announcementWrap(text,fs){const maxUnits=Math.floor(820/fs);const lines=[];
+function announcementWrap(text,fs,width){const maxUnits=Math.floor((width||820)/fs);const lines=[];
 for(const para of String(text||'').split(/\n+/)){let line='',units=0;
 for(const ch of para.trim()){const u=/[\x00-\xff]/.test(ch)?.55:1;
 if(units+u>maxUnits&&line&&!'，。、；：！？）」』'.includes(ch)){lines.push(line);line=ch===' '? '':ch;units=ch===' '?0:u}else{line+=ch;units+=u}}
 if(line.trim())lines.push(line.trim())}
 return lines.length?lines:['']}
-function announcementSvg(text,author){const clean=svgClean(text).trim().slice(0,160);
-const fs=clean.length<=12?98:clean.length<=24?82:clean.length<=42?68:clean.length<=72?56:clean.length<=110?47:41;
-const lines=announcementWrap(clean,fs);const lineH=Math.round(fs*1.32);
-const cardH=Math.max(300,lines.length*lineH+110);const W=1080,H=330+cardH+150;
-const star=(x,y,r,fill)=>{let pts='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.48:r;pts+=(x+Math.cos(a)*rr).toFixed(0)+','+(y+Math.sin(a)*rr).toFixed(0)+' '}return '<polygon points="'+pts+'" fill="'+fill+'"/>'};
-let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif">';
-svg+='<defs><linearGradient id="anBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".48" stop-color="#c4b5fd"/><stop offset="1" stop-color="#fda4af"/></linearGradient><filter id="anSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="10" dy="12" stdDeviation="0" flood-color="#1e1b4b" flood-opacity=".22"/></filter></defs>';
-svg+='<rect width="'+W+'" height="'+H+'" fill="url(#anBg)"/>';
-svg+=star(92,108,34,'#ffffff')+star(988,96,28,'#ffffff')+star(96,H-96,26,'#ffffff')+star(986,H-110,34,'#ffffff')+star(540,238,18,'#ffffff');
-svg+='<g transform="rotate(-1 540 128)"><rect x="252" y="48" width="576" height="160" rx="80" fill="#ffffff" stroke="#111827" stroke-width="7" filter="url(#anSh)"/><path d="M372 96 L478 60 L478 196 L372 160 Z" fill="#111827"/><rect x="346" y="94" width="30" height="68" rx="12" fill="#111827"/><path d="M392 160 L402 196 L434 196 L422 164 Z" fill="#111827"/><path d="M500 94 q24 34 0 68 M526 78 q36 50 0 100" stroke="#111827" stroke-width="10" fill="none" stroke-linecap="round"/><text x="676" y="158" font-size="92" font-weight="900" fill="#111827" text-anchor="middle" letter-spacing="10">公告</text></g>';
+let _announceCharUri=null;
+function announceCharUri(){if(_announceCharUri===null){try{const fs=require('fs'),path=require('path');_announceCharUri='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'public','announce-character.png')).toString('base64')}catch(e){_announceCharUri=''}}return _announceCharUri}
+// 公告重點自動抓取：關鍵字（紅色特大）／日期・時間・數字（紅色放大），其餘黑字
+function announcementSegments(text){
+const KEYWORDS=['不開會','不用上班','不用開會','停止營業','暫停營業','門市公休','公休','停班','停課','放假','休假','取消','延期','提前','改期','截止','繳交','交件','罰款','罰','禁止','不得','務必','必須','緊急','重要','注意','留意','集合','準時','開會','營業','關門','開門','尾牙','聚餐','值班','換班','排班','點餐','收款','繳費','報名','簽到','打卡','開工','復工','休息','請假','加班','教育訓練','培訓','活動','成交','簽約','帶看','回覆','未完成','逾期','最後','今天起','即日起'];
+const patterns=[
+{type:2,re:new RegExp('^(?:'+KEYWORDS.slice().sort((a,b)=>b.length-a.length).join('|')+')')},
+{type:1,re:/^(?:\d{4}[-/])?\d{1,2}[-/]\d{1,2}(?:\s*[（(][一二三四五六日天][）)])?/},
+{type:1,re:/^\d{1,2}月\d{1,2}(?:日|號)?/},
+{type:1,re:/^(?:星期|週|周)[一二三四五六日天]/},
+{type:1,re:/^(?:今天|明天|後天|今晚|明早|明晚|本週|下週|本月|下個月|月底|月初|年底|年初)/},
+{type:1,re:/^(?:上午|下午|晚上|早上|中午|凌晨)?\s*\d{1,2}[:：]\d{2}/},
+{type:1,re:/^(?:上午|下午|晚上|早上|中午|凌晨)\s*\d{1,2}點(?:\d{1,2}分|半)?/},
+{type:1,re:/^\d{1,2}點(?:\d{1,2}分|半)?/},
+{type:1,re:/^\d+(?:[.,]\d+)?\s*(?:萬元|萬|元|件|人|天|號|樓|%|％|坪|分鐘|小時|次|張|份|台|輛|組|名|位|歲|年|月|日)?/},
+{type:1,re:/^[一二三四五六七八九十百千]+(?:號|點|件|人|天|萬元|萬|元|樓|次|名|位)/}
+];
+const segs=[];let rest=String(text||'');
+while(rest.length){
+if(rest[0]==='\n'){segs.push({t:'\n',type:0});rest=rest.slice(1);continue}
+let hit=null;
+for(const p of patterns){const m=rest.match(p.re);if(m&&m[0]&&(!hit||m[0].length>hit.t.length))hit={t:m[0],type:p.type}}
+if(hit){segs.push(hit);rest=rest.slice(hit.t.length)}
+else{const ch=rest[0];const last=segs[segs.length-1];
+if(last&&last.type===0&&last.t!=='\n')last.t+=ch;else segs.push({t:ch,type:0});
+rest=rest.slice(1)}}
+return segs}
+function announcementLayout(text,fs,width){
+const sizeOf=type=>type===2?Math.round(fs*1.28):type===1?Math.round(fs*1.14):fs;
+const charW=(ch,type)=>sizeOf(type)*(/[\x00-\xff]/.test(ch)?.56:1);
+const lines=[];let line=[],lineW=0;
+const pushLine=()=>{while(line.length&&line[line.length-1].t.trim()==='')line.pop();
+if(line.length)lines.push(line);line=[];lineW=0};
+for(const seg of announcementSegments(text)){
+if(seg.t==='\n'){pushLine();continue}
+const segW=[...seg.t].reduce((s,c)=>s+charW(c,seg.type),0);
+if(seg.type&&line.length&&lineW+segW>width&&segW<=width)pushLine();
+for(const ch of seg.t){
+const w=charW(ch,seg.type);
+if(lineW+w>width&&line.length&&!'，。、；：！？）」』％%'.includes(ch)){pushLine();if(ch===' ')continue}
+if(!line.length&&ch===' ')continue;
+const last=line[line.length-1];
+if(last&&last.type===seg.type)last.t+=ch;else line.push({t:ch,type:seg.type});
+lineW+=w}}
+pushLine();
+return{lines:lines.length?lines:[[{t:'',type:0}]],sizeOf}}
+function announcementSvg(text,author){const clean=svgClean(text).trim().slice(0,160);const ch=announceCharUri();
+const fs=clean.length<=8?96:clean.length<=16?84:clean.length<=28?72:clean.length<=45?62:clean.length<=70?54:clean.length<=105?46:42;
+const textW=ch?612:860;let{lines,sizeOf}=announcementLayout(clean,fs,textW);
+// 短公告自動排版：前綴與重點詞分行置中，避免擠成一行（例：明天／不開會）
+if(clean.length<=10&&!clean.includes('\n')){const segs=announcementSegments(clean);const ki=segs.findIndex(s=>s.type===2);
+if(ki>0){const prefix=segs.slice(0,ki).map(s=>s.t).join('').trim();const keyword=segs[ki].t;const suffix=segs.slice(ki+1).map(s=>s.t).join('').trim();
+if(prefix&&prefix.length<=6&&keyword.length<=6){lines=[[{t:prefix,type:0}],[{t:keyword,type:2}]];
+if(suffix)lines.push([{t:suffix,type:0}])}}}
+const lineH=Math.round(fs*(lines.length>1&&clean.length<=10?1.62:1.5));
+const showNote=clean.length<=34&&!/(留意|注意)/.test(clean);
+const bodyH=Math.max(700,lines.length*lineH+(showNote?304:154));
+const W=1080,frameX=54,frameY=92,frameW=W-frameX*2,headerH=148,frameH=headerH+bodyH,H=frameY+frameH+92;
+const textCx=ch?frameX+344+textW/2:W/2;
+let svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif">'+dutyAssets().font;
+svg+='<defs><pattern id="anHazard" width="118" height="92" patternUnits="userSpaceOnUse" patternTransform="skewX(-38)"><rect width="118" height="92" fill="#ffd800"/><rect width="58" height="92" fill="#111111"/></pattern><pattern id="anGrid" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="#000000" stroke-opacity=".07" stroke-width="2"/></pattern><clipPath id="anClip"><rect width="'+W+'" height="'+H+'"/></clipPath></defs>';
+svg+='<rect width="'+W+'" height="'+H+'" fill="#ffd800"/><rect width="'+W+'" height="'+H+'" fill="url(#anGrid)"/>';
+svg+='<rect x="-120" y="0" width="'+(W+240)+'" height="66" fill="url(#anHazard)"/><rect x="-120" y="'+(H-66)+'" width="'+(W+240)+'" height="66" fill="url(#anHazard)"/>';
+svg+='<rect x="'+frameX+'" y="'+frameY+'" width="'+frameW+'" height="'+frameH+'" fill="#ffffff" stroke="#111111" stroke-width="6"/>';
+svg+='<rect x="'+frameX+'" y="'+frameY+'" width="'+frameW+'" height="'+headerH+'" fill="#111111"/>';
+svg+='<circle cx="'+(frameX+58)+'" cy="'+(frameY+34)+'" r="11" fill="#ffffff"/><circle cx="'+(frameX+104)+'" cy="'+(frameY+34)+'" r="11" fill="#ffffff"/><circle cx="'+(frameX+150)+'" cy="'+(frameY+34)+'" r="11" fill="#ffffff"/>';
+svg+='<text x="'+(frameX+34)+'" y="'+(frameY+98)+'" font-size="52" font-weight="900" fill="#ffffff" letter-spacing="2">弘天團隊</text>';
+svg+='<text x="'+(frameX+36)+'" y="'+(frameY+130)+'" font-size="25" font-weight="800" fill="#ffd800" letter-spacing="3">HONGTIAN TEAM</text>';
+const pillX=frameX+292,pillW=frameX+frameW-18-pillX;
+svg+='<rect x="'+pillX+'" y="'+(frameY+18)+'" width="'+pillW+'" height="'+(headerH-36)+'" rx="'+((headerH-36)/2)+'" fill="#ffffff"/>';
+svg+='<g transform="translate('+(pillX+34)+' '+(frameY+44)+')"><path d="M6 22 L62 2 L62 58 L6 38 Z" fill="#111111"/><rect x="14" y="36" width="16" height="26" rx="5" fill="#e60012"/><circle cx="74" cy="30" r="10" fill="#e60012"/></g>';
+svg+='<text x="'+(pillX+142)+'" y="'+(frameY+104)+'" font-family="WenKai, Noto Sans CJK TC, sans-serif" font-size="92" font-weight="900" fill="#111111" stroke="#111111" stroke-width="1" paint-order="stroke" letter-spacing="44">團隊公告</text>';
+const bodyY=frameY+headerH;
+if(ch){const chH=Math.min(620,bodyH-36),chW=Math.round(chH*483/900);
+svg+='<image x="'+(frameX+18)+'" y="'+(bodyY+bodyH-chH-14)+'" width="'+chW+'" height="'+chH+'" preserveAspectRatio="xMidYMax meet" xlink:href="'+ch+'"/>'}
+const blockH=lines.length*lineH;
+let cursorY=bodyY+Math.max(24,(bodyH-116-blockH-(showNote?150:0))/2);
+lines.forEach(line=>{
+const baseY=cursorY+fs;
+let tspans='';
+line.forEach(seg=>{const s=sizeOf(seg.type);
+tspans+='<tspan font-size="'+s+'" fill="'+(seg.type?'#e60012':'#111111')+'">'+xmlEsc(seg.t)+'</tspan>'});
+svg+='<text x="'+textCx+'" y="'+Math.round(baseY)+'" font-weight="900" text-anchor="middle">'+tspans+'</text>';
+cursorY+=lineH});
+if(showNote){const divY=cursorY+34,divW=Math.min(520,textW-40);
+svg+='<line x1="'+(textCx-divW/2)+'" y1="'+divY+'" x2="'+(textCx+divW/2)+'" y2="'+divY+'" stroke="#111111" stroke-width="6"/>';
+svg+='<rect x="'+(textCx-34)+'" y="'+(divY-9)+'" width="68" height="18" fill="#e60012"/>';
+svg+='<text x="'+textCx+'" y="'+(divY+88)+'" font-size="58" font-weight="900" fill="#111111" text-anchor="middle" letter-spacing="4">請大家留意</text>'}
 const today=taipeiTodayKey().split('-').map(Number);
-svg+='<rect x="400" y="232" width="280" height="62" rx="31" fill="#111827"/><text x="540" y="275" font-size="38" font-weight="900" fill="#ffffff" text-anchor="middle">'+today[1]+'月'+today[2]+'日</text>';
-svg+='<g transform="rotate(-.6 540 '+(330+cardH/2)+')"><rect x="70" y="330" width="940" height="'+cardH+'" rx="52" fill="#ffffff" stroke="#111827" stroke-width="7" filter="url(#anSh)"/>';
-const startY=330+cardH/2-(lines.length-1)*lineH/2+fs*.36;
-lines.forEach((ln,i)=>{svg+='<text x="540" y="'+Math.round(startY+i*lineH)+'" font-size="'+fs+'" font-weight="900" fill="#1e293b" text-anchor="middle">'+xmlEsc(ln)+'</text>'});
-svg+='</g>';
-svg+='<g transform="rotate(-1 540 '+(H-72)+')"><rect x="292" y="'+(H-112)+'" width="496" height="80" rx="40" fill="#ffffff" stroke="#111827" stroke-width="7"/><text x="540" y="'+(H-56)+'" font-size="42" font-weight="900" fill="#be185d" text-anchor="middle">弘天團隊'+(author?'・'+xmlEsc(author):'')+'</text></g>';
+const footY=bodyY+bodyH-40;
+svg+='<circle cx="'+(textCx-252)+'" cy="'+(footY-22)+'" r="37" fill="#111111"/><text x="'+(textCx-252)+'" y="'+(footY-6)+'" font-size="44" font-weight="900" fill="#ffffff" text-anchor="middle">日</text>';
+svg+='<text x="'+(textCx-196)+'" y="'+footY+'" font-size="64" font-weight="900" fill="#111111">日期：'+today[1]+'月'+today[2]+'日</text>';
 return svg+'</svg>'}
 async function announcementPng(scope){const sharp=require('sharp');let text='明天早上9點全員開會，請準時到店',author='';
 if(String(scope).startsWith('announce:')){try{const d=JSON.parse(Buffer.from(String(scope).slice(9),'base64url').toString('utf8'));text=d.t||text;author=d.a||''}catch(e){}}
@@ -847,36 +922,53 @@ if(!text){await lineReply(replyToken,'📣 用法：打「公告 內容」就會
 if(text.length>160){await lineReply(replyToken,'📣 公告內容太長了（'+text.length+'字），請縮短到160字以內再發，圖才看得清楚。');return true}
 db.announcements=db.announcements||[];db.announcements.push({at:new Date().toISOString(),by:sender.name||'',role:sender.role,source,text});if(db.announcements.length>500)db.announcements=db.announcements.slice(-500);save();
 await lineReplyImage(replyToken,announcementUrl(text,sender.name),'');return true}
-// ===== 新人到職歡迎圖（LINE「歡迎 姓名 店別」，秘書/主管限定，簽名限時URL）=====
-function welcomeSvg(name,store){const W=1080,H=1080;const st=(store==='重劃和平'||store==='吉安和平')?store:'';
-const C=st==='重劃和平'?{g1:'#fda4af',g2:'#f472b6',g3:'#a855f7',main:'#9f1239',pill:'#ffe4e6'}:st==='吉安和平'?{g1:'#7dd3fc',g2:'#60a5fa',g3:'#a78bfa',main:'#1e3a8a',pill:'#dbeafe'}:{g1:'#67e8f9',g2:'#818cf8',g3:'#e879f9',main:'#4c1d95',pill:'#ede9fe'};const cx=st?430:540;
-const star=(x,y,r,fill)=>{let pts='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.48:r;pts+=(x+Math.cos(a)*rr).toFixed(0)+','+(y+Math.sin(a)*rr).toFixed(0)+' '}return '<polygon points="'+pts+'" fill="'+fill+'"/>'};
-let svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" font-family="Noto Sans CJK TC, sans-serif">';
-svg+='<defs><linearGradient id="wlBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+C.g1+'"/><stop offset=".52" stop-color="'+C.g2+'"/><stop offset="1" stop-color="'+C.g3+'"/></linearGradient><filter id="wlSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000000" flood-opacity=".22"/></filter></defs>';
-svg+='<rect width="'+W+'" height="'+H+'" fill="url(#wlBg)"/>'+birthdayConfetti(W,H);
-svg+=star(96,120,38,'#ffffff')+star(984,110,32,'#fde047')+star(110,960,28,'#ffffff')+star(540,84,20,'#ffffff');
-svg+='<text x="540" y="168" font-size="96" font-weight="900" fill="#ffffff" stroke="'+C.main+'" stroke-width="12" paint-order="stroke" text-anchor="middle" letter-spacing="6">歡迎加入</text>';
-svg+='<text x="540" y="318" font-size="138" font-weight="900" fill="#fde047" stroke="'+C.main+'" stroke-width="14" paint-order="stroke" text-anchor="middle" letter-spacing="16">弘天團隊</text>';
-svg+='<rect x="90" y="392" width="900" height="400" rx="52" fill="#ffffff" filter="url(#wlSh)"/>';
-const nm=svgClean(name).trim()||'新夥伴';const nfs=nm.length<=2?190:nm.length===3?168:nm.length===4?132:nm.length<=6?108:nm.length<=8?88:72;
-svg+='<text x="'+cx+'" y="'+(560+nfs*.36)+'" font-size="'+nfs+'" font-weight="900" fill="'+C.main+'" text-anchor="middle" letter-spacing="8">'+xmlEsc(nm)+'</text>';
-svg+='<rect x="'+(cx-150)+'" y="648" width="300" height="76" rx="38" fill="'+C.pill+'"/><text x="'+cx+'" y="701" font-size="44" font-weight="900" fill="'+C.main+'" text-anchor="middle">'+(st?st+'店':'弘天團隊')+'</text>';
-const ch=st?dutyCharUri(st):'';
-if(ch)svg+='<image x="690" y="408" width="316" height="552" preserveAspectRatio="xMidYMax meet" xlink:href="'+ch+'"/>';
-svg+='<rect x="190" y="916" width="700" height="88" rx="44" fill="#ffffff" opacity=".95"/><text x="540" y="975" font-size="42" font-weight="900" fill="'+C.main+'" text-anchor="middle">一起拚、一起成交</text>';
+// ===== 新人到職歡迎圖（定案：房仲造型人物左邊、粗圓字、某某自動抓LINE名稱過濾emoji、長名字自動縮字分行）=====
+let _welcomeCharUri=null,_welcomeFontCss=null;
+function welcomeCharUri(){if(_welcomeCharUri===null){try{const fs=require('fs'),path=require('path');_welcomeCharUri='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'public','welcome-character-realtor.png')).toString('base64')}catch(e){_welcomeCharUri=''}}return _welcomeCharUri}
+function welcomeFontCss(){if(_welcomeFontCss===null){try{const fs=require('fs'),path=require('path');_welcomeFontCss='<style>@font-face{font-family:Huninn;src:url(data:font/ttf;base64,'+fs.readFileSync(path.join(__dirname,'public','fonts','jf-openhuninn.ttf')).toString('base64')+')}</style>'}catch(e){_welcomeFontCss=''}}return _welcomeFontCss}
+function stripEmojiName(v){let t=String(v||'');
+try{t=t.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}\u{20E3}\u{FE0F}\u{200D}\u{2640}\u{2642}\u{2695}\u{2764}]/gu,'')}catch(e){t=t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'')}
+t=t.replace(/[\u0000-\u001F\u007F]/g,' ').replace(/\s+/g,' ').trim();
+t=t.replace(/^[\s\-_~·・|/\\:：;；,，.。!！?？'"“”‘’()（）\[\]【】<>《》]+|[\s\-_~·・|/\\:：;；,，.。!！?？'"“”‘’()（）\[\]【】<>《》]+$/g,'').trim();
+return t.slice(0,20)}
+function welcomeSvg(name,store){const W=1080,H=900,cx=700;
+const nm=stripEmojiName(svgClean(name))||'新夥伴';
+const chars=[...nm];let nameLines=[];
+if(chars.length<=7)nameLines=[nm];else for(let i=0;i<chars.length;i+=7)nameLines.push(chars.slice(i,i+7).join(''));
+const maxLine=Math.max(...nameLines.map(l=>[...l].length));
+const nameFs=nameLines.length===1?Math.min(148,Math.floor(650/(maxLine+1))):Math.min(84,Math.floor(650/(maxLine+0.6)));
+const nameY=nameLines.length===1?[352]:nameLines.length===2?[318,408]:[292,372,452];
+const joinY=nameLines.length===1?548:nameLines.length===2?562:576;
+const sloganY=joinY+132;
+let svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+W+'" height="'+H+'" font-family="Huninn, Noto Sans CJK TC, sans-serif">'+welcomeFontCss();
+svg+='<defs><linearGradient id="wlBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6dc"/><stop offset=".55" stop-color="#ffedd8"/><stop offset="1" stop-color="#ffe3d3"/></linearGradient></defs>';
+svg+='<rect width="'+W+'" height="'+H+'" fill="url(#wlBg)"/>';
+svg+='<circle cx="720" cy="300" r="300" fill="#fffaf0" opacity=".65"/><circle cx="300" cy="700" r="230" fill="#fff1e0" opacity=".55"/>';
+svg+='<rect x="928" y="52" width="38" height="118" rx="19" fill="#f5b301"/><rect x="986" y="52" width="38" height="118" rx="19" fill="#f5b301"/><circle cx="947" cy="202" r="19" fill="#f5b301"/><circle cx="1005" cy="202" r="19" fill="#f5b301"/>';
+svg+='<circle cx="1038" cy="408" r="15" fill="#f28bb4"/><circle cx="628" cy="738" r="15" fill="#0d9488"/><circle cx="1018" cy="718" r="16" fill="#f59e0b"/>';
+const ch=welcomeCharUri();
+if(ch){const chH=798,chW=Math.round(chH*482/1300);
+svg+='<ellipse cx="160" cy="812" rx="130" ry="16" fill="#9a3412" opacity=".14"/><image x="6" y="14" width="'+chW+'" height="'+chH+'" preserveAspectRatio="xMidYMax meet" xlink:href="'+ch+'"/>'}
+svg+='<text x="662" y="172" font-size="124" font-weight="900" fill="#174a6b" text-anchor="middle" letter-spacing="6">歡迎</text>';
+svg+='<path d="M520 206 q28 -16 56 0 q28 16 56 0 q28 -16 56 0 q28 16 56 0 q28 -16 56 0" stroke="#f5b301" stroke-width="7" fill="none" stroke-linecap="round"/>';
+nameLines.forEach((line,i)=>{const t=(i===0?'“':'')+line+(i===nameLines.length-1?'”':'');
+svg+='<text x="'+cx+'" y="'+nameY[i]+'" font-size="'+nameFs+'" font-weight="900" fill="#f26d0d" text-anchor="middle">'+xmlEsc(t)+'</text>'});
+svg+='<text x="'+cx+'" y="'+joinY+'" font-size="106" font-weight="900" fill="#174a6b" text-anchor="middle">加入弘天團隊</text>';
+svg+='<text x="'+cx+'" y="'+sloganY+'" font-size="64" font-weight="900" fill="#e60012" text-anchor="middle">攜手打拚，一起成交</text>';
+svg+='<rect x="24" y="816" width="1032" height="62" rx="31" fill="#174a6b"/>';
+svg+='<text x="540" y="859" font-family="Noto Sans CJK TC, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="2">同心協力，守護每個家的夢想</text>';
 return svg+'</svg>'}
-async function welcomePng(scope){const sharp=require('sharp');let name='範例新人',store='吉安和平';
+async function welcomePng(scope){const sharp=require('sharp');let name='王小明',store='';
 if(String(scope).startsWith('welcome:')){try{const d=JSON.parse(Buffer.from(String(scope).slice(8),'base64url').toString('utf8'));name=d.n||name;store=d.s!==undefined?d.s:store}catch(e){}}
 return await sharp(Buffer.from(welcomeSvg(name,store))).png().toBuffer()}
-function welcomeUrl(name,store){const payload=Buffer.from(JSON.stringify({n:String(name).slice(0,12),s:store||''})).toString('base64url');return intakeImgUrl('welcome:'+payload)}
+function welcomeUrl(name,store){const payload=Buffer.from(JSON.stringify({n:stripEmojiName(name)||'新夥伴',s:store||''})).toString('base64url');return intakeImgUrl('welcome:'+payload)}
 async function handleWelcome(sender,raw,replyToken,source){const m=String(raw||'').trim().match(/^歡迎(?:[\s:：]+([\s\S]+))?$/);if(!m)return false;
 if(!sender||!['秘書','主管'].includes(sender.role)){await lineReply(replyToken,'🎉 歡迎圖只有秘書、主管可以發。\n你的 LINE 還沒綁定身分，或身分不是秘書／主管。');return true}
 let rest=(m[1]||'').trim();let store='';
 const sm=rest.match(/吉安和平|重劃和平|吉安|重劃/);if(sm){store=sm[0].startsWith('吉安')?'吉安和平':'重劃和平';rest=rest.replace(sm[0],' ').trim()}
-const name=rest.replace(/店/g,'').replace(/[\s，,、：:]/g,'').trim();
-if(!name||name.length<2||name.length>6){await lineReply(replyToken,'🎉 用法：打「歡迎 姓名 店別」就會自動做成歡迎圖。\n例如：歡迎 王小明 吉安和平');return true}
-if(!store)store=personStore(name);
-if(!store){await lineReply(replyToken,'🎉 「'+name+'」是哪一家店？請打「歡迎 '+name+' 吉安和平」或「歡迎 '+name+' 重劃和平」。');return true}
+const name=stripEmojiName(rest.replace(/店/g,'').replace(/[，,、：:]/g,' '));
+if(!name||name.length>20){await lineReply(replyToken,'🎉 用法：打「歡迎 姓名」就會自動做成歡迎圖。\n例如：歡迎 王小明');return true}
+if(!store)store=personStore(name)||'';
 db.welcomes=db.welcomes||[];db.welcomes.push({at:new Date().toISOString(),by:sender.name||'',role:sender.role,source,name,store});if(db.welcomes.length>500)db.welcomes=db.welcomes.slice(-500);save();
 await lineReplyImage(replyToken,welcomeUrl(name,store),'');return true}
 // ===== 團隊連結點餐統計（秘書後台開單→連結發群組→點餐頁送出→即時統計圖）=====
@@ -1146,7 +1238,7 @@ if(eventId&&db.welcomes.some(w=>w.eventId===eventId))return; // webhook 重送�
 const urls=[];
 for(const m of members.slice(0,10)){let c=db.lineContacts.find(x=>x.id===m.userId);if(!c){c={id:m.userId,type:'user',firstSeenAt:new Date().toISOString(),lastSeenAt:new Date().toISOString()};db.lineContacts.unshift(c)}c.lastSeenAt=new Date().toISOString();
 const displayName=await lineMemberName(id,type,m.userId);if(displayName&&!c.name){c.name=displayName;try{autoMatchContact(c)}catch(e){}}
-const name=(c.name||displayName||'新夥伴').trim()||'新夥伴';
+const name=stripEmojiName(displayName)||stripEmojiName(c.name)||'新夥伴';
 const store=(c.store==='吉安和平'||c.store==='重劃和平')?c.store:(personStore(name)||'');
 db.welcomes.push({at:new Date().toISOString(),by:'自動',role:'',source:'群組加入',name,store:store||'通用',groupId:id,userId:m.userId,eventId});
 urls.push(welcomeUrl(name,store))}
@@ -1250,7 +1342,7 @@ if(ev.type==='memberJoined'&&type!=='user'){await handleMemberJoined(ev,src,id,t
 const rawText=(ev.message&&ev.message.text||'').trim();
 if(type!=='user'&&rawText){db.groupMsgs=db.groupMsgs||[];db.groupMsgs.push({g:id,u:src.userId||'',name:(_c&&_c.name)||'成員',text:rawText.replace(/^@\S+\s*/,'').trim(),at:Date.now()});db.groupMsgs=db.groupMsgs.slice(-1000);save();}
 if(type!=='user'){const _mentees=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];let _cmd=rawText;for(const _m of _mentees.filter(m=>m.isSelf&&Number.isInteger(m.index)&&Number.isInteger(m.length)).sort((a,b)=>b.index-a.index))_cmd=_cmd.slice(0,_m.index)+' '+_cmd.slice(_m.index+_m.length);_cmd=_cmd.trim();if(!_mentees.length){const _tail=_cmd.match(/(誰未達標|未達標名單|本月值班表|本月值班|值班表|今日值班|今天值班|換班紀錄|測試生日圖|測試公告|測試歡迎圖|確認排班|重新排班|測試排班預覽|點餐統計|訂餐統計|點餐結單|訂餐結單|點餐連結|訂餐連結|測試點餐圖|測試系統狀態圖|測試系統狀態|系統狀態|健康檢查|測試快到期圖|測試快到期|快到期|測試16號未達標圖|測試16號未達標|16號未達標)$/);const _anTail=_cmd.match(/((?:公告|歡迎)[\s:：][\s\S]*)$/);if(/^@/.test(_cmd)&&_tail)_cmd=_tail[1];else if(/^@/.test(_cmd)&&_anTail)_cmd=_anTail[1].trim();else _cmd=_cmd.replace(/^@\S+\s*/,'').trim()}const _sender=db.lineContacts.find(c=>c.id===(src.userId||id));if(/^(測試值班提醒|測試晨報)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(_cmd==='測試值班提醒')await lineReplyImages(ev.replyToken,dutyReminderUrls(),'🧪 值班提醒範例（測試，不影響正式推播）');else await lineReplyImage(ev.replyToken,intakeImgUrl('pk-morning'),'🧪 晨報範例（測試，不影響正式推播）');continue}if(/^(系統狀態|健康檢查|測試系統狀態|測試系統狀態圖)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleSystemHealthCmd(_sender,_cmd,ev.replyToken);continue}
-if(/^(快到期|測試快到期|測試快到期圖)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleExpiryCmd(_sender,_cmd,ev.replyToken);continue}if(/^(16號未達標|測試16號未達標|測試16號未達標圖)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleIntake16Cmd(_sender,_cmd,ev.replyToken);continue}if(_cmd==='測試公告'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('announce-test'),'📣 公告圖範例（測試）\n正式用法：秘書／主管打「公告 內容」');continue}if(/^公告([\s:：]|$)/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleAnnouncement(_sender,_cmd,ev.replyToken,'群組');continue}if(_cmd==='測試歡迎圖'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('welcome-test'),'🎉 新人歡迎圖範例（測試）\n正式用法：秘書／主管打「歡迎 姓名 店別」');continue}if(/^歡迎([\s:：]|$)/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleWelcome(_sender,_cmd,ev.replyToken,'群組');continue}if(/^(確認排班|重新排班|測試排班預覽)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleDutyAutoCmd(_sender,_cmd,ev.replyToken,'群組');continue}if(_cmd==='換班紀錄'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReply(ev.replyToken,dutySwapLineText(_sender));continue}const _swapM=_cmd.match(/(換班\s+.+)$/);if(_swapM&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReply(ev.replyToken,handleDutySwap(_sender,_swapM[1],'群組'));continue}if(/^(誰未達標|未達標名單)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(_sender&&['秘書','主管'].includes(_sender.role)){const _un=intakeStats().people.filter(x=>!x.met).length;await lineReplyImages(ev.replyToken,intakeUnmetUrls(),_un?'📥 未達標 '+_un+' 人，分店名單如圖':'🎉 全員達標！')}else if(_sender&&_sender.role==='業務'){const _me=String(_sender.name||'').replace(/溫/g,'温');const _p=intakeStats().people.find(x=>x.name===_me);const _cnt=_p?_p.count:0;await lineReplyImage(ev.replyToken,intakeImgUrl(_me),'📥 你目前 '+_cnt.toFixed(2)+'/2 件'+(_cnt>=2?'，已達標 ✅':'，還差 '+(2-_cnt).toFixed(2)+' 件'))}else await lineReply(ev.replyToken,'📥 未達標名單是內部查詢，你的 LINE 還沒綁定身分。\n請先私訊官方帳號打「綁定」，再請管理員在後台設定秘書／主管／業務身分，設定好就能查。');continue}if(/^(本月值班表|本月值班|值班表|今日值班|今天值班)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(/^(本月值班表|本月值班|值班表)$/.test(_cmd))await lineReplyImages(ev.replyToken,dutyMonthUrls(),'');else await lineReplyImages(ev.replyToken,dutyReminderUrls(),'');continue}if(/^(點餐統計|訂餐統計|點餐結單|訂餐結單|點餐連結|訂餐連結|測試點餐圖)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(await handleFoodCmd(_sender,_cmd,ev.replyToken,'群組'))continue;else{await lineReply(ev.replyToken,'🍱 目前還沒有點餐單。秘書先到後台「🍱 團隊點餐」開單產生連結，發到群組大家點連結點餐，不用在群組打字。');continue}}if(_cmd==='測試生日圖'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('birthday-test'),'🎂 生日慶祝圖範例（測試，不影響正式推播）');continue}}
+if(/^(快到期|測試快到期|測試快到期圖)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleExpiryCmd(_sender,_cmd,ev.replyToken);continue}if(/^(16號未達標|測試16號未達標|測試16號未達標圖)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleIntake16Cmd(_sender,_cmd,ev.replyToken);continue}if(_cmd==='測試公告'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('announce-test'),'📣 公告圖範例（測試）\n正式用法：秘書／主管打「公告 內容」');continue}if(/^公告([\s:：]|$)/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleAnnouncement(_sender,_cmd,ev.replyToken,'群組');continue}if(_cmd==='測試歡迎圖'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('welcome-test'),'🎉 新人歡迎圖範例（測試）\n正式用法：秘書／主管打「歡迎 姓名」');continue}if(/^歡迎([\s:：]|$)/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleWelcome(_sender,_cmd,ev.replyToken,'群組');continue}if(/^(確認排班|重新排班|測試排班預覽)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await handleDutyAutoCmd(_sender,_cmd,ev.replyToken,'群組');continue}if(_cmd==='換班紀錄'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReply(ev.replyToken,dutySwapLineText(_sender));continue}const _swapM=_cmd.match(/(換班\s+.+)$/);if(_swapM&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReply(ev.replyToken,handleDutySwap(_sender,_swapM[1],'群組'));continue}if(/^(誰未達標|未達標名單)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(_sender&&['秘書','主管'].includes(_sender.role)){const _un=intakeStats().people.filter(x=>!x.met).length;await lineReplyImages(ev.replyToken,intakeUnmetUrls(),_un?'📥 未達標 '+_un+' 人，分店名單如圖':'🎉 全員達標！')}else if(_sender&&_sender.role==='業務'){const _me=String(_sender.name||'').replace(/溫/g,'温');const _p=intakeStats().people.find(x=>x.name===_me);const _cnt=_p?_p.count:0;await lineReplyImage(ev.replyToken,intakeImgUrl(_me),'📥 你目前 '+_cnt.toFixed(2)+'/2 件'+(_cnt>=2?'，已達標 ✅':'，還差 '+(2-_cnt).toFixed(2)+' 件'))}else await lineReply(ev.replyToken,'📥 未達標名單是內部查詢，你的 LINE 還沒綁定身分。\n請先私訊官方帳號打「綁定」，再請管理員在後台設定秘書／主管／業務身分，設定好就能查。');continue}if(/^(本月值班表|本月值班|值班表|今日值班|今天值班)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(/^(本月值班表|本月值班|值班表)$/.test(_cmd))await lineReplyImages(ev.replyToken,dutyMonthUrls(),'');else await lineReplyImages(ev.replyToken,dutyReminderUrls(),'');continue}if(/^(點餐統計|訂餐統計|點餐結單|訂餐結單|點餐連結|訂餐連結|測試點餐圖)$/.test(_cmd)&&(!_mentees.length||_mentees.some(m=>m.isSelf))){if(await handleFoodCmd(_sender,_cmd,ev.replyToken,'群組'))continue;else{await lineReply(ev.replyToken,'🍱 目前還沒有點餐單。秘書先到後台「🍱 團隊點餐」開單產生連結，發到群組大家點連結點餐，不用在群組打字。');continue}}if(_cmd==='測試生日圖'&&(!_mentees.length||_mentees.some(m=>m.isSelf))){await lineReplyImage(ev.replyToken,intakeImgUrl('birthday-test'),'🎂 生日慶祝圖範例（測試，不影響正式推播）');continue}}
 if(type!=='user'){const _mn=(ev.message&&ev.message.mention&&ev.message.mention.mentionees)||[];if(!_mn.some(m=>m.isSelf))continue;}
 let text=rawText.replace(/^@\S+\s*/,'').trim();
 const _isCopyTrig=/(檢查文案|文案檢查|這樣寫可以嗎|有沒有觸法|會不會觸法|觸法嗎|檢查.*廣告|廣告.*檢查)/.test(text);
@@ -1284,7 +1376,7 @@ if(/^(快到期|測試快到期|測試快到期圖)$/.test(rawText.trim())){awai
 if(/^(16號未達標|測試16號未達標|測試16號未達標圖)$/.test(rawText.trim())){await handleIntake16Cmd(sender,rawText.trim(),ev.replyToken);continue;}
 if(rawText.trim()==='測試公告'){await lineReplyImage(ev.replyToken,intakeImgUrl('announce-test'),'📣 公告圖範例（測試）\n正式用法：秘書／主管打「公告 內容」');continue;}
 if(/^公告([\s:：]|$)/.test(rawText.trim())){await handleAnnouncement(sender,rawText.trim(),ev.replyToken,'私訊');continue;}
-if(rawText.trim()==='測試歡迎圖'){await lineReplyImage(ev.replyToken,intakeImgUrl('welcome-test'),'🎉 新人歡迎圖範例（測試）\n正式用法：秘書／主管打「歡迎 姓名 店別」');continue;}
+if(rawText.trim()==='測試歡迎圖'){await lineReplyImage(ev.replyToken,intakeImgUrl('welcome-test'),'🎉 新人歡迎圖範例（測試）\n正式用法：秘書／主管打「歡迎 姓名」');continue;}
 if(/^歡迎([\s:：]|$)/.test(rawText.trim())){await handleWelcome(sender,rawText.trim(),ev.replyToken,'私訊');continue;}
 if(text.trim()==='換班紀錄'){await lineReply(ev.replyToken,dutySwapLineText(sender));continue;}if(/^換班/.test(text.trim())){await lineReply(ev.replyToken,handleDutySwap(sender,text.trim(),'私訊'));continue;}
 if(!isInternal&&(/09\d{8}/.test(text)||/我叫|姓名[:：]/.test(text)))upsertGuestNeed(id,sender,text,(db.guestCtx||{})[id]);
