@@ -973,20 +973,75 @@ db.welcomes=db.welcomes||[];db.welcomes.push({at:new Date().toISOString(),by:sen
 await lineReplyImage(replyToken,welcomeUrl(name,store),'');return true}
 // ===== 團隊連結點餐統計（秘書後台開單→連結發群組→點餐頁送出→即時統計圖）=====
 function foodOrders(){db.foodOrders=db.foodOrders||[];return db.foodOrders}
-function parseFoodMenu(input){let items=[];
-if(Array.isArray(input))items=input.map(x=>({name:String(x.name||'').trim().slice(0,30),price:Math.max(0,Math.round(+x.price||0))})).filter(x=>x.name);
-else items=String(input||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{const m=line.match(/^(.+?)[\s,，、:：$＄]+(\d+(?:\.\d+)?)\s*元?$/);if(m)return{name:m[1].trim().slice(0,30),price:Math.round(+m[2])};return{name:line.slice(0,30),price:0}}).filter(x=>x.name);
-const seen=new Set();return items.filter(x=>{if(seen.has(x.name))return false;seen.add(x.name);return true}).slice(0,40)}
+const MENU_SECTIONS=['沙拉','前菜','湯品','主菜','飲料','甜點','加料','其他'];
+const SECTION_ALIASES={'沙拉':'沙拉','生菜沙拉':'沙拉','salad':'沙拉','前菜':'前菜','開胃菜':'前菜','appetizer':'前菜','starter':'前菜','湯品':'湯品','湯':'湯品','soup':'湯品','主菜':'主菜','主餐':'主菜','主食':'主菜','排餐':'主菜','main':'主菜','main course':'主菜','飲料':'飲料','飲品':'飲料','drink':'飲料','drinks':'飲料','甜點':'甜點','dessert':'甜點','加料':'加料','配料':'加料','加購':'加料','topping':'加料','toppings':'加料','附餐':'其他','其他':'其他'};
+function menuSectionOf(name){const n=String(name||'');
+if(/沙拉|生菜|凱薩|凱撒/.test(n))return '沙拉';
+if(/蛋糕|冰淇淋|奶酪|布丁|甜點|提拉米蘇|起司蛋糕|果凍|慕斯|鬆餅|鬆糕/.test(n))return '甜點';
+if(/濃湯|湯品|玉米湯|南瓜湯|洋蔥湯|海鮮湯/.test(n))return '湯品';
+if(/牛排|豬排|雞排|羊排|魚排|鴨胸|肋排|菲力|沙朗|紐約客|肋眼|丁骨|戰斧|主菜|主餐/.test(n))return '主菜';
+if(/咖啡|紅茶|綠茶|青茶|奶茶|果汁|可樂|雪碧|汽水|檸檬茶|冬瓜茶|冬瓜檸檬|檸檬|烏龍|拿鐵|美式|飲料|茶$|汁$/.test(n))return '飲料';
+if(/麵包|蒜香|干貝|鮮蝦|蝦|生蠔|鵝肝|開胃|前菜|薯條|洋蔥圈|雞翅/.test(n))return '前菜';
+return '其他'}
+function parseMenuLine(line){const m=String(line).match(/^(.+?)[\s,，、:：$＄]+(\d+(?:\.\d+)?)\s*元?$/);if(m)return{name:m[1].trim().slice(0,30),price:Math.round(+m[2])};const m2=String(line).match(/^(.+?)\$(\d+)$/);if(m2)return{name:m2[1].trim().slice(0,30),price:+m2[2]};return{name:String(line).trim().slice(0,30),price:0}}
+// 自動匯入分析：貼整份菜單文字 → 自動分段（沙拉/前菜/湯品/主菜/飲料/甜點/加料）、判斷類型（牛排套餐/飲料/一般）
+function analyzeMenuText(input){
+const text=Array.isArray(input)?input.map(x=>(x.section?x.section+'：':'')+x.name+' '+(x.price||0)).join('\n'):String(input||'');
+let section='';const items=[];const toppings=[];let sawSweetIce=/甜度|冰塊|半糖|微糖|無糖|去冰|少冰/.test(text);
+for(let raw of text.split(/\r?\n/)){
+ let line=raw.trim().replace(/^[•·\-*▪▸►\d]+[.、)]?\s*/,'').trim();if(!line)continue;
+ // 標題行：【沙拉】/沙拉：/沙拉 SALAD/==主菜==
+ const head=line.replace(/[【】\[\]＝=＝\-—~～:：\s]/g,'').toLowerCase();
+ let isHead=false;
+ for(const k of Object.keys(SECTION_ALIASES)){if(head===k||head===k+'類'||head===k+'區'){section=SECTION_ALIASES[k];isHead=true;break}}
+ if(isHead)continue;
+ // 行首分段：沙拉-凱薩沙拉 120 / 主菜：菲力牛排 680
+ const pre=line.match(/^(沙拉|前菜|開胃菜|湯品|主菜|主餐|排餐|飲料|飲品|甜點|加料|配料)\s*[-:：、]\s*(.+)$/);
+ if(pre){section=SECTION_ALIASES[pre[1]]||section;line=pre[2].trim()}
+ // 一行多項用、或/分隔且每段都有價格時拆開
+ const parts=/[、]/.test(line)&&line.split('、').every(p=>/\d/.test(p))?line.split('、'):[line];
+ for(const part of parts){const it=parseMenuLine(part.trim());if(!it.name)continue;
+  if(/^(甜度|冰塊|糖度|冰量)/.test(it.name)){sawSweetIce=true;continue}
+  const sec=section&&section!=='其他'?section:menuSectionOf(it.name);
+  if(sec==='加料')toppings.push(it);else items.push({...it,section:sec})}
+}
+const seen=new Set();const uniq=items.filter(x=>{const k=x.section+'|'+x.name;if(seen.has(k))return false;seen.add(k);return true}).slice(0,120);
+const counts={};uniq.forEach(x=>counts[x.section]=(counts[x.section]||0)+1);
+const setSecs=['沙拉','前菜','湯品','主菜','甜點'].filter(k=>counts[k]);
+let kind='food';
+if(setSecs.length>=2||(counts['主菜']&&(counts['沙拉']||counts['前菜']||counts['甜點'])))kind='set';
+else if(sawSweetIce||(counts['飲料']&&counts['飲料']>=Math.max(3,uniq.length*0.6)))kind='drink';
+const sections=MENU_SECTIONS.filter(k=>counts[k]).map(k=>({name:k,count:counts[k]}));
+const warnings=[];if(kind==='set'&&!counts['主菜'])warnings.push('沒抓到主菜，請確認菜單有主菜段落');if(kind!=='set'&&uniq.some(x=>!x.price))warnings.push('有品項沒抓到價格（以 $0 計），開單前請檢查');if(!uniq.length)warnings.push('沒抓到品項，請一行一項貼上，例：菲力牛排 680');
+return{kind,items:uniq,toppings:toppings.slice(0,20),sections,counts,sawSweetIce,warnings,
+ summary:sections.map(x=>x.name+' '+x.count+'項').join('、')+(toppings.length?'、加料 '+toppings.length+'項':'')}}
+function parseFoodMenu(input){if(Array.isArray(input)){const seen=new Set();return input.map(x=>({name:String(x.name||'').trim().slice(0,30),price:Math.max(0,Math.round(+x.price||0)),section:MENU_SECTIONS.includes(x.section)?x.section:menuSectionOf(x.name)})).filter(x=>x.name&&!seen.has(x.section+'|'+x.name)&&seen.add(x.section+'|'+x.name)).slice(0,120)}
+return analyzeMenuText(input).items}
+const DRINK_SWEETS=['全糖','少糖','半糖','微糖','1分糖','無糖'];
+const DRINK_ICES=['正常冰','少冰','微冰','去冰','溫','熱'];
+const DEFAULT_TOPPINGS=[{name:'珍珠',price:10},{name:'椰果',price:10},{name:'布丁',price:15},{name:'仙草',price:10},{name:'蘆薈',price:15},{name:'粉粿',price:10},{name:'奶蓋',price:20},{name:'燕麥',price:15}];
+function parseToppings(input){if(input===undefined||input===null||input==='')return DEFAULT_TOPPINGS.map(x=>({...x}));const list=parseFoodMenu(input);return list.slice(0,20)}
+function drinkLabel(name,sweet,ice,toppings){return name+(sweet||ice?' '+[sweet,ice].filter(Boolean).join('/'):'')+((toppings&&toppings.length)?' +'+toppings.join('+'):'')}
+function normalizeFoodPick(o,pk){const i=pk?+pk.i:NaN;if(!Number.isInteger(i)||i<0||i>=(o.items||[]).length)return null;const qty=Math.max(0,Math.min(20,Math.round(+pk.qty||0)));if(!qty)return null;const _sec=(o.items[i]&&o.items[i].section)||'';if(o.kind==='set'){if(_sec==='飲料'){const sweet=DRINK_SWEETS.includes(pk.sweet)?pk.sweet:'半糖';const ice=DRINK_ICES.includes(pk.ice)?pk.ice:'少冰';return{i,qty:1,sweet,ice,toppings:[]}}return{i,qty:1}}if(o.kind!=='drink')return{i,qty};const sweet=DRINK_SWEETS.includes(pk.sweet)?pk.sweet:'半糖';const ice=DRINK_ICES.includes(pk.ice)?pk.ice:'少冰';const allowed=new Map((o.toppings||DEFAULT_TOPPINGS).map(t=>[t.name,t]));const toppings=[...new Set((Array.isArray(pk.toppings)?pk.toppings:[]).map(x=>String(x&&x.name?x.name:x).trim()).filter(x=>allowed.has(x)))].slice(0,8);return{i,qty:1,sweet,ice,toppings}}
 function foodOrderStats(o){const itemTotals=(o.items||[]).map(it=>({...it,qty:0,amount:0}));
-const entries=(o.entries||[]).map(e=>{let total=0;const lines=(e.picks||[]).map(pk=>{const it=(o.items||[])[pk.i];if(!it)return null;const qty=Math.max(0,Math.min(20,+pk.qty||0));if(!qty)return null;itemTotals[pk.i].qty+=qty;itemTotals[pk.i].amount+=qty*it.price;total+=qty*it.price;return{name:it.name,price:it.price,qty,amount:qty*it.price}}).filter(Boolean);return{name:e.name,store:e.store||personStore(e.name)||'',note:e.note||'',at:e.at,updatedAt:e.updatedAt||e.at,lines,total}});
-return{itemTotals,entries,peopleCount:entries.length,totalQty:itemTotals.reduce((s,x)=>s+x.qty,0),grandTotal:itemTotals.reduce((s,x)=>s+x.amount,0)}}
+const groupMap=new Map();const toppingPrice=new Map((o.toppings||DEFAULT_TOPPINGS).map(t=>[t.name,+t.price||0]));
+const entries=(o.entries||[]).map(e=>{let total=0;const lines=[];
+for(const raw of (e.picks||[])){const pk=normalizeFoodPick(o,raw);if(!pk)continue;const it=o.items[pk.i];const topPrice=(pk.toppings||[]).reduce((sum,t)=>sum+(toppingPrice.get(t)||0),0);const unit=it.price+topPrice;const amount=unit*pk.qty;
+itemTotals[pk.i].qty+=pk.qty;itemTotals[pk.i].amount+=amount;total+=amount;
+const label=(o.kind==='set'&&it.section?'['+it.section+'] ':'')+drinkLabel(it.name,pk.sweet,pk.ice,pk.toppings);
+lines.push({name:it.name,section:it.section||'',label,price:it.price,unitPrice:unit,qty:pk.qty,amount,sweet:pk.sweet||'',ice:pk.ice||'',toppings:pk.toppings||[]});
+const key=label;if(!groupMap.has(key))groupMap.set(key,{name:it.name,label,sweet:pk.sweet||'',ice:pk.ice||'',toppings:pk.toppings||[],unitPrice:unit,qty:0,amount:0});
+const g=groupMap.get(key);g.qty+=pk.qty;g.amount+=amount}
+return{name:e.name,store:e.store||personStore(e.name)||'',note:e.note||'',at:e.at,updatedAt:e.updatedAt||e.at,lines,total}});
+const groupTotals=[...groupMap.values()].sort((a,b)=>b.qty-a.qty||a.label.localeCompare(b.label,'zh-Hant'));
+return{itemTotals,groupTotals,entries,peopleCount:entries.length,totalQty:itemTotals.reduce((s,x)=>s+x.qty,0),grandTotal:itemTotals.reduce((s,x)=>s+x.amount,0)}}
 function foodOrderUrl(o){const base=(process.env.PUBLIC_BASE_URL||'https://hongtian-key-system.fly.dev').replace(/\/$/,'');return base+'/order/'+o.id}
 function latestFoodOrder(openOnly){const list=foodOrders().filter(o=>!openOnly||o.status==='open');return list.length?list[list.length-1]:null}
-function foodOrderView(o,full){const st=foodOrderStats(o);const v={id:o.id,shop:o.shop,deadline:o.deadline||'',status:o.status,items:o.items,createdAt:o.createdAt,createdBy:o.createdBy||'',closedAt:o.closedAt||'',url:foodOrderUrl(o),peopleCount:st.peopleCount,totalQty:st.totalQty,grandTotal:st.grandTotal,itemTotals:st.itemTotals,orderedNames:st.entries.map(e=>e.name)};
+function foodOrderView(o,full){const st=foodOrderStats(o);const v={id:o.id,shop:o.shop,kind:['drink','set'].includes(o.kind)?o.kind:'food',sections:MENU_SECTIONS.filter(k=>(o.items||[]).some(x=>x.section===k)),toppings:o.kind==='drink'?(o.toppings||DEFAULT_TOPPINGS):[],sweets:DRINK_SWEETS,ices:DRINK_ICES,deadline:o.deadline||'',status:o.status,items:o.items,createdAt:o.createdAt,createdBy:o.createdBy||'',closedAt:o.closedAt||'',url:foodOrderUrl(o),peopleCount:st.peopleCount,totalQty:st.totalQty,grandTotal:st.grandTotal,itemTotals:st.itemTotals,groupTotals:st.groupTotals,orderedNames:st.entries.map(e=>e.name)};
 if(full)v.entries=st.entries;return v}
 function foodStatsSvg(o){const st=foodOrderStats(o);const W=1080;
-const rows=st.itemTotals.filter(x=>x.qty>0);const showRows=rows.length?rows:st.itemTotals;
-const rowH=showRows.length>14?64:showRows.length>10?76:92;const fs=rowH>=92?46:rowH>=76?40:34;
+const rows=(['drink','set'].includes(o.kind)?st.groupTotals:st.itemTotals.filter(x=>x.qty>0));const showRows=rows.length?rows:st.itemTotals;
+const rowH=showRows.length>28?52:showRows.length>18?60:showRows.length>14?68:showRows.length>10?76:92;const fs=rowH>=92?46:rowH>=76?40:rowH>=68?36:rowH>=60?32:29;
 const cardH=Math.max(220,showRows.length*rowH+70);
 const names=st.entries.map(e=>e.name);const nameLines=[];let cur='';
 for(const n of names){if((cur+'、'+n).length>22&&cur){nameLines.push(cur);cur=n}else cur=cur?cur+'、'+n:n}
@@ -1003,8 +1058,8 @@ svg+='<rect x="290" y="232" width="500" height="66" rx="33" fill="#111827"/><tex
 svg+='<rect x="70" y="330" width="940" height="'+cardH+'" rx="52" fill="#ffffff" stroke="#111827" stroke-width="7" filter="url(#fdSh)"/>';
 if(!rows.length)svg+='<text x="540" y="'+(330+cardH/2+20)+'" font-size="52" font-weight="900" fill="#64748b" text-anchor="middle">還沒有人點餐</text>';
 showRows.forEach((it,i)=>{const y=330+58+i*rowH+fs*.36;
-svg+='<text x="140" y="'+y+'" font-size="'+fs+'" font-weight="900" fill="#1e293b">'+xmlEsc(it.name)+'</text>';
-svg+='<text x="760" y="'+y+'" font-size="'+fs+'" font-weight="900" fill="#2563eb" text-anchor="middle">x'+it.qty+'</text>';
+svg+='<text x="120" y="'+y+'" font-size="'+fs+'" font-weight="900" fill="#1e293b">'+xmlEsc(String(it.label||it.name).slice(0,26))+'</text>';
+svg+='<text x="755" y="'+y+'" font-size="'+fs+'" font-weight="900" fill="#2563eb" text-anchor="middle">x'+it.qty+'</text>';
 svg+='<text x="940" y="'+y+'" font-size="'+fs+'" font-weight="900" fill="#be185d" text-anchor="end">$'+it.amount+'</text>';
 if(i<showRows.length-1)svg+='<line x1="140" y1="'+(330+58+(i+1)*rowH-rowH/2+14)+'" x2="940" y2="'+(330+58+(i+1)*rowH-rowH/2+14)+'" stroke="#e2e8f0" stroke-width="3" stroke-dasharray="10 8"/>'});
 let cy=330+cardH+36;
@@ -1012,10 +1067,11 @@ if(names.length){svg+='<rect x="70" y="'+cy+'" width="940" height="'+nameH+'" rx
 svg+='<text x="540" y="'+(cy+62)+'" font-size="40" font-weight="900" fill="#111827" text-anchor="middle">已點 '+st.peopleCount+' 人</text>';
 nameLines.forEach((ln,i)=>{svg+='<text x="540" y="'+(cy+122+i*52)+'" font-size="38" font-weight="800" fill="#334155" text-anchor="middle">'+xmlEsc(ln)+'</text>'});
 cy+=nameH+30}
-svg+='<g transform="rotate(-1 540 '+(cy+52)+')"><rect x="242" y="'+cy+'" width="596" height="104" rx="52" fill="#111827"/><text x="540" y="'+(cy+70)+'" font-size="52" font-weight="900" fill="#fde047" text-anchor="middle">總計 $'+st.grandTotal+'・'+st.totalQty+' 份</text></g>';
+svg+='<g transform="rotate(-1 540 '+(cy+52)+')"><rect x="242" y="'+cy+'" width="596" height="104" rx="52" fill="#111827"/><text x="540" y="'+(cy+70)+'" font-size="52" font-weight="900" fill="#fde047" text-anchor="middle">總計 $'+st.grandTotal+'・'+st.totalQty+' '+(o.kind==='drink'?'杯':o.kind==='set'?'項':'份')+'</text></g>';
 return svg+'</svg>'}
 async function foodStatsPng(scope){const sharp=require('sharp');let o=null;
-if(scope==='food-test'){o={shop:'範例便當店',status:'open',items:[{name:'雞腿飯',price:120},{name:'排骨飯',price:110},{name:'珍珠奶茶',price:60}],entries:[{name:'王小明',picks:[{i:0,qty:1},{i:2,qty:1}],note:'半糖少冰'},{name:'李小華',picks:[{i:1,qty:1}]}]}}
+if(scope==='food-test'){o={shop:'範例飲料店',kind:'drink',toppings:DEFAULT_TOPPINGS,status:'open',items:[{name:'珍珠奶茶',price:60},{name:'四季春青茶',price:35},{name:'冬瓜檸檬',price:50}],entries:[{name:'王小明',picks:[{i:0,qty:1,sweet:'半糖',ice:'少冰',toppings:[]},{i:0,qty:1,sweet:'半糖',ice:'少冰',toppings:[]}]},{name:'李小華',picks:[{i:0,qty:1,sweet:'無糖',ice:'去冰',toppings:['布丁']},{i:1,qty:1,sweet:'微糖',ice:'微冰',toppings:[]}]},{name:'陳小美',picks:[{i:2,qty:1,sweet:'少糖',ice:'正常冰',toppings:['蘆薈']}]}]}}
+else if(scope==='food-set-test'){o={shop:'範例牛排館',kind:'set',status:'open',items:[{name:'凱薩沙拉',price:0,section:'沙拉'},{name:'和風沙拉',price:0,section:'沙拉'},{name:'蒜香麵包',price:0,section:'前菜'},{name:'玉米濃湯',price:0,section:'湯品'},{name:'菲力牛排',price:680,section:'主菜'},{name:'沙朗牛排',price:580,section:'主菜'},{name:'紅茶',price:0,section:'飲料'},{name:'咖啡',price:0,section:'飲料'},{name:'起司蛋糕',price:0,section:'甜點'}],entries:[{name:'王小明',picks:[{i:0,qty:1},{i:4,qty:1},{i:6,qty:1,sweet:'半糖',ice:'少冰'},{i:8,qty:1}]},{name:'李小華',picks:[{i:1,qty:1},{i:5,qty:1},{i:7,qty:1,sweet:'無糖',ice:'熱'}]}]}}
 else o=foodOrders().find(x=>x.id===String(scope).replace(/^food:/,''));
 if(!o)o=latestFoodOrder(false)||{shop:'尚未開單',status:'closed',items:[],entries:[]};
 return await sharp(Buffer.from(foodStatsSvg(o))).png().toBuffer()}
@@ -2525,13 +2581,17 @@ if(p==='/api/birthday-import'&&req.method==='POST'){if(!requireRole(req,res,['ad
 // ===== 團隊連結點餐 API =====
 if(p==='/api/food-orders'&&req.method==='GET'){if(!requireRole(req,res,['admin','staff']))return;
 return send(res,200,{orders:foodOrders().slice(-20).reverse().map(o=>foodOrderView(o,true))})}
+if(p==='/api/food-order/analyze'&&req.method==='POST'){if(!requireRole(req,res,['admin','staff']))return;const b=await body(req);const a=analyzeMenuText(b.menuText!==undefined?b.menuText:b.items);return send(res,200,{ok:true,...a})}
 if(p==='/api/food-order/create'&&req.method==='POST'){const _s=requireRole(req,res,['admin','staff']);if(!_s)return;const b=await body(req);
 const shop=String(b.shop||'').trim().slice(0,30);if(!shop)return send(res,400,{error:'請填店名'});
-const items=parseFoodMenu(b.items!==undefined?b.items:b.menuText);
+const _an=analyzeMenuText(b.items!==undefined?b.items:b.menuText);
+const items=_an.items;
 if(!items.length)return send(res,400,{error:'請填菜單，一行一項，例：雞腿飯 120'});
-const o={id:crypto.randomBytes(6).toString('hex'),shop,deadline:String(b.deadline||'').trim().slice(0,30),items,entries:[],status:'open',createdAt:new Date().toISOString(),createdBy:_s.name||''};
+const kind=['drink','set','food'].includes(b.kind)?b.kind:_an.kind;
+const toppings=kind==='drink'?(_an.toppings.length?_an.toppings:parseToppings(b.toppingsText!==undefined?b.toppingsText:b.toppings)):[];
+const o={id:crypto.randomBytes(6).toString('hex'),shop,kind,toppings,deadline:String(b.deadline||'').trim().slice(0,30),items,entries:[],status:'open',createdAt:new Date().toISOString(),createdBy:_s.name||''};
 foodOrders().push(o);if(foodOrders().length>100)db.foodOrders=foodOrders().slice(-100);
-audit(req,'點餐開單',shop+' '+items.length+'項');save();return send(res,200,{ok:true,order:foodOrderView(o,true)})}
+audit(req,'點餐開單',shop+' '+(kind==='drink'?'飲料':kind==='set'?'牛排套餐':'便當')+' '+items.length+'項 '+_an.summary);save();return send(res,200,{ok:true,order:foodOrderView(o,true)})}
 if(p==='/api/food-order/close'&&req.method==='POST'){const _s=requireRole(req,res,['admin','staff']);if(!_s)return;const b=await body(req);
 const o=foodOrders().find(x=>x.id===b.id)||latestFoodOrder(true);if(!o)return send(res,404,{error:'找不到點餐單'});
 if(o.status!=='closed'){o.status='closed';o.closedAt=new Date().toISOString();o.closedBy=_s.name||'';audit(req,'點餐結單',o.shop);save()}
@@ -2544,8 +2604,10 @@ if(_fm&&req.method==='POST'){const o=foodOrders().find(x=>x.id===_fm[1]);if(!o)r
 if(o.status==='closed')return send(res,400,{error:'已結單，不能再點了，有問題請找秘書'});
 const b=await body(req);const name=String(b.name||'').trim().slice(0,12);
 if(!name||name.length<2)return send(res,400,{error:'請選你的名字'});if(isRemovedPerson(name))return send(res,400,{error:'此人員已移除，不能點餐'});
-const picks=(Array.isArray(b.picks)?b.picks:[]).map(pk=>({i:+pk.i,qty:Math.max(0,Math.min(20,Math.round(+pk.qty||0)))})).filter(pk=>Number.isInteger(pk.i)&&pk.i>=0&&pk.i<o.items.length&&pk.qty>0);
-if(!picks.length)return send(res,400,{error:'還沒選餐點'});
+let picks=(Array.isArray(b.picks)?b.picks:[]).slice(0,50).map(pk=>normalizeFoodPick(o,pk)).filter(Boolean);
+if(o.kind==='set'){const _bySec=new Map();for(const pk of picks)_bySec.set(o.items[pk.i].section||'其他',pk);picks=[..._bySec.values()];
+if(o.items.some(x=>x.section==='主菜')&&!picks.some(pk=>o.items[pk.i].section==='主菜'))return send(res,400,{error:'套餐要選主菜'});}
+if(!picks.length)return send(res,400,{error:o.kind==='drink'?'還沒選飲料，先搜尋品項加一杯':o.kind==='set'?'還沒選套餐，先選主菜':'還沒選餐點'});
 const note=String(b.note||'').trim().slice(0,60);const now=new Date().toISOString();
 const ex=(o.entries||[]).find(e=>e.name===name);
 if(ex){ex.picks=picks;ex.note=note;ex.updatedAt=now}else{o.entries=o.entries||[];o.entries.push({name,store:personStore(name)||'',picks,note,at:now,updatedAt:now})}
